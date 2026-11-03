@@ -24,6 +24,7 @@ const kSpecCommands = <(String, String)>[
   ('review', '[path] — four reviewers with no context check the spec'),
   ('approve', '[force] — approve the reviewed spec; code changes unlock'),
   ('spec', '[use <path>|done|skip] — show, switch, close or skip the open spec'),
+  ('cook', '[idea] — spec, review, approve and build with no questions'),
 ];
 
 /// Workspace a `@` picker draws from, encoded so it can key a provider family.

@@ -140,8 +140,10 @@ const Map<String, String> viChatWidgets = {
       '[đường dẫn] — bốn người duyệt không có ngữ cảnh kiểm tra spec',
   '[force] — approve the reviewed spec; code changes unlock':
       '[force] — duyệt spec đã review; mở khoá sửa code',
-  '[use <path>|done|skip] — show, switch, close or skip the open spec':
-      '[use <đường dẫn>|done|skip] — xem, chuyển, đóng hoặc bỏ qua spec đang mở',
+  '<request> — write and review a spec with no questions · alone: show it · use <path>|done|skip':
+      '<yêu cầu> — viết và review spec, không hỏi lại · gõ riêng: xem spec · use <đường dẫn>|done|skip',
   '[idea] — spec, review, approve and build with no questions':
       '[ý tưởng] — viết spec, review, duyệt và viết code, không hỏi lại',
+  '<request> — work on it turn after turn until it is done':
+      '<yêu cầu> — làm đi làm lại qua từng lượt cho tới khi xong',
 };

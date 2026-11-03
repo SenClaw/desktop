@@ -14,8 +14,8 @@ class MentionSuggestion {
   final String? desc;
 }
 
-/// The spec-flow chat commands (design before code) as `(name, argument hint
-/// and description)`. The daemon handles them when the message is sent; the
+/// The spec-flow chat commands (design before code) and `/loop`, as `(name,
+/// argument hint and description)`. The daemon handles them when the message is sent; the
 /// composer only offers them in the `/` menu. The English text is the i18n key;
 /// keep `vi/chat_widgets.dart` in step.
 const kSpecCommands = <(String, String)>[
@@ -23,8 +23,9 @@ const kSpecCommands = <(String, String)>[
   ('draft', '[path] — turn the open brief into a full spec'),
   ('review', '[path] — four reviewers with no context check the spec'),
   ('approve', '[force] — approve the reviewed spec; code changes unlock'),
-  ('spec', '[use <path>|done|skip] — show, switch, close or skip the open spec'),
+  ('spec', '<request> — write and review a spec with no questions · alone: show it · use <path>|done|skip'),
   ('cook', '[idea] — spec, review, approve and build with no questions'),
+  ('loop', '<request> — work on it turn after turn until it is done'),
 ];
 
 /// Workspace a `@` picker draws from, encoded so it can key a provider family.

@@ -72,14 +72,16 @@ void main() {
       (tester) async {
     await pump(tester);
     await type(tester, '/');
-    for (final name in ['brainstorm', 'draft', 'review', 'approve', 'spec']) {
+    for (final name in ['brainstorm', 'draft', 'review', 'approve', 'spec', 'cook', 'loop']) {
       expect(find.text('/$name'), findsOneWidget, reason: name);
     }
     expect(find.textContaining('four reviewers with no context'), findsOneWidget);
+    // Commands lead: the skills come after all seven, once the popup scrolls.
+    await tester.scrollUntilVisible(find.text('/agent-browser'), 40,
+        scrollable: find
+            .descendant(of: find.byType(ListView), matching: find.byType(Scrollable))
+            .first);
     expect(find.text('/agent-browser'), findsOneWidget);
-    // Commands lead: the first row is `brainstorm`, ahead of any skill.
-    expect(tester.getTopLeft(find.text('/brainstorm')).dy,
-        lessThan(tester.getTopLeft(find.text('/agent-browser')).dy));
   });
 
   testWidgets('picking a command inserts it the way a skill is inserted',

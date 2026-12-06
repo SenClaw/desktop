@@ -19,7 +19,8 @@ import '../browser/browser_provider.dart';
 import '../dock/dispatch_provider.dart';
 import 'dispatch_ownership.dart';
 import '../dock/todos_provider.dart';
-import 'todo_strip.dart' show ChatTodoStrip;
+import '../projects/projects_provider.dart' show projectNamesProvider;
+import 'todo_strip.dart' show ChatTodoStrip, ChatTodoChip;
 import '../file_pane/file_pane_provider.dart';
 import 'agent_usage_provider.dart';
 import 'audio_service.dart';
@@ -320,9 +321,31 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> {
                       const SizedBox(width: AppTokens.s8),
                       _KindBadge(kind: kind),
                     ],
+                    // The project this session works in, quietly.
+                    Builder(builder: (context) {
+                      final pid = ref
+                          .watch(groupsProvider)
+                          .where((g) => g.jid == widget.jid)
+                          .firstOrNull
+                          ?.projectId;
+                      final name =
+                          pid == null ? null : ref.watch(projectNamesProvider)[pid];
+                      if (name == null) return const SizedBox.shrink();
+                      return Flexible(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: AppTokens.s8),
+                          child: Text('· $name',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  TextStyle(color: c.textMuted, fontSize: 12.5)),
+                        ),
+                      );
+                    }),
                   ],
                 ),
               ),
+              ChatTodoChip(jid: widget.jid),
               _ContextUsageMeter(jid: widget.jid),
               IconButton(
                 tooltip: context.tr('Voice chat'),

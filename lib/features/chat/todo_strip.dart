@@ -245,3 +245,47 @@ class LiveTodoChip extends ConsumerWidget {
     );
   }
 }
+
+/// "Todo 2/3" in the chat header: the agent's progress at a glance. Opens the
+/// dock's Activity tab, where the whole list is. Hidden while there is none
+/// and in the mini window, which has no dock.
+class ChatTodoChip extends ConsumerWidget {
+  const ChatTodoChip({super.key, required this.jid});
+  final String jid;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final todos = ref.watch(agentTodosProvider)[jid] ?? const <AgentTodo>[];
+    if (todos.isEmpty || ref.watch(subWindowIdProvider) != null) {
+      return const SizedBox.shrink();
+    }
+    final done = todos.where((t) => todoPhase(t) == TodoPhase.done).length;
+    return Padding(
+      padding: const EdgeInsets.only(right: AppTokens.s8),
+      child: InkWell(
+        key: const ValueKey('chat-todo-chip'),
+        borderRadius: BorderRadius.circular(AppTokens.rFull),
+        onTap: () {
+          ref.read(filePaneProvider(jid).notifier).hide();
+          ref.read(dockTabProvider.notifier).state = 0;
+          ref.read(dockVisibleProvider.notifier).state = true;
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppTokens.s8, vertical: 2),
+          decoration: BoxDecoration(
+            color: c.accentSoft,
+            borderRadius: BorderRadius.circular(AppTokens.rFull),
+          ),
+          child: Text(
+            context.trArgs('Todo {done}/{total}',
+                {'done': done, 'total': todos.length}),
+            style: TextStyle(
+                color: c.accent, fontSize: 11.5, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ),
+    );
+  }
+}

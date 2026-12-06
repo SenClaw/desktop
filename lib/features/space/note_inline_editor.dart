@@ -292,7 +292,7 @@ class _NoteInlineEditorState extends State<NoteInlineEditor> {
             onChanged: (_) => _scheduleSave(),
             style: TextStyle(
               color: c.textPrimary,
-              fontSize: 26,
+              fontSize: 22,
               fontWeight: FontWeight.w700,
               height: 1.25,
             ),
@@ -308,7 +308,7 @@ class _NoteInlineEditorState extends State<NoteInlineEditor> {
               contentPadding: EdgeInsets.zero,
               hintText: context.tr('Title'),
               hintStyle: TextStyle(
-                  color: c.textMuted, fontSize: 26, fontWeight: FontWeight.w700),
+                  color: c.textMuted, fontSize: 22, fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(height: AppTokens.s8),

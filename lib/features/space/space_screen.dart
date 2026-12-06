@@ -81,7 +81,7 @@ class _NotesTabState extends ConsumerState<_NotesTab> {
     return Row(
       children: [
         SizedBox(
-          width: 300,
+          width: 320,
           child: Container(
             color: c.sidebar,
             child: Column(
@@ -132,43 +132,10 @@ class _NotesTabState extends ConsumerState<_NotesTab> {
                         itemBuilder: (_, i) {
                           final n = filtered[i];
                           final sel = n.id == _selectedId;
-                          return InkWell(
+                          return _NoteListItem(
+                            note: n,
+                            selected: sel,
                             onTap: () => setState(() => _selectedId = n.id),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: AppTokens.s12, vertical: AppTokens.s12),
-                              margin: const EdgeInsets.symmetric(
-                                  horizontal: AppTokens.s8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: sel ? c.accentSoft : Colors.transparent,
-                                borderRadius: BorderRadius.circular(AppTokens.rMd),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                      n.title.isEmpty
-                                          ? context.tr('(untitled)')
-                                          : n.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: c.textPrimary,
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 14,
-                                      )),
-                                  if (n.tags.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 2),
-                                      child: Text(n.tags.map((t) => '#$t').join(' '),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                              color: c.textMuted, fontSize: 12)),
-                                    ),
-                                ],
-                              ),
-                            ),
                           );
                         },
                       );
@@ -247,6 +214,102 @@ class _NotesTabState extends ConsumerState<_NotesTab> {
 
   Future<void> _editNote(BuildContext context, WidgetRef ref, SpaceNote? note) =>
       showDialog(context: context, builder: (_) => _NoteEditor(note: note));
+}
+
+/// One row of the notes list: bold title, one-line muted snippet, and a
+/// "date · #tags" meta line (tags in the accent colour).
+class _NoteListItem extends StatelessWidget {
+  const _NoteListItem(
+      {required this.note, required this.selected, required this.onTap});
+  final SpaceNote note;
+  final bool selected;
+  final VoidCallback onTap;
+
+  /// First non-empty body line with the common Markdown markers stripped.
+  static String _snippet(String body) {
+    for (final raw in body.split('\n')) {
+      final line = raw
+          .replaceAll(RegExp(r'^\s*(#{1,6}\s+|[-*+]\s+(\[[ xX]\]\s+)?|>\s+|\d+\.\s+)'), '')
+          .replaceAll(RegExp(r'[*_`]'), '')
+          .trim();
+      if (line.isNotEmpty) return line;
+    }
+    return '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final snippet = _snippet(note.body);
+    final ts = note.updatedAt > 0 ? note.updatedAt : note.createdAt;
+    final date = ts > 0
+        ? DateFormat('d MMM')
+            .format(DateTime.fromMillisecondsSinceEpoch(ts))
+        : '';
+    final tags = note.tags.map((t) => '#$t').join(' ');
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppTokens.rMd),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.s12, vertical: AppTokens.s12),
+        margin: const EdgeInsets.symmetric(horizontal: AppTokens.s8, vertical: 2),
+        decoration: BoxDecoration(
+          color: selected ? c.accentSoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppTokens.rMd),
+          border: Border.all(color: selected ? c.accent : Colors.transparent),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                if (note.pinned)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Icon(Icons.push_pin, size: 12, color: c.accent),
+                  ),
+                Expanded(
+                  child: Text(
+                      note.title.isEmpty ? context.tr('(untitled)') : note.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      )),
+                ),
+              ],
+            ),
+            if (snippet.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(snippet,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: c.textMuted, fontSize: 12.5)),
+              ),
+            if (date.isNotEmpty || tags.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: date),
+                    if (date.isNotEmpty && tags.isNotEmpty)
+                      const TextSpan(text: ' · '),
+                    TextSpan(text: tags, style: TextStyle(color: c.accent)),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: c.textMuted, fontSize: 11.5),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _NoteView extends StatelessWidget {
@@ -664,6 +727,9 @@ class _CalendarTabState extends ConsumerState<_CalendarTab> {
   bool _monthView = true;
   String _query = '';
   late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime _selected = _dateOnly(DateTime.now());
+
+  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
   bool _matches(SpaceEvent e) {
     if (_query.isEmpty) return true;
@@ -672,6 +738,12 @@ class _CalendarTabState extends ConsumerState<_CalendarTab> {
         (e.description ?? '').toLowerCase().contains(q) ||
         (e.location ?? '').toLowerCase().contains(q);
   }
+
+  void _goToday() => setState(() {
+        final now = DateTime.now();
+        _month = DateTime(now.year, now.month);
+        _selected = _dateOnly(now);
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -695,20 +767,29 @@ class _CalendarTabState extends ConsumerState<_CalendarTab> {
                   onPressed: () => setState(
                       () => _month = DateTime(_month.year, _month.month - 1)),
                 ),
-                Text(DateFormat('MMMM yyyy').format(_month),
-                    style: TextStyle(
-                        color: c.textPrimary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700)),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 130),
+                  child: Text(DateFormat('MMMM yyyy').format(_month),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: c.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700)),
+                ),
                 IconButton(
                   tooltip: context.tr('Next month'),
                   icon: const Icon(Icons.chevron_right, size: 20),
                   onPressed: () => setState(
                       () => _month = DateTime(_month.year, _month.month + 1)),
                 ),
-                TextButton(
-                  onPressed: () => setState(() => _month = DateTime(
-                      DateTime.now().year, DateTime.now().month)),
+                OutlinedButton(
+                  onPressed: _goToday,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: c.textSecondary,
+                    side: BorderSide(color: c.border),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppTokens.rLg)),
+                  ),
                   child: Text(context.tr('Today')),
                 ),
               ],
@@ -755,7 +836,9 @@ class _CalendarTabState extends ConsumerState<_CalendarTab> {
               const SizedBox(width: AppTokens.s8),
               FilledButton.icon(
                 onPressed: () => showDialog(
-                    context: context, builder: (_) => const _EventEditor()),
+                    context: context,
+                    builder: (_) => _EventEditor(
+                        initialDay: _monthView && !searching ? _selected : null)),
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: Text(context.tr('New event')),
                 style: FilledButton.styleFrom(
@@ -780,7 +863,27 @@ class _CalendarTabState extends ConsumerState<_CalendarTab> {
             data: (list) {
               final filtered = list.where(_matches).toList();
               if (_monthView && !searching) {
-                return _MonthGrid(month: _month, events: filtered);
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _MonthGrid(
+                        month: _month,
+                        events: filtered,
+                        selected: _selected,
+                        onSelect: (d) => setState(() => _selected = d),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                          0, AppTokens.s16, AppTokens.s16, AppTokens.s16),
+                      child: SizedBox(
+                        width: 320,
+                        child: _DayPanel(day: _selected, events: filtered),
+                      ),
+                    ),
+                  ],
+                );
               }
               if (filtered.isEmpty) {
                 return Center(
@@ -873,12 +976,26 @@ class _CalendarTabState extends ConsumerState<_CalendarTab> {
   }
 }
 
+/// Colour of an event chip / bar: events that open a Space-App screen are
+/// app-linked, every other event is a plain calendar event.
+Color _eventColor(AppColors c, SpaceEvent e) =>
+    isInternalAppLink(e.link) ? AppTokens.brandAlt : c.accent;
+
 /// A month calendar grid (6 weeks × 7 days) with event chips per day. Week
-/// starts on Sunday to match the web CalendarView.
+/// starts on Sunday to match the web CalendarView. Cells are at least 90px
+/// tall; the grid scrolls when the window is shorter than six of them.
 class _MonthGrid extends StatelessWidget {
-  const _MonthGrid({required this.month, required this.events});
+  const _MonthGrid(
+      {required this.month,
+      required this.events,
+      required this.selected,
+      required this.onSelect});
   final DateTime month;
   final List<SpaceEvent> events;
+  final DateTime selected;
+  final ValueChanged<DateTime> onSelect;
+
+  static const int _maxChips = 3;
 
   @override
   Widget build(BuildContext context) {
@@ -889,9 +1006,9 @@ class _MonthGrid extends StatelessWidget {
     final gridStart = first.subtract(Duration(days: lead));
     final today = DateTime.now();
 
-    // Bucket events by yyyy-mm-dd.
+    // Bucket events by yyyy-mm-dd, earliest first.
     final byDay = <String, List<SpaceEvent>>{};
-    for (final e in events) {
+    for (final e in [...events]..sort((a, b) => a.startAt.compareTo(b.startAt))) {
       final d = e.start;
       byDay.putIfAbsent('${d.year}-${d.month}-${d.day}', () => []).add(e);
     }
@@ -917,106 +1034,252 @@ class _MonthGrid extends StatelessWidget {
           ),
           const SizedBox(height: AppTokens.s4),
           Expanded(
-            child: Column(
-              children: [
-                for (var w = 0; w < 6; w++)
-                  Expanded(
-                    child: Row(
-                      children: [
-                        for (var d = 0; d < 7; d++)
-                          Builder(builder: (_) {
-                            final day =
-                                gridStart.add(Duration(days: w * 7 + d));
-                            final inMonth = day.month == month.month;
-                            final isToday = day.year == today.year &&
-                                day.month == today.month &&
-                                day.day == today.day;
-                            final dayEvents =
-                                byDay['${day.year}-${day.month}-${day.day}'] ??
-                                    const [];
-                            return Expanded(
-                              child: InkWell(
-                                onTap: () => showDialog(
-                                  context: context,
-                                  builder: (_) => _DayEventsDialog(day: day),
-                                ),
-                                borderRadius:
-                                    BorderRadius.circular(AppTokens.rSm),
-                                child: Container(
-                                margin: const EdgeInsets.all(1),
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(
-                                  color: inMonth
-                                      ? c.surface
-                                      : c.surface.withValues(alpha: 0.4),
-                                  borderRadius:
-                                      BorderRadius.circular(AppTokens.rSm),
-                                  border: Border.all(
-                                      color: isToday ? c.accent : c.border,
-                                      width: isToday ? 1.5 : 1),
-                                ),
+            child: LayoutBuilder(builder: (context, box) {
+              final rowH = (box.maxHeight / 6).clamp(90.0, double.infinity);
+              return SingleChildScrollView(
+                child: Column(
+                  children: [
+                    for (var w = 0; w < 6; w++)
+                      SizedBox(
+                        height: rowH,
+                        child: Row(
+                          children: [
+                            for (var d = 0; d < 7; d++)
+                              Expanded(
+                                child: _cell(
+                                    context,
+                                    c,
+                                    gridStart.add(Duration(days: w * 7 + d)),
+                                    today,
+                                    byDay),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cell(BuildContext context, AppColors c, DateTime day, DateTime today,
+      Map<String, List<SpaceEvent>> byDay) {
+    final inMonth = day.month == month.month;
+    final isToday = day.year == today.year &&
+        day.month == today.month &&
+        day.day == today.day;
+    final isSel = day.year == selected.year &&
+        day.month == selected.month &&
+        day.day == selected.day;
+    final dayEvents = byDay['${day.year}-${day.month}-${day.day}'] ?? const [];
+    final dim = inMonth ? 1.0 : 0.45;
+    return InkWell(
+      onTap: () => onSelect(DateTime(day.year, day.month, day.day)),
+      borderRadius: BorderRadius.circular(AppTokens.rSm),
+      child: Container(
+        margin: const EdgeInsets.all(1),
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: inMonth ? c.surface : c.surface.withValues(alpha: 0.4),
+          borderRadius: BorderRadius.circular(AppTokens.rSm),
+          border: Border.all(
+              color: isSel ? c.accent : c.border, width: isSel ? 1.5 : 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: isToday
+                  ? BoxDecoration(color: c.accent, shape: BoxShape.circle)
+                  : null,
+              child: Text('${day.day}',
+                  style: TextStyle(
+                      color: isToday
+                          ? Colors.white
+                          : (inMonth ? c.textSecondary : c.textMuted),
+                      fontSize: 11.5,
+                      fontWeight: isToday ? FontWeight.w700 : FontWeight.w500)),
+            ),
+            const SizedBox(height: 2),
+            for (final e in dayEvents.take(_maxChips))
+              Opacity(
+                opacity: dim,
+                child: Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: _eventColor(c, e).withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  child: Text(e.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: _eventColor(c, e),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w500)),
+                ),
+              ),
+            if (dayEvents.length > _maxChips)
+              Text('+${dayEvents.length - _maxChips}',
+                  style: TextStyle(color: c.textMuted, fontSize: 10)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Right-hand card of the calendar: the selected day's events with a coloured
+/// bar, time, title and the per-item open / edit / delete actions.
+class _DayPanel extends ConsumerWidget {
+  const _DayPanel({required this.day, required this.events});
+  final DateTime day;
+  final List<SpaceEvent> events;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final items = events
+        .where((e) =>
+            e.start.year == day.year &&
+            e.start.month == day.month &&
+            e.start.day == day.day)
+        .toList()
+      ..sort((a, b) => a.startAt.compareTo(b.startAt));
+    final fmt = DateFormat('HH:mm');
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(AppTokens.rLg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppTokens.s16, AppTokens.s12, AppTokens.s8, AppTokens.s8),
+            child: Row(children: [
+              Expanded(
+                child: Text(DateFormat('EEE, d MMM yyyy').format(day),
+                    style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700)),
+              ),
+              IconButton(
+                tooltip: context.tr('New event'),
+                icon: const Icon(Icons.add, size: 18),
+                onPressed: () => showDialog(
+                    context: context,
+                    builder: (_) => _EventEditor(initialDay: day)),
+              ),
+            ]),
+          ),
+          Divider(height: 1, color: c.border),
+          Expanded(
+            child: items.isEmpty
+                ? Center(
+                    child: Text(context.tr('No events on this day.'),
+                        style: TextStyle(color: c.textMuted)))
+                : ListView(
+                    padding: const EdgeInsets.all(AppTokens.s12),
+                    children: [
+                      for (final e in items)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: AppTokens.s8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppTokens.s8, vertical: AppTokens.s8),
+                          decoration: BoxDecoration(
+                            color: c.surfaceAlt,
+                            borderRadius: BorderRadius.circular(AppTokens.rMd),
+                          ),
+                          child: IntrinsicHeight(
+                            child: Row(children: [
+                              Container(
+                                  width: 3,
+                                  decoration: BoxDecoration(
+                                      color: _eventColor(c, e),
+                                      borderRadius: BorderRadius.circular(2))),
+                              const SizedBox(width: AppTokens.s8),
+                              Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('${day.day}',
+                                    Text(
+                                        e.allDay
+                                            ? context.tr('All day')
+                                            : '${fmt.format(e.start)} – ${fmt.format(DateTime.fromMillisecondsSinceEpoch(e.endAt))}',
                                         style: TextStyle(
-                                            color: inMonth
-                                                ? (isToday
-                                                    ? c.accent
-                                                    : c.textSecondary)
-                                                : c.textMuted,
-                                            fontSize: 11,
-                                            fontWeight: isToday
-                                                ? FontWeight.w700
-                                                : FontWeight.w400)),
-                                    const SizedBox(height: 2),
-                                    Expanded(
-                                      child: ListView(
-                                        padding: EdgeInsets.zero,
-                                        physics:
-                                            const ClampingScrollPhysics(),
-                                        children: [
-                                          for (final e in dayEvents.take(4))
-                                            Container(
-                                              margin: const EdgeInsets.only(
-                                                  bottom: 1),
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 3,
-                                                      vertical: 1),
-                                              decoration: BoxDecoration(
-                                                color: c.accentSoft,
-                                                borderRadius:
-                                                    BorderRadius.circular(3),
-                                              ),
-                                              child: Text(e.title,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                      color: c.accent,
-                                                      fontSize: 9.5)),
-                                            ),
-                                          if (dayEvents.length > 4)
-                                            Text('+${dayEvents.length - 4}',
-                                                style: TextStyle(
-                                                    color: c.textMuted,
-                                                    fontSize: 9)),
-                                        ],
-                                      ),
-                                    ),
+                                            color: c.textMuted, fontSize: 11.5)),
+                                    Text(e.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            color: c.textPrimary,
+                                            fontWeight: FontWeight.w600)),
+                                    if (e.location != null &&
+                                        e.location!.isNotEmpty)
+                                      Text(e.location!,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                              color: c.textMuted,
+                                              fontSize: 11.5)),
                                   ],
                                 ),
                               ),
+                              if (isInternalAppLink(e.link))
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: context.trArgs('Open {target}', {
+                                    'target':
+                                        e.linkAppId ?? context.tr('content')
+                                  }),
+                                  icon: Icon(Icons.open_in_new,
+                                      size: 16, color: c.accent),
+                                  onPressed: () async {
+                                    final err = await openEventLink(
+                                        context, ref, e.link);
+                                    if (err != null && context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text(err)));
+                                    }
+                                  },
+                                ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip: context.tr('Edit'),
+                                icon: Icon(Icons.edit_outlined,
+                                    size: 16, color: c.textSecondary),
+                                onPressed: () => showDialog(
+                                    context: context,
+                                    builder: (_) => _EventEditor(existing: e)),
                               ),
-                            );
-                          }),
-                      ],
-                    ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip: context.tr('Delete'),
+                                icon: const Icon(Icons.delete_outline,
+                                    size: 16, color: AppTokens.danger),
+                                onPressed: () => ref
+                                    .read(spaceApiProvider)
+                                    .deleteEvent(e.id),
+                              ),
+                            ]),
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
           ),
         ],
       ),
@@ -2214,6 +2477,8 @@ class _SchedulesTab extends ConsumerStatefulWidget {
 }
 
 class _SchedulesTabState extends ConsumerState<_SchedulesTab> {
+  String? _selectedId;
+
   @override
   void initState() {
     super.initState();
@@ -2222,6 +2487,10 @@ class _SchedulesTabState extends ConsumerState<_SchedulesTab> {
       if (mounted) ref.invalidate(schedulesProvider);
     });
   }
+
+  static int _nextMs(SpaceSchedule s) => s.nextRun == null
+      ? 0
+      : DateTime.tryParse(s.nextRun!)?.millisecondsSinceEpoch ?? 0;
 
   @override
   Widget build(BuildContext context) {
@@ -2234,8 +2503,14 @@ class _SchedulesTabState extends ConsumerState<_SchedulesTab> {
           padding: const EdgeInsets.fromLTRB(
               AppTokens.s16, AppTokens.s12, AppTokens.s16, 0),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
             children: [
+              Expanded(
+                child: Text(
+                    context.tr(
+                        'Run in a chat and reply to you there. Unlike Background: unattended work that writes a run record.'),
+                    style: TextStyle(color: c.textMuted, fontSize: 12.5)),
+              ),
+              const SizedBox(width: AppTokens.s12),
               OutlinedButton.icon(
                 onPressed: () => ref.invalidate(schedulesProvider),
                 icon: const Icon(Icons.refresh, size: 16),
@@ -2280,54 +2555,50 @@ class _SchedulesTabState extends ConsumerState<_SchedulesTab> {
                     child: Text(context.tr('No schedules'),
                         style: TextStyle(color: c.textMuted)));
               }
+              // Active first (soonest next run), then paused, then the rest.
               final active = list.where((s) => s.status == 'active').toList()
-                ..sort((a, b) {
-                  final va = a.nextRun != null ? DateTime.tryParse(a.nextRun!)?.millisecondsSinceEpoch ?? 0 : 0;
-                  final vb = b.nextRun != null ? DateTime.tryParse(b.nextRun!)?.millisecondsSinceEpoch ?? 0 : 0;
-                  return va.compareTo(vb);
-                });
-              final paused = list.where((s) => s.status == 'paused').toList();
-              final other = list.where((s) => s.status != 'active' && s.status != 'paused').toList();
-              final sections = [
-                if (active.isNotEmpty)
-                  (
-                    context.trArgs('Active ({n})', {'n': active.length}),
-                    active
-                  ),
-                if (paused.isNotEmpty)
-                  (
-                    context.trArgs('Paused ({n})', {'n': paused.length}),
-                    paused
-                  ),
-                if (other.isNotEmpty)
-                  (context.trArgs('Other ({n})', {'n': other.length}), other),
+                ..sort((a, b) => _nextMs(a).compareTo(_nextMs(b)));
+              final rows = [
+                ...active,
+                ...list.where((s) => s.status == 'paused'),
+                ...list.where(
+                    (s) => s.status != 'active' && s.status != 'paused'),
               ];
-              return ListView.builder(
+              final selected =
+                  rows.where((s) => s.id == _selectedId).firstOrNull;
+              return ListView(
                 padding: const EdgeInsets.all(AppTokens.s16),
-                itemCount: sections.fold<int>(0, (sum, s) => sum + 1 + s.$2.length),
-                itemBuilder: (_, i) {
-                  var idx = i;
-                  for (final (title, items) in sections) {
-                    if (idx == 0) {
-                      return Padding(
-                        padding: const EdgeInsets.only(
-                            bottom: AppTokens.s8, top: AppTokens.s4),
-                        child: Text(title,
-                            style: TextStyle(
-                                color: c.textMuted,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.5)),
-                      );
-                    }
-                    idx--;
-                    if (idx < items.length) {
-                      return _ScheduleCard(schedule: items[idx]);
-                    }
-                    idx -= items.length;
-                  }
-                  return const SizedBox.shrink();
-                },
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      border: Border.all(color: c.border),
+                      borderRadius: BorderRadius.circular(AppTokens.rLg),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        const _ScheduleHeaderRow(),
+                        for (final s in rows) ...[
+                          Divider(height: 1, color: c.border),
+                          _ScheduleRow(
+                            schedule: s,
+                            selected: s.id == _selectedId,
+                            onTap: () => setState(() =>
+                                _selectedId = s.id == _selectedId ? null : s.id),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (selected != null) ...[
+                    const SizedBox(height: AppTokens.s16),
+                    _ScheduleDetail(
+                      schedule: selected,
+                      onDeleted: () => setState(() => _selectedId = null),
+                    ),
+                  ],
+                ],
               );
             },
           ),
@@ -2379,172 +2650,290 @@ String _describeCron(String cron) {
   return cron;
 }
 
-class _ScheduleCard extends ConsumerWidget {
-  const _ScheduleCard({required this.schedule});
+/// Column weights of the schedules table (task, schedule, next run, status,
+/// actions) — shared by the header and every row so they line up.
+const _kSchedCols = (task: 5, when: 3, next: 3, status: 2);
+const double _kSchedActionsW = 120;
+
+class _ScheduleHeaderRow extends StatelessWidget {
+  const _ScheduleHeaderRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget h(String t, int flex) => Expanded(
+          flex: flex,
+          child: Text(context.tr(t).toUpperCase(),
+              style: TextStyle(
+                  color: c.textMuted,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5)),
+        );
+    return Container(
+      color: c.surfaceAlt,
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.s16, vertical: AppTokens.s8),
+      child: Row(children: [
+        h('Task', _kSchedCols.task),
+        h('Schedule', _kSchedCols.when),
+        h('Next run', _kSchedCols.next),
+        h('Status', _kSchedCols.status),
+        SizedBox(width: _kSchedActionsW),
+      ]),
+    );
+  }
+}
+
+/// Active / paused pill; any other daemon status shows as muted text.
+class _SchedStatusPill extends StatelessWidget {
+  const _SchedStatusPill(this.status);
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final isActive = status == 'active';
+    final isPaused = status == 'paused';
+    final color = isActive
+        ? AppTokens.success
+        : isPaused
+            ? AppTokens.warning
+            : c.textMuted;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: isActive || isPaused
+            ? color.withValues(alpha: 0.15)
+            : c.surfaceAlt,
+        borderRadius: BorderRadius.circular(AppTokens.rFull),
+      ),
+      child: Text(
+          isActive
+              ? context.tr('Active')
+              : isPaused
+                  ? context.tr('Paused')
+                  : status,
+          style: TextStyle(
+              color: color, fontSize: 11, fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
+class _ScheduleRow extends ConsumerWidget {
+  const _ScheduleRow(
+      {required this.schedule, required this.selected, required this.onTap});
   final SpaceSchedule schedule;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final label = schedule.label.split('\n').first;
-    final isActive = schedule.status == 'active';
-    final isPaused = schedule.status == 'paused';
-    final cronDesc = _describeSchedule(schedule);
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.s8),
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(
-            color: isActive ? c.accent.withValues(alpha: 0.4) : c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.schedule,
-              size: 16,
-              color: isActive
-                  ? AppTokens.brandAlt
-                  : isPaused
-                      ? AppTokens.warning
-                      : c.textMuted),
-          const SizedBox(width: AppTokens.s12),
+    final s = schedule;
+    final label = s.label.split('\n').first;
+    final isActive = s.status == 'active';
+    final isPaused = s.status == 'paused';
+    final when = _describeSchedule(s);
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        color: selected ? c.accentSoft : null,
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.s16, vertical: AppTokens.s12),
+        child: Row(children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: isActive
-                            ? AppTokens.success.withValues(alpha: 0.15)
-                            : isPaused
-                                ? AppTokens.warning.withValues(alpha: 0.15)
-                                : c.surfaceAlt,
-                        borderRadius: BorderRadius.circular(AppTokens.rSm),
-                      ),
-                      child: Text(
-                          isActive
-                              ? context.tr('Running')
-                              : isPaused
-                                  ? context.tr('Paused')
-                                  : schedule.status,
-                          style: TextStyle(
-                              color: isActive
-                                  ? AppTokens.success
-                                  : isPaused
-                                      ? AppTokens.warning
-                                      : c.textMuted,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600)),
-                    ),
-                    if (cronDesc != null) ...[
-                      const SizedBox(width: AppTokens.s8),
-                      Text(cronDesc,
-                          style: TextStyle(color: c.textMuted, fontSize: 11)),
-                    ],
-                    if (schedule.lastStatus == 'success') ...[
-                      const SizedBox(width: AppTokens.s6),
-                      Icon(Icons.check_circle, size: 12, color: AppTokens.success),
-                    ] else if (schedule.lastStatus == 'error') ...[
-                      const SizedBox(width: AppTokens.s6),
-                      Icon(Icons.cancel, size: 12, color: AppTokens.danger),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: c.textPrimary, fontWeight: FontWeight.w600)),
-                if (schedule.prompt.isNotEmpty &&
-                    schedule.prompt != schedule.label)
-                  Text(schedule.prompt,
+            flex: _kSchedCols.task,
+            child: Padding(
+              padding: const EdgeInsets.only(right: AppTokens.s12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: c.textMuted, fontSize: 12)),
-                Row(
-                  children: [
-                    if (schedule.nextRun != null && isActive)
-                      Text(
-                          context.trArgs('Next run: {t}',
-                              {'t': _fmtLocalTs(schedule.nextRun) ?? '—'}),
-                          style: TextStyle(color: c.textMuted, fontSize: 11)),
-                    if (schedule.lastRun != null) ...[
-                      if (schedule.nextRun != null && isActive)
-                        Text('  ·  ',
-                            style:
-                                TextStyle(color: c.textMuted, fontSize: 11)),
-                      Text(
-                          context.trArgs('Last run: {t}',
-                              {'t': _fmtLocalTs(schedule.lastRun) ?? '—'}),
-                          style: TextStyle(color: c.textMuted, fontSize: 11)),
-                    ],
-                  ],
-                ),
+                      style: TextStyle(
+                          color: c.textPrimary, fontWeight: FontWeight.w700)),
+                  if (s.prompt.isNotEmpty && s.prompt != s.label)
+                    Text(s.prompt.split('\n').first,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: c.textMuted, fontSize: 12)),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            flex: _kSchedCols.when,
+            child: Text(when ?? '—',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: c.textSecondary,
+                    fontFamily: AppTokens.fontMono,
+                    fontSize: 12)),
+          ),
+          Expanded(
+            flex: _kSchedCols.next,
+            child: Text(
+                isActive && s.nextRun != null
+                    ? (_fmtLocalTs(s.nextRun) ?? '—')
+                    : '—',
+                style: TextStyle(color: c.textSecondary, fontSize: 12)),
+          ),
+          Expanded(
+            flex: _kSchedCols.status,
+            child: Align(
+                alignment: Alignment.centerLeft,
+                child: _SchedStatusPill(s.status)),
+          ),
+          SizedBox(
+            width: _kSchedActionsW,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (isActive)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: context.tr('Run now'),
+                    icon: Icon(Icons.bolt, size: 18, color: c.accent),
+                    onPressed: () => _runNow(context, ref, s),
+                  ),
+                if (isActive)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: context.tr('Pause'),
+                    icon: const Icon(Icons.pause_circle_outline, size: 18),
+                    onPressed: () => _setStatus(ref, s, 'paused'),
+                  )
+                else if (isPaused)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: context.tr('Resume'),
+                    icon: const Icon(Icons.play_circle_outline,
+                        size: 18, color: AppTokens.success),
+                    onPressed: () => _setStatus(ref, s, 'active'),
+                  ),
               ],
             ),
           ),
-          if (isActive)
-            IconButton(
-              tooltip: context.tr('Pause'),
-              icon: const Icon(Icons.pause_circle_outline, size: 18),
+        ]),
+      ),
+    );
+  }
+}
+
+Future<void> _setStatus(WidgetRef ref, SpaceSchedule s, String status) async {
+  await ref.read(spaceApiProvider).updateSchedule(s.id, {'status': status});
+  ref.invalidate(schedulesProvider);
+}
+
+Future<void> _runNow(BuildContext context, WidgetRef ref, SpaceSchedule s) async {
+  await ref.read(spaceApiProvider).runSchedule(s.id);
+  ref.invalidate(schedulesProvider);
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.tr('Queued — runs in a few seconds'))),
+    );
+  }
+}
+
+/// Detail card under the table for the selected schedule: label, timing pill,
+/// the prompt in a dark box, last run, and edit / delete.
+class _ScheduleDetail extends ConsumerWidget {
+  const _ScheduleDetail({required this.schedule, required this.onDeleted});
+  final SpaceSchedule schedule;
+  final VoidCallback onDeleted;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final s = schedule;
+    final when = _describeSchedule(s);
+    return Container(
+      padding: const EdgeInsets.all(AppTokens.s16),
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(AppTokens.rLg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Flexible(
+              child: Text(s.label.split('\n').first,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: c.textPrimary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700)),
+            ),
+            if (when != null) ...[
+              const SizedBox(width: AppTokens.s8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: c.accentSoft,
+                  borderRadius: BorderRadius.circular(AppTokens.rFull),
+                ),
+                child: Text(when,
+                    style: TextStyle(
+                        color: c.accent,
+                        fontFamily: AppTokens.fontMono,
+                        fontSize: 11.5)),
+              ),
+            ],
+            if (s.lastStatus == 'success') ...[
+              const SizedBox(width: AppTokens.s8),
+              const Icon(Icons.check_circle, size: 14, color: AppTokens.success),
+            ] else if (s.lastStatus == 'error') ...[
+              const SizedBox(width: AppTokens.s8),
+              const Icon(Icons.cancel, size: 14, color: AppTokens.danger),
+            ],
+            const Spacer(),
+            TextButton.icon(
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              label: Text(context.tr('Edit')),
               onPressed: () async {
-                await ref
-                    .read(spaceApiProvider)
-                    .updateSchedule(schedule.id, {'status': 'paused'});
-                ref.invalidate(schedulesProvider);
-              },
-            )
-          else if (isPaused)
-            IconButton(
-              tooltip: context.tr('Activate'),
-              icon: Icon(Icons.play_circle_outline,
-                  size: 18, color: AppTokens.success),
-              onPressed: () async {
-                await ref
-                    .read(spaceApiProvider)
-                    .updateSchedule(schedule.id, {'status': 'active'});
+                await showDialog(
+                    context: context,
+                    builder: (_) => ScheduleEditorDialog(existing: s));
                 ref.invalidate(schedulesProvider);
               },
             ),
-          if (isActive)
-            IconButton(
-              tooltip: context.tr('Run now'),
-              icon: Icon(Icons.bolt, size: 18, color: c.accent),
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: AppTokens.danger),
+              icon: const Icon(Icons.delete_outline, size: 16),
+              label: Text(context.tr('Delete')),
               onPressed: () async {
-                await ref.read(spaceApiProvider).runSchedule(schedule.id);
-                ref.invalidate(schedulesProvider);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                        content: Text(context
-                            .tr('Queued — runs in a few seconds'))),
-                  );
-                }
+                await ref.read(spaceApiProvider).deleteSchedule(s.id);
+                onDeleted();
               },
             ),
-          IconButton(
-            tooltip: context.tr('Edit'),
-            icon: const Icon(Icons.edit_outlined, size: 16),
-            onPressed: () async {
-              await showDialog(
-                  context: context,
-                  builder: (_) => ScheduleEditorDialog(existing: schedule));
-              ref.invalidate(schedulesProvider);
-            },
-          ),
-          IconButton(
-            tooltip: context.tr('Delete'),
-            icon: const Icon(Icons.delete_outline,
-                size: 16, color: AppTokens.danger),
-            onPressed: () =>
-                ref.read(spaceApiProvider).deleteSchedule(schedule.id),
-          ),
+          ]),
+          if (s.prompt.isNotEmpty) ...[
+            const SizedBox(height: AppTokens.s12),
+            Container(
+              padding: const EdgeInsets.all(AppTokens.s12),
+              decoration: BoxDecoration(
+                color: c.sidebar,
+                border: Border.all(color: c.border),
+                borderRadius: BorderRadius.circular(AppTokens.rMd),
+              ),
+              child: SelectableText(s.prompt,
+                  style: TextStyle(
+                      color: c.textSecondary, fontSize: 12.5, height: 1.5)),
+            ),
+          ],
+          if (s.lastRun != null) ...[
+            const SizedBox(height: AppTokens.s8),
+            Text(
+                context.trArgs(
+                    'Last run: {t}', {'t': _fmtLocalTs(s.lastRun) ?? '—'}),
+                style: TextStyle(color: c.textMuted, fontSize: 11.5)),
+          ],
         ],
       ),
     );

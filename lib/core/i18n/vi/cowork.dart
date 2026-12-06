@@ -305,4 +305,9 @@ const Map<String, String> viCowork = {
       '{name} chưa mở',
   '{name} has opened it':
       '{name} đã mở',
+  'Teams of agents that split a goal into tasks and work them together.':
+      'Các team agent chia một mục tiêu thành tác vụ và cùng thực hiện.',
+  'Open board': 'Mở bảng',
+  'Start team': 'Tạo team',
+  '{done}/{total} tasks done': '{done}/{total} tác vụ xong',
 };

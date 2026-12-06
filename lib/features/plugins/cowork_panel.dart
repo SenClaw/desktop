@@ -8,9 +8,9 @@ import '../../theme/tokens.dart';
 import '../cowork/cowork_providers.dart';
 
 /// Cowork management panel for the Plugins screen — mirrors the web
-/// `CoworkPanel`: two tabs (Templates · Teams) for managing reusable team
-/// blueprints and the live teams spun up from them. The full team
-/// detail/Kanban lives on the `/cowork` route (reached via "Open").
+/// `CoworkPanel`: tabs for managing reusable team blueprints (Templates), the
+/// live teams spun up from them (Teams) and Personas. The full team
+/// detail/Kanban lives on the `/cowork` route (reached via "Open board").
 class CoworkPanel extends ConsumerWidget {
   const CoworkPanel({super.key});
 
@@ -22,25 +22,28 @@ class CoworkPanel extends ConsumerWidget {
       length: 3,
       child: Column(
         children: [
-          // Header
           Padding(
             padding: const EdgeInsets.fromLTRB(
-                AppTokens.s24, AppTokens.s16, AppTokens.s24, 0),
+                AppTokens.s24, AppTokens.s16, AppTokens.s24, AppTokens.s8),
             child: Row(
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Cowork',
-                        style: TextStyle(
-                            color: c.textPrimary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700)),
-                    Text(context.tr('Manage team templates & multi-agent teams'),
-                        style: TextStyle(color: c.textMuted, fontSize: 12)),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Cowork',
+                          style: TextStyle(
+                              color: c.textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 2),
+                      Text(
+                          context.tr('Teams of agents that split a goal into '
+                              'tasks and work them together.'),
+                          style: TextStyle(color: c.textMuted, fontSize: 12)),
+                    ],
+                  ),
                 ),
-                const Spacer(),
                 IconButton(
                   tooltip: context.tr('Reload'),
                   icon: const Icon(Icons.refresh, size: 18),
@@ -49,12 +52,24 @@ class CoworkPanel extends ConsumerWidget {
                     ref.invalidate(teamsProvider);
                   },
                 ),
+                const SizedBox(width: AppTokens.s8),
+                FilledButton.icon(
+                  onPressed: () => showDialog(
+                      context: context,
+                      builder: (_) => const _TemplateEditor()),
+                  icon: const Icon(Icons.add, size: 16),
+                  label: Text(context.tr('New template')),
+                ),
               ],
             ),
           ),
           TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
+            padding: const EdgeInsets.symmetric(horizontal: AppTokens.s16),
+            labelStyle:
+                const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            unselectedLabelStyle: const TextStyle(fontSize: 13),
             labelColor: c.accent,
             unselectedLabelColor: c.textMuted,
             indicatorColor: c.accent,
@@ -75,6 +90,70 @@ class CoworkPanel extends ConsumerWidget {
   }
 }
 
+/// Lays [children] out as a responsive grid of equal-width cards, at least
+/// [minWidth] wide each.
+class _CardGrid extends StatelessWidget {
+  const _CardGrid({required this.children});
+  final List<Widget> children;
+  static const double minWidth = 320;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      const gap = AppTokens.s12;
+      final cols = ((box.maxWidth + gap) / (minWidth + gap)).floor();
+      final n = cols < 1 ? 1 : cols;
+      final w = (box.maxWidth - gap * (n - 1)) / n;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [for (final ch in children) SizedBox(width: w, child: ch)],
+      );
+    });
+  }
+}
+
+/// A small rounded role/member chip.
+class _Chip extends StatelessWidget {
+  const _Chip(this.label);
+  final String label;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: c.surfaceAlt,
+        borderRadius: BorderRadius.circular(AppTokens.rXl),
+        border: Border.all(color: c.border),
+      ),
+      child: Text(label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: c.textSecondary, fontSize: 11)),
+    );
+  }
+}
+
+/// Up to [max] chips, then a "+n" overflow chip.
+Widget _chipRow(List<String> labels, {int max = 5}) {
+  final shown = labels.take(max).toList();
+  return Wrap(
+    spacing: AppTokens.s6,
+    runSpacing: AppTokens.s6,
+    children: [
+      for (final l in shown) _Chip(l),
+      if (labels.length > max) _Chip('+${labels.length - max}'),
+    ],
+  );
+}
+
+BoxDecoration _cardDecoration(AppColors c) => BoxDecoration(
+      color: c.surface,
+      border: Border.all(color: c.border),
+      borderRadius: BorderRadius.circular(AppTokens.rLg),
+    );
+
 class _TemplatesTab extends ConsumerWidget {
   const _TemplatesTab();
   @override
@@ -89,29 +168,14 @@ class _TemplatesTab extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                      context.tr('Built-in blueprints + your custom templates. '
-                          'Use one to spin up a team.'),
-                      style: TextStyle(color: c.textMuted, fontSize: 12)),
-                ),
-                FilledButton.icon(
-                  onPressed: () => showDialog(
-                      context: context,
-                      builder: (_) => const _TemplateEditor()),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: Text(context.tr('New template')),
-                ),
-              ],
-            ),
+            Text(
+                context.tr('Built-in blueprints + your custom templates. '
+                    'Use one to spin up a team.'),
+                style: TextStyle(color: c.textMuted, fontSize: 12)),
             const SizedBox(height: AppTokens.s16),
-            Wrap(
-              spacing: AppTokens.s12,
-              runSpacing: AppTokens.s12,
-              children: [for (final t in list) _TemplateCard(template: t)],
-            ),
+            _CardGrid(children: [
+              for (final t in list) _TemplateCard(template: t)
+            ]),
           ],
         ),
       ),
@@ -126,14 +190,14 @@ class _TemplateCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final t = template;
+    final roles = <String>[
+      for (final m in (t.raw['members'] as List?) ?? const [])
+        if (m is Map)
+          '${(m['role'] ?? '').toString().isNotEmpty ? m['role'] : (m['folder'] ?? '')}'
+    ].where((r) => r.isNotEmpty).toList();
     return Container(
-      width: 300,
       padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-      ),
+      decoration: _cardDecoration(c),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -146,7 +210,9 @@ class _TemplateCard extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        color: c.textPrimary, fontWeight: FontWeight.w700)),
+                        color: c.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700)),
               ),
               if (t.builtin)
                 Container(
@@ -173,20 +239,16 @@ class _TemplateCard extends ConsumerWidget {
                 style: TextStyle(color: c.textMuted, fontSize: 12)),
           ),
           const SizedBox(height: AppTokens.s8),
-          Row(
-            children: [
-              Icon(Icons.smart_toy_outlined, size: 14, color: c.textMuted),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                    '${t.manager.isEmpty ? 'manager' : t.manager} · '
-                    '${context.trPlural(t.memberCount, '{n} member', '{n} members')}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: c.textMuted, fontSize: 12)),
-              ),
-            ],
-          ),
+          if (roles.isNotEmpty) ...[
+            _chipRow(roles),
+            const SizedBox(height: AppTokens.s8),
+          ],
+          Text(
+              '${t.manager.isEmpty ? 'manager' : t.manager} · '
+              '${context.trPlural(t.memberCount, '{n} member', '{n} members')}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: c.textMuted, fontSize: 12)),
           const SizedBox(height: AppTokens.s12),
           Row(
             children: [
@@ -201,7 +263,7 @@ class _TemplateCard extends ConsumerWidget {
                   }
                 },
                 icon: const Icon(Icons.bolt, size: 16),
-                label: Text(context.tr('Use')),
+                label: Text(context.tr('Start team')),
               ),
               const Spacer(),
               IconButton(
@@ -247,11 +309,8 @@ class _TeamsTab extends ConsumerWidget {
                   style: TextStyle(color: c.textMuted)))
           : SingleChildScrollView(
               padding: const EdgeInsets.all(AppTokens.s24),
-              child: Wrap(
-                spacing: AppTokens.s12,
-                runSpacing: AppTokens.s12,
-                children: [for (final t in list) _TeamCard(team: t)],
-              ),
+              child: _CardGrid(
+                  children: [for (final t in list) _TeamCard(team: t)]),
             ),
     );
   }
@@ -264,14 +323,16 @@ class _TeamCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final t = team;
+    // Real task counts from the team's own task list; hidden until loaded.
+    final tasks = ref.watch(teamTasksProvider(t.id)).valueOrNull;
+    final total = tasks?.length ?? 0;
+    final done = tasks?.where((k) => k.status == 'done').length ?? 0;
+    final roles = [
+      for (final m in t.members) m.role.isEmpty ? m.folder : m.role
+    ].where((r) => r.isNotEmpty).toList();
     return Container(
-      width: 340,
       padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-      ),
+      decoration: _cardDecoration(c),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -293,44 +354,44 @@ class _TeamCard extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        color: c.textPrimary, fontWeight: FontWeight.w700)),
+                        color: c.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700)),
               ),
             ],
           ),
           const SizedBox(height: AppTokens.s8),
-          Row(
-            children: [
-              Icon(Icons.smart_toy_outlined, size: 14, color: c.textMuted),
-              const SizedBox(width: 4),
-              Text(
-                  '${t.managerFolder} · '
-                  '${context.trPlural(t.members.length, '{n} member', '{n} members')}',
-                  style: TextStyle(color: c.textMuted, fontSize: 12)),
-            ],
-          ),
-          const SizedBox(height: AppTokens.s8),
-          Wrap(
-            spacing: AppTokens.s6,
-            runSpacing: AppTokens.s6,
-            children: [
-              for (final m in t.members)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: c.surfaceAlt,
-                    borderRadius: BorderRadius.circular(AppTokens.rXl),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Text(
-                      '${m.folder}${m.role.isEmpty ? '' : ' · ${m.role}'}',
-                      style: TextStyle(color: c.textSecondary, fontSize: 11)),
-                ),
-            ],
-          ),
+          Text(
+              '${t.managerFolder} · '
+              '${context.trPlural(t.members.length, '{n} member', '{n} members')}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: c.textMuted, fontSize: 12)),
+          if (roles.isNotEmpty) ...[
+            const SizedBox(height: AppTokens.s8),
+            _chipRow(roles),
+          ],
+          if (total > 0) ...[
+            const SizedBox(height: AppTokens.s12),
+            Text(
+                context.trArgs('{done}/{total} tasks done',
+                    {'done': done, 'total': total}),
+                style: TextStyle(color: c.textMuted, fontSize: 12)),
+            const SizedBox(height: AppTokens.s4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppTokens.rFull),
+              child: LinearProgressIndicator(
+                value: done / total,
+                minHeight: 3,
+                backgroundColor: c.border,
+                color: AppTokens.success,
+              ),
+            ),
+          ],
           const SizedBox(height: AppTokens.s12),
           Wrap(
             spacing: AppTokens.s8,
+            runSpacing: AppTokens.s4,
             children: [
               FilledButton.icon(
                 onPressed: () {
@@ -338,7 +399,7 @@ class _TeamCard extends ConsumerWidget {
                   context.go('/cowork');
                 },
                 icon: const Icon(Icons.open_in_new, size: 16),
-                label: Text(context.tr('Open')),
+                label: Text(context.tr('Open board')),
               ),
               OutlinedButton.icon(
                 onPressed: () => showDialog(

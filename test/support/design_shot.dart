@@ -10,11 +10,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show FontLoader;
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 import 'package:senclaw_desktop/core/config/app_config.dart';
 import 'package:senclaw_desktop/core/i18n/l10n.dart';
 import 'package:senclaw_desktop/core/transport/api_client.dart';
@@ -110,6 +111,21 @@ Future<void> loadShotFonts() async {
   }
 }
 
+/// Answers the fixed-name plugin channels the chat composer and audio code
+/// touch on mount (record, audioplayers), so a screen that owns an
+/// AudioRecorder renders without MissingPluginException.
+void mockPluginChannels() {
+  final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  for (final name in [
+    'com.llfbandit.record/messages',
+    'xyz.luan/audioplayers',
+    'xyz.luan/audioplayers.global',
+    'xyz.luan/audioplayers.global/events',
+  ]) {
+    m.setMockMethodCallHandler(MethodChannel(name), (_) async => null);
+  }
+}
+
 ThemeData _shotTheme(ThemeData t) => t.copyWith(
     textTheme: t.textTheme.apply(fontFamily: 'Roboto'),
     primaryTextTheme: t.primaryTextTheme.apply(fontFamily: 'Roboto'));
@@ -132,6 +148,8 @@ Future<void> designShot(
   bool darkOnly = false,
 }) async {
   await loadShotFonts();
+  await initializeDateFormatting();
+  mockPluginChannels();
   AppTheme.debugFontFamily = 'Roboto';
   addTearDown(() => AppTheme.debugFontFamily = null);
   tester.view.physicalSize = size;
@@ -141,7 +159,13 @@ Future<void> designShot(
   addTearDown(() => L10n.global = const L10n('en'));
 
   for (final dark in darkOnly ? [true] : [true, false]) {
-    final container = ProviderContainer(overrides: overrides);
+    // Port 9 (discard) on loopback: a widget that opens its own socket (the
+    // dock Terminal) must never reach a real daemon on the default ports.
+    final container = ProviderContainer(overrides: [
+      appConfigProvider.overrideWith((ref) =>
+          const AppConfig(host: '127.0.0.1', uiPort: 9, wsPort: 9)),
+      ...overrides,
+    ]);
     addTearDown(container.dispose);
     final key = GlobalKey();
     final router = GoRouter(routes: [
@@ -182,6 +206,8 @@ Future<void> designShot(
       out.writeAsBytesSync(bytes!.buffer.asUint8List());
     });
     await tester.pumpWidget(const SizedBox());
+    // A closed WebSocket keeps a 5 s close timeout; let it run out.
+    await tester.pump(const Duration(seconds: 6));
   }
 }
 

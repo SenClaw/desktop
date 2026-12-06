@@ -143,7 +143,9 @@ void main() {
     testWidgets('the choice is made from the Group & sort menu and kept',
         (tester) async {
       final c = await _pump(tester);
-      expect(c.read(groupModeProvider), GroupMode.agent);
+      // A fresh install groups by date.
+      expect(c.read(groupModeProvider), GroupMode.date);
+      expect(find.text('Group: Date'), findsOneWidget);
       await tester.tap(find.byTooltip('Group & sort'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Project').last);
@@ -159,7 +161,7 @@ void main() {
   group('grouped by agent (as before)', () {
     testWidgets('keeps the agent buckets and marks the sessions in a project',
         (tester) async {
-      await _pump(tester);
+      await _pump(tester, prefs: {'senclaw:sessionlist-organize': 'project'});
       expect(find.text('MAIN'), findsOneWidget);
       expect(find.text('DEV'), findsOneWidget);
       expect(find.text('NO PROJECT'), findsNothing);

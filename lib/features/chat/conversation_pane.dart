@@ -322,15 +322,22 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> {
                       const SizedBox(width: AppTokens.s8),
                       _KindBadge(kind: kind),
                     ],
-                    // The project this session works in, quietly.
+                    // Where this session works, quietly: its project, else
+                    // the last segment of its folder.
                     Builder(builder: (context) {
-                      final pid = ref
+                      final g = ref
                           .watch(groupsProvider)
                           .where((g) => g.jid == widget.jid)
-                          .firstOrNull
-                          ?.projectId;
-                      final name =
-                          pid == null ? null : ref.watch(projectNamesProvider)[pid];
+                          .firstOrNull;
+                      final pid = g?.projectId;
+                      final dir = g?.workDir ?? '';
+                      final folder = dir
+                          .split(RegExp(r'[/\\]'))
+                          .lastWhere((p) => p.isNotEmpty, orElse: () => '');
+                      final name = (pid == null
+                              ? null
+                              : ref.watch(projectNamesProvider)[pid]) ??
+                          (folder.isEmpty ? null : folder);
                       if (name == null) return const SizedBox.shrink();
                       return Flexible(
                         child: Padding(

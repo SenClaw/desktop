@@ -39,7 +39,7 @@ final consoleMarkdownProvider = StateProvider<bool>((ref) =>
 /// Persisted, drag-resizable dock width (web ResizeGrips).
 final dockWidthProvider = StateProvider<double>((ref) {
   final s = ref.read(prefsHelperProvider).string('chat:dockWidth', '');
-  return double.tryParse(s) ?? AppTokens.dockMinWidth;
+  return double.tryParse(s) ?? AppTokens.dockDefaultWidth;
 });
 
 /// The active dock tab, with the Terminal kept mounted behind it once opened:
@@ -153,7 +153,6 @@ class RightDock extends ConsumerWidget {
                       children: [
                         _Tab(label: context.tr('Activity'), active: tab == 0, onTap: () =>
                             ref.read(dockTabProvider.notifier).state = 0),
-                        const SizedBox(width: AppTokens.s8),
                         // Files holds the changed-files view too (tab 5 is
                         // still where "open Changes" lands; it shows as Files).
                         _Tab(label: context.tr('Files'), active: tab == 2 || tab == 5, onTap: () =>
@@ -272,7 +271,7 @@ class _Tab extends StatelessWidget {
       onTap: onTap,
       child: Container(
         height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: AppTokens.s12),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           border: Border(
@@ -284,7 +283,7 @@ class _Tab extends StatelessWidget {
             style: TextStyle(
               color: active ? c.accent : c.textSecondary,
               fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-              fontSize: 13,
+              fontSize: 12.5,
             )),
       ),
     );
@@ -1051,6 +1050,11 @@ class _TerminalTabState extends ConsumerState<_TerminalTab> {
     try {
       final ch = WebSocketChannel.connect(uri);
       _channel = ch;
+      // A refused upgrade fails `ready`; unhandled, it surfaces as an uncaught
+      // async error instead of a line in the terminal.
+      ch.ready.catchError((Object e) {
+        if (!_disposed) _terminal.write('Failed to connect: $e\r\n');
+      });
       // Keystrokes → PTY (binary so the server never confuses them with the
       // JSON resize control); resize → JSON text frame.
       _terminal.onOutput = (data) => ch.sink.add(utf8.encode(data));

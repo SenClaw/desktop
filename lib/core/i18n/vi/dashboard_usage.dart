@@ -77,7 +77,7 @@ const Map<String, String> viDashboardUsage = {
   '{n}d': '{n} ngày',
 
   // ── Dashboard: live activity ───────────────────────────────────────────
-  'Live activity': 'Hoạt động trực tiếp',
+  'Live activity': 'Đang chạy',
   'All agents idle.': 'Mọi agent đang rảnh.',
   '{n} dispatch run in progress': '{n} lượt dispatch đang chạy',
   '{n} dispatch runs in progress': '{n} lượt dispatch đang chạy',

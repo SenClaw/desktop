@@ -28,6 +28,7 @@ class SessionList extends ConsumerStatefulWidget {
 class _SessionListState extends ConsumerState<SessionList> {
   late Set<String> _collapsed;
   String? _renaming;
+  String _query = '';
   final _renameCtrl = TextEditingController();
 
   @override
@@ -134,8 +135,12 @@ class _SessionListState extends ConsumerState<SessionList> {
     // A project edited in another window shows up when this one is back.
     ref.watch(projectsFocusRefreshProvider);
 
-    final pinnedGroups = groups.where((g) => pinned.contains(g.jid)).toList();
-    final rest = groups.where((g) => !pinned.contains(g.jid)).toList();
+    final q = _query.trim().toLowerCase();
+    final shown = q.isEmpty
+        ? groups
+        : groups.where((g) => _title(g).toLowerCase().contains(q)).toList();
+    final pinnedGroups = shown.where((g) => pinned.contains(g.jid)).toList();
+    final rest = shown.where((g) => !pinned.contains(g.jid)).toList();
 
     // Bucket the unpinned groups.
     final buckets = <String, ({String label, List<GroupInfo> items, int maxTs})>{};
@@ -207,6 +212,16 @@ class _SessionListState extends ConsumerState<SessionList> {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppTokens.s12, 0, AppTokens.s12, AppTokens.s8),
+          child: ScSearchField(
+            key: const ValueKey('session-search'),
+            width: null,
+            hint: context.tr('Search sessions…'),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+        ),
         Expanded(
           child: groups.isEmpty
               ? ListView(
@@ -242,6 +257,11 @@ class _SessionListState extends ConsumerState<SessionList> {
                   ],
                 ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppTokens.s12, AppTokens.s4, AppTokens.s12, AppTokens.s12),
+          child: _OrganizeMenu(),
+        ),
       ],
     );
   }
@@ -268,6 +288,7 @@ class _SessionListState extends ConsumerState<SessionList> {
       GroupMode.agent => context.tr('Agents'),
       GroupMode.project => context.tr('Projects'),
     };
+    if (title.isEmpty) return const SizedBox(height: AppTokens.s4);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
           AppTokens.s16, AppTokens.s8, AppTokens.s8, AppTokens.s4),
@@ -282,7 +303,6 @@ class _SessionListState extends ConsumerState<SessionList> {
                   letterSpacing: 1.2,
                 )),
           ),
-          _OrganizeMenu(),
         ],
       ),
     );
@@ -508,9 +528,8 @@ class _OrganizeMenu extends ConsumerWidget {
     final sort = ref.watch(sortProvider);
     final c = context.colors;
     return PopupMenuButton<String>(
+      key: const ValueKey('session-organize'),
       tooltip: context.tr('Group & sort'),
-      iconSize: 16,
-      icon: Icon(Icons.tune_rounded, size: 15, color: c.textMuted),
       color: c.surface,
       elevation: 12,
       shape: RoundedRectangleBorder(
@@ -587,6 +606,34 @@ class _OrganizeMenu extends ConsumerWidget {
               sort == SortMode.name),
         ];
       },
+      // The list's foot: "Group: Date ⌄", a field-like bar.
+      child: Container(
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: AppTokens.s12),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(AppTokens.rInput),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: Text(
+              context.trArgs('Group: {g}', {
+                'g': context.tr(switch (groupMode) {
+                  GroupMode.agent => 'Agent',
+                  GroupMode.project => 'Project',
+                  GroupMode.date => 'Date',
+                  GroupMode.none => 'None',
+                }),
+              }),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: c.textPrimary, fontSize: 12.5),
+            ),
+          ),
+          Icon(Icons.keyboard_arrow_down, size: 16, color: c.textMuted),
+        ]),
+      ),
     );
   }
 }

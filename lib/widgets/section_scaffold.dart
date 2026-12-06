@@ -79,7 +79,7 @@ class SectionScaffold extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          height: 56,
+          height: 64,
           padding: const EdgeInsets.symmetric(horizontal: AppTokens.s24),
           decoration: BoxDecoration(
             color: c.bg,
@@ -101,7 +101,8 @@ class SectionScaffold extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: c.textPrimary,
-                        fontSize: 16,
+                        fontSize: 20,
+                        height: 1.3,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

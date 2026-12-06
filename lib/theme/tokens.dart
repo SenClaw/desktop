@@ -46,6 +46,7 @@ class AppTokens {
   static const double railWidth = 72;
   static const double sidebarWidth = 264;
   static const double dockMinWidth = 320;
+  static const double dockDefaultWidth = 360;
   static const double titleBarHeight = 38;
 
   // antd default font stack (no bundled font; resolved in AppTheme fallback).

@@ -119,6 +119,8 @@ const Map<String, String> viChatMain = {
       'Chưa có cuộc trò chuyện nào.\nBấm + Phiên mới ở trên.',
   'Group & sort': 'Nhóm & sắp xếp',
   'Group by': 'Nhóm theo',
+  'Group: {g}': 'Nhóm: {g}',
+  'Search sessions…': 'Tìm phiên…',
   'Sort by': 'Sắp xếp theo',
   'Project': 'Dự án',
   'Recent activity': 'Hoạt động gần đây',

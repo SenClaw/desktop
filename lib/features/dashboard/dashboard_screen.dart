@@ -26,10 +26,10 @@ import '../../models/project.dart' show Project;
 import '../../models/background_models.dart' show BackgroundAttention;
 import '../space/space_providers.dart';
 import '../space/space_screen.dart'
-    show showCreateEventDialog, showDayEventsDialog, showCreateNoteDialog;
+    show showCreateEventDialog, showCreateNoteDialog;
 import '../../widgets/embedded_web.dart';
 import '../../widgets/refresh_on_mount.dart';
-import '../../app/command_palette.dart' show showCommandPalette;
+import '../../app/hub_page.dart' show HubSearchBox;
 import '../../core/prefs.dart' show prefsProvider;
 
 part 'home_panels.dart';
@@ -79,24 +79,22 @@ class DashboardScreen extends ConsumerWidget {
       ref.invalidate(spaceAppsProvider);
     }
 
+    final status = activeChats > 0
+        ? context.trPlural(
+            activeChats,
+            '{n} agent working right now',
+            '{n} agents working right now',
+          )
+        : context.tr('Your agents are standing by');
+    final lang = Localizations.localeOf(context).languageCode;
+    var date = DateFormat('EEEE, d MMMM', lang).format(DateTime.now());
+    if (date.isNotEmpty) date = date[0].toUpperCase() + date.substring(1);
+
     return SectionScaffold(
       title: context.tr(_greeting()),
-      subtitle: activeChats > 0
-          ? context.trPlural(
-              activeChats,
-              '{n} agent working right now',
-              '{n} agents working right now',
-            )
-          : context.tr('Your agents are standing by'),
+      subtitle: '$date · $status',
       actions: [
-        Tooltip(
-          message: '⌘K / Ctrl+K',
-          child: ScButton(
-            label: context.tr('Search'),
-            icon: Icons.search,
-            onPressed: () => showCommandPalette(context),
-          ),
-        ),
+        const HubSearchBox(hint: 'Search pages, sessions, settings…'),
         const SizedBox(width: AppTokens.s8),
         ScButton(
           label: context.tr('Voice chat'),
@@ -105,22 +103,21 @@ class DashboardScreen extends ConsumerWidget {
         ),
         const SizedBox(width: AppTokens.s8),
         ScButton(
-          label: context.tr('New note'),
-          icon: Icons.note_add_outlined,
-          onPressed: () => showCreateNoteDialog(context),
-        ),
-        const SizedBox(width: AppTokens.s8),
-        ScButton.icon(
-          tooltip: context.tr('Refresh'),
-          icon: Icons.refresh,
-          onPressed: refreshAll,
-        ),
-        const SizedBox(width: AppTokens.s8),
-        ScButton(
-          label: context.tr('New chat'),
+          label: context.tr('New session'),
           icon: Icons.add,
           variant: ScButtonVariant.primary,
           onPressed: () => context.go('/chat'),
+        ),
+        const SizedBox(width: AppTokens.s4),
+        PopupMenuButton<String>(
+          key: const ValueKey('home-more'),
+          tooltip: context.tr('More'),
+          icon: Icon(Icons.more_horiz, size: 18, color: context.colors.textMuted),
+          onSelected: (v) => v == 'note' ? showCreateNoteDialog(context) : refreshAll(),
+          itemBuilder: (ctx) => [
+            PopupMenuItem(value: 'note', child: Text(ctx.tr('New note'))),
+            PopupMenuItem(value: 'refresh', child: Text(ctx.tr('Refresh'))),
+          ],
         ),
       ],
       // Re-read the failing background tasks each time Home opens: nothing
@@ -154,7 +151,6 @@ class DashboardScreen extends ConsumerWidget {
                       allApps: allApps,
                       appsWithWidgets: appsWithWidgets,
                     ),
-                  const _MiniCalendar(),
                 ];
                 const gap = AppTokens.s16;
                 if (cns.maxWidth < 820) {
@@ -750,148 +746,6 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
             child: Text(ctx.tr('Close')),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ── Mini calendar ────────────────────────────────────────────────────────────
-
-/// Compact month calendar for the current month with today highlighted and a
-/// dot under days that have a Space event.
-class _MiniCalendar extends ConsumerWidget {
-  const _MiniCalendar();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    final now = DateTime.now();
-    final month = DateTime(now.year, now.month);
-    final events =
-        ref.watch(eventsProvider).valueOrNull ?? const <SpaceEvent>[];
-    final eventDays = <String>{
-      for (final e in events) '${e.start.year}-${e.start.month}-${e.start.day}',
-    };
-
-    // weekday(): Mon=1..Sun=7 → Sunday-first leading offset.
-    final lead = month.weekday % 7;
-    final gridStart = month.subtract(Duration(days: lead));
-    const dow = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-
-    return _Panel(
-      title: DateFormat('MMMM yyyy').format(now),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppTokens.s16,
-          AppTokens.s12,
-          AppTokens.s16,
-          AppTokens.s16,
-        ),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                for (final d in dow)
-                  Expanded(
-                    child: Center(
-                      child: Text(
-                        d,
-                        style: TextStyle(
-                          color: c.textMuted,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppTokens.s8),
-            for (var w = 0; w < 6; w++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppTokens.s4),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < 7; i++)
-                      _MiniDay(
-                        day: gridStart.add(Duration(days: w * 7 + i)),
-                        month: month,
-                        now: now,
-                        eventDays: eventDays,
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MiniDay extends StatelessWidget {
-  const _MiniDay({
-    required this.day,
-    required this.month,
-    required this.now,
-    required this.eventDays,
-  });
-  final DateTime day;
-  final DateTime month;
-  final DateTime now;
-  final Set<String> eventDays;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final inMonth = day.month == month.month;
-    final isToday =
-        day.year == now.year && day.month == now.month && day.day == now.day;
-    final hasEvent = eventDays.contains('${day.year}-${day.month}-${day.day}');
-    return Expanded(
-      child: Center(
-        child: InkWell(
-          onTap: () => showDayEventsDialog(context, day),
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 30,
-            height: 30,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isToday ? AppTokens.brand : Colors.transparent,
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '${day.day}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: isToday ? FontWeight.w700 : FontWeight.w400,
-                      color: isToday
-                          ? Colors.white
-                          : (inMonth ? c.textSecondary : c.textMuted),
-                    ),
-                  ),
-                ),
-                if (hasEvent && !isToday)
-                  Positioned(
-                    bottom: 3,
-                    child: Container(
-                      width: 4,
-                      height: 4,
-                      decoration: const BoxDecoration(
-                        color: AppTokens.cyan,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

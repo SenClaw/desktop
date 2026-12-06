@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:senclaw_desktop/core/prefs.dart';
 import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/background/bg_processes.dart';
+import 'package:flutter/foundation.dart';
 import 'package:senclaw_desktop/features/chat/agents_provider.dart';
+import 'package:senclaw_desktop/features/chat/audio_service.dart';
 import 'package:senclaw_desktop/features/chat/chat_screen.dart';
 import 'package:senclaw_desktop/features/dock/right_dock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,6 +16,15 @@ import '../support/design_shot.dart';
 import '../support/fake_ws.dart';
 
 const _jid = 'web:senclaw:abc';
+
+/// Stands in for [AudioService], whose AudioPlayer opens an events channel
+/// with a random id that no test handler can answer.
+class _SilentAudio implements AudioService {
+  @override
+  final speaking = ValueNotifier<String?>(null);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
 
 void main() {
   Future<void> shot(WidgetTester tester, String name,
@@ -41,6 +52,7 @@ void main() {
       child: const ChatScreen(),
       overrides: [
         prefsProvider.overrideWithValue(prefs),
+        audioServiceProvider.overrideWithValue(_SilentAudio()),
         apiClientProvider.overrideWithValue(api),
         wsClientProvider.overrideWithValue(ws),
         bgProcessesProvider

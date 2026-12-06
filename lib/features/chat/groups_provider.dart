@@ -197,7 +197,7 @@ enum SortMode { updated, created, name }
 
 class GroupModeNotifier extends StateNotifier<GroupMode> {
   GroupModeNotifier(this._ref)
-    : super(_parse(_ref.read(prefsHelperProvider).string(kOrganizeKey, 'project')));
+    : super(_parse(_ref.read(prefsHelperProvider).string(kOrganizeKey, 'date')));
   final Ref _ref;
 
   // What the pref holds. The agent axis was called "project" when only the

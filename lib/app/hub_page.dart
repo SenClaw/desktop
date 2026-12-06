@@ -110,7 +110,7 @@ class HubPage extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (searchHint != null) _HubSearch(hint: searchHint!),
+                  if (searchHint != null) HubSearchBox(hint: searchHint!),
                 ],
               ),
               const Spacer(),
@@ -210,8 +210,9 @@ class _HubTabButton extends StatelessWidget {
 
 /// Looks like a search field; opens the command palette, which searches
 /// everything (notes, wiki, facts, apps, chats).
-class _HubSearch extends StatelessWidget {
-  const _HubSearch({required this.hint});
+/// The header search box: a 300px field that opens the command palette.
+class HubSearchBox extends StatelessWidget {
+  const HubSearchBox({super.key, required this.hint});
   final String hint;
 
   @override

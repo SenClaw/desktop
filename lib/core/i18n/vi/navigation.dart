@@ -51,9 +51,43 @@ const Map<String, String> viNavigation = {
   'Open in Activity': 'Mở ở Hoạt động',
   'More session kinds': 'Loại session khác',
 
+  // New Session
+  'Start a new session': 'Bắt đầu session mới',
+  'Pick how to work and where, then tell the agent what you need.':
+      'Chọn cách làm việc và nơi làm, rồi nói agent bạn cần gì.',
+  'Ask, research, write. No folder needed.':
+      'Hỏi, tìm hiểu, viết. Không cần thư mục.',
+  'Read, edit and run code in a folder.':
+      'Đọc, sửa và chạy code trong một thư mục.',
+  'Cowork · Schedule · Workflow': 'Cowork · Lịch chạy · Workflow',
+  'Enter to send · Shift+Enter for a new line':
+      'Enter để gửi · Shift+Enter để xuống dòng',
+  'Suggestions': 'Gợi ý',
+
   // Command palette
   'Go to a page, setting or session…': 'Đi tới trang, cài đặt hoặc session…',
   'Nothing matches': 'Không có kết quả',
   'Page': 'Trang',
   'Session': 'Session',
+
+  // Home
+  'Needs you': 'Cần bạn xử lý',
+  'Nothing is waiting on you.': 'Không có việc gì đang chờ bạn.',
+  'Nothing on the calendar or schedules today.':
+      'Hôm nay không có sự kiện hay tác vụ hẹn giờ nào.',
+  'event': 'sự kiện',
+  '{n} session': '{n} phiên',
+
+  // Knowledge
+  'Try recall': 'Thử recall',
+  '{nodes} nodes · {edges} edges': '{nodes} nút · {edges} cạnh',
+  'Bank': 'Bank',
+  'Select a fact to see where it came from.':
+      'Chọn một fact để xem nó đến từ đâu.',
+  'Whole agent': 'Cả agent',
+  'When': 'Khi nào',
+  '{n} times': '{n} lần',
+  'Written by': 'Ghi bởi',
+  'Replaced by': 'Bị thay bởi',
+  'Forget fact': 'Quên fact này',
 };

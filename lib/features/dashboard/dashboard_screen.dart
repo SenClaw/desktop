@@ -16,6 +16,10 @@ import '../dock/dispatch_provider.dart';
 import '../background/background_providers.dart'
     show bgStatsProvider, bgSelectedTaskProvider;
 import '../settings/browser_section.dart' show BrowserApprovalsCard;
+import '../settings/browser_models.dart' show browserApprovalsProvider;
+import '../projects/projects_provider.dart'
+    show projectsProvider, openProjectProvider;
+import '../../models/project.dart' show Project;
 import '../../models/background_models.dart' show BackgroundAttention;
 import '../space/space_providers.dart';
 import '../space/space_screen.dart'
@@ -23,6 +27,8 @@ import '../space/space_screen.dart'
 import '../../widgets/embedded_web.dart';
 import '../../widgets/refresh_on_mount.dart';
 import '../../app/command_palette.dart' show showCommandPalette;
+
+part 'home_panels.dart';
 
 /// Home: what needs you first, then today, then what to pick up again and what
 /// is running. No vanity counts — each figure lives on the page that owns it.
@@ -115,25 +121,20 @@ class DashboardScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppTokens.s24),
           children: [
-            // Needs you: each piece hides itself while it has nothing.
-            const BrowserApprovalsCard(),
-            const _BgAttention(),
-            if (unreadNotifs.isNotEmpty || unreadChats > 0) ...[
-              _NotificationsAlert(
-                notifs: unreadNotifs,
-                unreadChats: unreadChats,
-              ),
-              const SizedBox(height: AppTokens.s16),
-            ],
+            _NeedsYou(
+              unreadNotifs: unreadNotifs,
+              unreadChats: unreadChats,
+            ),
+            const SizedBox(height: AppTokens.s16),
             LayoutBuilder(
               builder: (context, cns) {
                 // Left: today, then what to pick up again.
                 final left = Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const _EventsPanel(),
+                    const _TodayPanel(),
                     const SizedBox(height: AppTokens.s16),
-                    const _SchedulesPanel(),
+                    const _ContinueProjects(),
                     const SizedBox(height: AppTokens.s16),
                     _RecentChats(groups: groups),
                   ],
@@ -1240,305 +1241,7 @@ class _PinnedAppChip extends StatelessWidget {
 
 // ── Upcoming events ──────────────────────────────────────────────────────────
 
-class _EventsPanel extends ConsumerWidget {
-  const _EventsPanel();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    final async = ref.watch(eventsProvider);
-
-    Widget body;
-    if (async.isLoading && !async.hasValue) {
-      body = const Padding(
-        padding: EdgeInsets.all(AppTokens.s24),
-        child: Center(
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(),
-          ),
-        ),
-      );
-    } else {
-      final now = DateTime.now();
-      final upcoming =
-          (async.valueOrNull ?? const <SpaceEvent>[])
-              .where((e) => e.start.isAfter(now))
-              .toList()
-            ..sort((a, b) => a.startAt.compareTo(b.startAt));
-      final top = upcoming.take(6).toList();
-      if (top.isEmpty) {
-        body = _EmptyHint(context.tr('No upcoming events.'));
-      } else {
-        body = Column(
-          children: [
-            for (var i = 0; i < top.length; i++) ...[
-              if (i > 0) Divider(height: 1, color: c.border),
-              _EventRow(event: top[i], isNext: i == 0),
-            ],
-          ],
-        );
-      }
-    }
-
-    return _Panel(
-      title: context.tr('Upcoming events'),
-      icon: Icons.event_outlined,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          body,
-          Divider(height: 1, color: c.border),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.s8,
-              vertical: AppTokens.s8,
-            ),
-            child: Row(
-              children: [
-                TextButton.icon(
-                  onPressed: () => context.go('/space?tab=calendar'),
-                  icon: const Icon(Icons.calendar_month_outlined, size: 14),
-                  label: Text(context.tr('Open calendar')),
-                ),
-                const Spacer(),
-                TextButton.icon(
-                  onPressed: () => showCreateEventDialog(context),
-                  icon: const Icon(Icons.add, size: 14),
-                  label: Text(context.tr('New event')),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EventRow extends StatelessWidget {
-  const _EventRow({required this.event, required this.isNext});
-  final SpaceEvent event;
-  final bool isNext;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final accent = isNext ? AppTokens.cyan : c.textMuted;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.s20,
-        vertical: AppTokens.s12,
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isNext ? Icons.event_available : Icons.event,
-            size: 16,
-            color: isNext ? AppTokens.cyan : AppTokens.brandAlt,
-          ),
-          const SizedBox(width: AppTokens.s12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  event.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  event.allDay
-                      ? context.trArgs('{date} · All day', {
-                          'date': DateFormat('EEE d MMM').format(event.start),
-                        })
-                      : DateFormat('EEE d MMM · HH:mm').format(event.start),
-                  style: TextStyle(color: c.textMuted, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppTokens.s8),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.s8,
-              vertical: 2,
-            ),
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: isNext ? 0.16 : 0.0),
-              borderRadius: BorderRadius.circular(AppTokens.rFull),
-            ),
-            child: Text(
-              _untilLabel(context, event.start),
-              style: TextStyle(
-                color: accent,
-                fontSize: 11,
-                fontWeight: isNext ? FontWeight.w700 : FontWeight.w400,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 // ── Upcoming schedules ───────────────────────────────────────────────────────
-
-class _SchedulesPanel extends ConsumerWidget {
-  const _SchedulesPanel();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    final async = ref.watch(schedulesProvider);
-
-    Widget body;
-    if (async.isLoading && !async.hasValue) {
-      body = const Padding(
-        padding: EdgeInsets.all(AppTokens.s24),
-        child: Center(
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(),
-          ),
-        ),
-      );
-    } else {
-      final list = async.valueOrNull ?? const <SpaceSchedule>[];
-      // Sort by next-run ascending; un-parseable / no next-run sink to bottom.
-      final sorted = [...list]
-        ..sort((a, b) {
-          final da = _parseTs(a.nextRun);
-          final db = _parseTs(b.nextRun);
-          if (da == null && db == null) return 0;
-          if (da == null) return 1;
-          if (db == null) return -1;
-          return da.compareTo(db);
-        });
-      final top = sorted.take(6).toList();
-      if (top.isEmpty) {
-        body = _EmptyHint(
-          context.tr('No schedules — create one in Automations › Schedules.'),
-        );
-      } else {
-        body = Column(
-          children: [
-            for (var i = 0; i < top.length; i++) ...[
-              if (i > 0) Divider(height: 1, color: c.border),
-              _ScheduleRow(schedule: top[i], isNext: i == 0),
-            ],
-          ],
-        );
-      }
-    }
-
-    return _Panel(
-      title: context.tr('Upcoming schedules'),
-      icon: Icons.schedule_outlined,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          body,
-          Divider(height: 1, color: c.border),
-          Padding(
-            padding: const EdgeInsets.all(AppTokens.s12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () {
-                  context.go('/automations?tab=schedules');
-                },
-                icon: const Icon(Icons.open_in_new, size: 14),
-                label: Text(context.tr('Manage schedules')),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ScheduleRow extends StatelessWidget {
-  const _ScheduleRow({required this.schedule, required this.isNext});
-  final SpaceSchedule schedule;
-  final bool isNext;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final label = schedule.label.split('\n').first;
-    final next = _parseTs(schedule.nextRun);
-    final accent = isNext ? AppTokens.brand : c.textMuted;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.s20,
-        vertical: AppTokens.s12,
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isNext ? Icons.alarm : Icons.schedule,
-            size: 16,
-            color: isNext ? AppTokens.brand : AppTokens.brandAlt,
-          ),
-          const SizedBox(width: AppTokens.s12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  next == null
-                      ? (schedule.nextRun ?? context.tr('no upcoming run'))
-                      : DateFormat('EEE d MMM · HH:mm').format(next),
-                  style: TextStyle(color: c.textMuted, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppTokens.s8),
-          if (next != null)
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppTokens.s8,
-                vertical: 2,
-              ),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: isNext ? 0.16 : 0.0),
-                borderRadius: BorderRadius.circular(AppTokens.rFull),
-              ),
-              child: Text(
-                _untilLabel(context, next),
-                style: TextStyle(
-                  color: accent,
-                  fontSize: 11,
-                  fontWeight: isNext ? FontWeight.w700 : FontWeight.w400,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
 
 /// Parse the daemon's next-run string (ISO-8601 or epoch ms) to local time.
 DateTime? _parseTs(String? s) {
@@ -1548,16 +1251,6 @@ DateTime? _parseTs(String? s) {
     return DateTime.fromMillisecondsSinceEpoch(asInt).toLocal();
   }
   return DateTime.tryParse(s)?.toLocal();
-}
-
-/// "in 5m" / "in 3h" / "in 2d" / "due" for the time until [t].
-String _untilLabel(BuildContext context, DateTime t) {
-  final d = t.difference(DateTime.now());
-  if (d.isNegative) return context.tr('due');
-  if (d.inMinutes < 1) return context.tr('now');
-  if (d.inMinutes < 60) return context.trArgs('in {n}m', {'n': d.inMinutes});
-  if (d.inHours < 24) return context.trArgs('in {n}h', {'n': d.inHours});
-  return context.trArgs('in {n}d', {'n': d.inDays});
 }
 
 // ── Recent chats ───────────────────────────────────────────────────────────

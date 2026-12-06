@@ -27,6 +27,7 @@ import '../space/space_screen.dart'
 import '../../widgets/embedded_web.dart';
 import '../../widgets/refresh_on_mount.dart';
 import '../../app/command_palette.dart' show showCommandPalette;
+import '../../core/prefs.dart' show prefsProvider;
 
 part 'home_panels.dart';
 

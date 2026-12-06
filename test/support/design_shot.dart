@@ -86,7 +86,7 @@ Future<void> loadShotFonts() async {
   // The app's font stack starts with system families the test engine lacks;
   // Roboto stands in under each name so no text falls back to glyph boxes.
   for (final family in ['Roboto', 'FlutterTest', 'Ahem', '-apple-system', 'BlinkMacSystemFont',
-      'SF Pro Text', '.SF NS', 'Segoe UI']) {
+      'SF Pro Text', '.SF NS', 'Segoe UI', 'SFMono-Regular']) {
     final loader = FontLoader(family);
     for (final w in ['Regular', 'Medium', 'Bold']) {
       final f = File('${dir.path}/Roboto-$w.ttf');

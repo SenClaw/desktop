@@ -35,6 +35,8 @@ class AppTokens {
   static const double rMd = 6;
   static const double rLg = 8;
   static const double rXl = 12;
+  static const double rTable = 10;
+  static const double rInput = 7;
   static const double rFull = 999;
 
   // ── Control sizing (antd controlHeight = 32) ────────────────────────────
@@ -68,6 +70,23 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color bubbleUser;
   final Color bubbleAgent;
 
+  /// Card sitting on a [surface] (nested card, settings group on a card).
+  final Color surfaceRaised;
+
+  /// Text/icon on an accent-filled control.
+  final Color onAccent;
+
+  /// Background of a log/terminal-like view.
+  final Color logBg;
+
+  /// Semantic status foregrounds (pill text, dot, danger button text). Their
+  /// soft backgrounds are these colors at low alpha.
+  final Color success;
+  final Color danger;
+  final Color warning;
+  final Color cyan;
+  final Color purple;
+
   const AppColors({
     required this.bg,
     required this.surface,
@@ -82,6 +101,14 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.accentSoft,
     required this.bubbleUser,
     required this.bubbleAgent,
+    required this.surfaceRaised,
+    required this.onAccent,
+    required this.logBg,
+    required this.success,
+    required this.danger,
+    required this.warning,
+    required this.cyan,
+    required this.purple,
   });
 
   // Dark = antd darkAlgorithm with the web's custom bg (#0D0D1F) + 85/65/45%
@@ -100,6 +127,14 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color(0x265BBFE8),
     bubbleUser: Color(0xFF15324A),
     bubbleAgent: Color(0xFF17182B),
+    surfaceRaised: Color(0xFF1D1E36),
+    onAccent: Color(0xFF0A0A17),
+    logBg: Color(0xFF0A0A17),
+    success: Color(0xFF95DE64),
+    danger: Color(0xFFFF9C99),
+    warning: Color(0xFFFFC53D),
+    cyan: Color(0xFF5CDBD3),
+    purple: Color(0xFFC9A3F2),
   );
 
   // Light = antd defaultAlgorithm: bgBase #F0F2F5, container #fff, split #f0f0f0.
@@ -117,6 +152,14 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color(0x1A5BBFE8),
     bubbleUser: Color(0xFFE6F4FB),
     bubbleAgent: Color(0xFFFFFFFF),
+    surfaceRaised: Color(0xFFFAFAFA),
+    onAccent: Color(0xFF0A0A17),
+    logBg: Color(0xFFF5F6F8),
+    success: Color(0xFF389E0D),
+    danger: Color(0xFFCF1322),
+    warning: Color(0xFFD48806),
+    cyan: Color(0xFF08979C),
+    purple: Color(0xFF722ED1),
   );
 
   @override
@@ -134,6 +177,14 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? accentSoft,
     Color? bubbleUser,
     Color? bubbleAgent,
+    Color? surfaceRaised,
+    Color? onAccent,
+    Color? logBg,
+    Color? success,
+    Color? danger,
+    Color? warning,
+    Color? cyan,
+    Color? purple,
   }) {
     return AppColors(
       bg: bg ?? this.bg,
@@ -149,6 +200,14 @@ class AppColors extends ThemeExtension<AppColors> {
       accentSoft: accentSoft ?? this.accentSoft,
       bubbleUser: bubbleUser ?? this.bubbleUser,
       bubbleAgent: bubbleAgent ?? this.bubbleAgent,
+      surfaceRaised: surfaceRaised ?? this.surfaceRaised,
+      onAccent: onAccent ?? this.onAccent,
+      logBg: logBg ?? this.logBg,
+      success: success ?? this.success,
+      danger: danger ?? this.danger,
+      warning: warning ?? this.warning,
+      cyan: cyan ?? this.cyan,
+      purple: purple ?? this.purple,
     );
   }
 
@@ -169,6 +228,14 @@ class AppColors extends ThemeExtension<AppColors> {
       accentSoft: Color.lerp(accentSoft, other.accentSoft, t)!,
       bubbleUser: Color.lerp(bubbleUser, other.bubbleUser, t)!,
       bubbleAgent: Color.lerp(bubbleAgent, other.bubbleAgent, t)!,
+      surfaceRaised: Color.lerp(surfaceRaised, other.surfaceRaised, t)!,
+      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
+      logBg: Color.lerp(logBg, other.logBg, t)!,
+      success: Color.lerp(success, other.success, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      cyan: Color.lerp(cyan, other.cyan, t)!,
+      purple: Color.lerp(purple, other.purple, t)!,
     );
   }
 }

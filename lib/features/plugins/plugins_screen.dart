@@ -9,6 +9,7 @@ import 'kits_panel.dart' show KitsPanel, kitsProvider;
 import 'patterns_panel.dart' show PatternsPanel, patternsProvider;
 import 'sandbox_panel.dart' show SandboxPanel;
 import 'skill_history_dialog.dart' show showSkillHistory, shadowedName;
+import '../../widgets/ui/ui.dart';
 
 // ── Models ──────────────────────────────────────────────────────────────────
 class SkillInfo {
@@ -1523,8 +1524,8 @@ class _SubagentRow extends StatelessWidget {
 }
 
 // ── Table-style list chrome shared by Skills / Subagents / MCP ──────────────
-/// Page header: title + one-line purpose, then search + filter chips on the
-/// left and the primary actions on the right.
+/// Page header: title + one-line purpose, then filter chips (and search) and
+/// the primary actions.
 class ExtTabHeader extends StatelessWidget {
   const ExtTabHeader({
     super.key,
@@ -1542,57 +1543,17 @@ class ExtTabHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
           AppTokens.s16, AppTokens.s16, AppTokens.s16, 0),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(title,
-                  style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700)),
-              const SizedBox(width: AppTokens.s12),
-              Expanded(
-                child: Text(purpose,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: c.textMuted, fontSize: 13)),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppTokens.s12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: AppTokens.s8,
-                  runSpacing: AppTokens.s8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [?search, ...chips],
-                ),
-              ),
-              if (actions.isNotEmpty) ...[
-                const SizedBox(width: AppTokens.s12),
-                Flexible(
-                  child: Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: AppTokens.s4,
-                    runSpacing: AppTokens.s4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: actions,
-                  ),
-                ),
-              ],
-            ],
-          ),
+          ScPageHeader(title: title, subtitle: purpose, actions: actions),
+          if (chips.isNotEmpty || search != null) ...[
+            const SizedBox(height: AppTokens.s12),
+            ScFilterBar(chips: chips, trailing: search),
+          ],
         ],
       ),
     );
@@ -1614,29 +1575,8 @@ class ExtFilterChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final fg = selected ? c.accent : c.textSecondary;
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppTokens.rLg),
-      onTap: onTap,
-      child: Container(
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: AppTokens.s12),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? c.accentSoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppTokens.rLg),
-          border: Border.all(color: selected ? c.accent : c.border),
-        ),
-        child: Text('$label  $count',
-            style: TextStyle(
-                color: fg,
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ScFilterChip(
+      label: label, count: count, selected: selected, onTap: onTap);
 }
 
 /// Filter chips driven by a `String?` provider (`null` = All). A stored key
@@ -1665,31 +1605,15 @@ List<Widget> _filterChips(
   ];
 }
 
-/// Small bordered pill (source / scope / status).
+/// Small pill (source / scope / status) in a data-driven color.
 class ExtPill extends StatelessWidget {
   const ExtPill(this.label, this.color, {this.mono = false, super.key});
   final String label;
   final Color color;
   final bool mono;
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(AppTokens.rSm),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Text(label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              fontFamily: mono ? AppTokens.fontMono : null)),
-    );
-  }
+  Widget build(BuildContext context) =>
+      ScPill.colored(label, color, mono: mono);
 }
 
 /// Rounded card holding table rows separated by hairlines.
@@ -1697,25 +1621,7 @@ class _TableCard extends StatelessWidget {
   const _TableCard({required this.rows});
   final List<Widget> rows;
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
-      child: Column(
-        children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, color: c.border),
-            rows[i],
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ScTableCard(rows: rows);
 }
 
 /// One table row: mono name + one-line description, pills, optional status

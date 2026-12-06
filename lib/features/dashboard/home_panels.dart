@@ -3,6 +3,18 @@ part of 'dashboard_screen.dart';
 /// "Needs you": everything waiting on the person — browser actions to approve,
 /// background tasks that keep failing, unread notifications — under one
 /// heading with a count, and a quiet line when there is nothing.
+const _needsYouCollapsedKey = 'senclaw:home-needs-you-collapsed';
+
+/// Whether the person folded "Needs you" down to its heading. Remembered across
+/// launches; a test without prefs starts unfolded.
+final needsYouCollapsedProvider = StateProvider<bool>((ref) {
+  try {
+    return ref.read(prefsProvider).getBool(_needsYouCollapsedKey) ?? false;
+  } catch (_) {
+    return false;
+  }
+});
+
 class _NeedsYou extends ConsumerWidget {
   const _NeedsYou({required this.unreadNotifs, required this.unreadChats});
   final List<AppNotification> unreadNotifs;
@@ -17,6 +29,14 @@ class _NeedsYou extends ConsumerWidget {
         ref.watch(bgStatsProvider).valueOrNull?.attention.length ?? 0;
     final notes = unreadNotifs.length + (unreadChats > 0 ? 1 : 0);
     final total = approvals + failing + notes;
+    final collapsed = ref.watch(needsYouCollapsedProvider);
+    void toggle() {
+      ref.read(needsYouCollapsedProvider.notifier).state = !collapsed;
+      try {
+        ref.read(prefsProvider).setBool(_needsYouCollapsedKey, !collapsed);
+      } catch (_) {}
+    }
+
     return Container(
       padding: const EdgeInsets.all(AppTokens.s16),
       decoration: BoxDecoration(
@@ -54,8 +74,23 @@ class _NeedsYou extends ConsumerWidget {
                         fontWeight: FontWeight.w700)),
               ),
             ],
+            const Spacer(),
+            TextButton.icon(
+              key: const ValueKey('needs-you-toggle'),
+              onPressed: toggle,
+              style: TextButton.styleFrom(
+                  foregroundColor: c.textMuted,
+                  visualDensity: VisualDensity.compact),
+              icon: Icon(
+                  collapsed ? Icons.expand_more : Icons.expand_less,
+                  size: 16),
+              label: Text(context.tr(collapsed ? 'Show' : 'Hide'),
+                  style: const TextStyle(fontSize: 12.5)),
+            ),
           ]),
-          if (total == 0)
+          if (collapsed)
+            const SizedBox.shrink()
+          else if (total == 0)
             Padding(
               padding: const EdgeInsets.only(top: AppTokens.s8),
               child: Text(context.tr('Nothing is waiting on you.'),

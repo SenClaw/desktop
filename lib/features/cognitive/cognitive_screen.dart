@@ -102,7 +102,7 @@ class CognitiveScreen extends ConsumerStatefulWidget {
 class _CognitiveScreenState extends ConsumerState<CognitiveScreen> {
   CogNode? _selected;
   bool _showGraph = false;
-  String _tab = 'graph'; // graph | data | facts — default to the graph view
+  String _tab = 'facts'; // graph | data | facts — facts first, as people read them
 
   @override
   Widget build(BuildContext context) {
@@ -114,43 +114,10 @@ class _CognitiveScreenState extends ConsumerState<CognitiveScreen> {
       children: [
         // Stats header
         Container(
-          padding: const EdgeInsets.all(AppTokens.s16),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: c.border)),
-          ),
+          padding: const EdgeInsets.fromLTRB(
+              AppTokens.s24, AppTokens.s12, AppTokens.s24, 0),
           child: Row(
             children: [
-              Tooltip(
-                message: context.tr(
-                    'User info aggregated from chats · extended with '
-                    'uploaded documents · Recall researches it for detailed, '
-                    'grounded answers'),
-                child: Text(context.tr('Knowledge'),
-                    style: TextStyle(
-                        color: c.textPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700)),
-              ),
-              const SizedBox(width: AppTokens.s24),
-              stats.when(
-                loading: () => const SizedBox.shrink(),
-                error: (e, st) => const SizedBox.shrink(),
-                data: (s) => Row(children: [
-                  _stat('${s['nodes_total'] ?? 0}', context.tr('nodes'),
-                      AppTokens.brand),
-                  const SizedBox(width: AppTokens.s16),
-                  _stat('${s['edges'] ?? 0}', context.tr('edges'),
-                      AppTokens.brandAlt),
-                  const SizedBox(width: AppTokens.s16),
-                  for (final kv in (s['nodes_by_kind'] as List? ?? const []))
-                    if (kv is List && kv.length == 2)
-                      Padding(
-                        padding: const EdgeInsets.only(right: AppTokens.s12),
-                        child: _stat('${kv[1]}', '${kv[0]}', AppTokens.cyan),
-                      ),
-                ]),
-              ),
-              const SizedBox(width: AppTokens.s16),
               SegmentedButton<String>(
                 style:
                     const ButtonStyle(visualDensity: VisualDensity.compact),
@@ -200,22 +167,27 @@ class _CognitiveScreenState extends ConsumerState<CognitiveScreen> {
                           ),
                     orElse: () => const SizedBox.shrink(),
                   ),
-              const Spacer(),
-              // Primary actions stand out (tonal); maintenance ops fold into ⋯.
-              FilledButton.tonalIcon(
+              const SizedBox(width: AppTokens.s12),
+              OutlinedButton.icon(
                 onPressed: () => showDialog(
                     context: context, builder: (_) => const _RecallDialog()),
                 icon: const Icon(Icons.lightbulb_outline, size: 16),
-                label: const Text('Recall'),
+                label: Text(context.tr('Try recall')),
               ),
-              const SizedBox(width: AppTokens.s8),
-              FilledButton.tonalIcon(
-                onPressed: () => showDialog(
-                    context: context, builder: (_) => const _AddMemoryDialog()),
-                icon: const Icon(Icons.cloud_upload_outlined, size: 16),
-                label: Text(context.tr('Add knowledge')),
+              const SizedBox(width: AppTokens.s12),
+              Flexible(
+                child: stats.maybeWhen(
+                  data: (s) => Text(
+                    context.trArgs('{nodes} nodes · {edges} edges',
+                        {'nodes': s['nodes_total'] ?? 0, 'edges': s['edges'] ?? 0}),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: c.textMuted, fontSize: 12),
+                  ),
+                  orElse: () => const SizedBox.shrink(),
+                ),
               ),
-              const SizedBox(width: AppTokens.s4),
+              const Spacer(),
               PopupMenuButton<String>(
                 tooltip: context.tr('Maintenance'),
                 icon: Icon(Icons.more_horiz, color: c.textMuted),
@@ -280,6 +252,13 @@ class _CognitiveScreenState extends ConsumerState<CognitiveScreen> {
                   ref.invalidate(factBanksProvider);
                   ref.invalidate(factsProvider);
                 },
+              ),
+              const SizedBox(width: AppTokens.s8),
+              FilledButton.icon(
+                onPressed: () => showDialog(
+                    context: context, builder: (_) => const _AddMemoryDialog()),
+                icon: const Icon(Icons.add, size: 16),
+                label: Text(context.tr('Add knowledge')),
               ),
             ],
           ),
@@ -483,17 +462,6 @@ class _CognitiveScreenState extends ConsumerState<CognitiveScreen> {
       ],
     );
   }
-
-  Widget _stat(String value, String label, Color color) => Row(
-        children: [
-          Text(value,
-              style: TextStyle(
-                  color: color, fontWeight: FontWeight.w700, fontSize: 16)),
-          const SizedBox(width: 4),
-          Text(label,
-              style: TextStyle(color: context.colors.textMuted, fontSize: 12)),
-        ],
-      );
 
   Future<void> _runOp(
       BuildContext context, WidgetRef ref, String op, String msg) async {

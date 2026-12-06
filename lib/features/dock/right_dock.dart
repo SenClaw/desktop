@@ -1005,26 +1005,13 @@ class _AppsDockTab extends ConsumerWidget {
                   style: TextStyle(color: c.textMuted, fontSize: 12)));
         }
         return ListView(
-          padding: const EdgeInsets.symmetric(vertical: AppTokens.s4),
+          padding: const EdgeInsets.all(AppTokens.s8),
           children: [
             for (final a in apps)
-              ListTile(
-                dense: true,
-                leading: Text(a.icon, style: const TextStyle(fontSize: 18)),
-                title: Text(a.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: c.textPrimary, fontSize: 13)),
-                subtitle: a.description.isEmpty
-                    ? null
-                    : Text(a.description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: c.textMuted, fontSize: 11)),
-                trailing: running.isRunning(a.id)
-                    ? const Icon(Icons.circle, size: 8, color: AppTokens.success)
-                    : null,
-                onTap: () => ref.read(runningAppsProvider.notifier).open(a),
+              _AppRow(
+                app: a,
+                running: running.isRunning(a.id),
+                onOpen: () => ref.read(runningAppsProvider.notifier).open(a),
               ),
           ],
         );
@@ -1106,9 +1093,137 @@ class _TerminalTabState extends ConsumerState<_TerminalTab> {
 
   @override
   Widget build(BuildContext context) {
-    return TerminalView(
-      _terminal,
-      padding: const EdgeInsets.all(AppTokens.s8),
+    final c = context.colors;
+    final match = ref.watch(groupsProvider).where((g) => g.jid == widget.jid);
+    final cwd = match.isEmpty ? null : match.first.workDir;
+    final folder = cwd == null || cwd.isEmpty
+        ? null
+        : cwd.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty).lastOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppTokens.s12, vertical: AppTokens.s8),
+          decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: c.border))),
+          child: Row(children: [
+            Flexible(
+              child: Container(
+                height: 20,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.accentSoft,
+                  borderRadius: BorderRadius.circular(AppTokens.rFull),
+                ),
+                child: Text(
+                  folder == null
+                      ? context.tr('Shell')
+                      : '${context.tr('Shell')} · $folder',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: c.accent,
+                      fontSize: 11,
+                      fontFamily: AppTokens.fontMono),
+                ),
+              ),
+            ),
+            const Spacer(),
+            OutlinedButton(
+              onPressed: () => _terminal.write('\x1b[2J\x1b[3J\x1b[H'),
+              style: OutlinedButton.styleFrom(
+                textStyle: const TextStyle(fontSize: 12),
+                minimumSize: const Size(0, 26),
+                padding: const EdgeInsets.symmetric(horizontal: 9),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(context.tr('Clear')),
+            ),
+          ]),
+        ),
+        Expanded(
+          child: ColoredBox(
+            color: const Color(0xFF0A0A17),
+            child: TerminalView(
+              _terminal,
+              padding: const EdgeInsets.all(AppTokens.s8),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One Space App in the dock launcher: letter icon, name, status pill and
+/// an Open (running) or Run (stopped) button, both of which open the app.
+class _AppRow extends StatelessWidget {
+  const _AppRow(
+      {required this.app, required this.running, required this.onOpen});
+  final SpaceApp app;
+  final bool running;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final name = app.name;
+    final letter = name.isEmpty ? '?' : name.characters.first.toUpperCase();
+    final pill = running ? AppTokens.success : c.textMuted;
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppTokens.rMd),
+      onTap: onOpen,
+      child: SizedBox(
+        height: 30,
+        child: Row(children: [
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.accentSoft,
+              borderRadius: BorderRadius.circular(AppTokens.rMd),
+            ),
+            child: Text(letter,
+                style: TextStyle(
+                    color: c.accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: AppTokens.s8),
+          Expanded(
+            child: Text(name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: c.textPrimary, fontSize: 13)),
+          ),
+          Container(
+            height: 20,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: pill.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(AppTokens.rFull),
+            ),
+            child: Text(
+                running ? context.tr('Running') : context.tr('Stopped'),
+                style: TextStyle(color: pill, fontSize: 11)),
+          ),
+          const SizedBox(width: AppTokens.s8),
+          OutlinedButton(
+            onPressed: onOpen,
+            style: OutlinedButton.styleFrom(
+              textStyle: const TextStyle(fontSize: 12),
+              minimumSize: const Size(0, 26),
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(running ? context.tr('Open') : context.tr('Run')),
+          ),
+        ]),
+      ),
     );
   }
 }

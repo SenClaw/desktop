@@ -227,7 +227,7 @@ class _AddressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      height: 44,
+      height: 38,
       padding: const EdgeInsets.symmetric(horizontal: AppTokens.s8),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.border)),
@@ -251,12 +251,12 @@ class _AddressBar extends StatelessWidget {
           const SizedBox(width: AppTokens.s4),
           Expanded(
             child: SizedBox(
-              height: 30,
+              height: 26,
               child: TextField(
                 controller: controller,
                 focusNode: focusNode,
                 style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontFamily: AppTokens.fontMono,
                     color: c.textPrimary),
                 textInputAction: TextInputAction.go,
@@ -268,12 +268,12 @@ class _AddressBar extends StatelessWidget {
                   hintText: context.tr('Type a URL'),
                   hintStyle: TextStyle(color: c.textMuted, fontSize: 12),
                   contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppTokens.s12, vertical: AppTokens.s6),
+                      horizontal: AppTokens.s12, vertical: AppTokens.s4),
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppTokens.rLg),
+                      borderRadius: BorderRadius.circular(AppTokens.rMd),
                       borderSide: BorderSide(color: c.border)),
                   enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppTokens.rLg),
+                      borderRadius: BorderRadius.circular(AppTokens.rMd),
                       borderSide: BorderSide(color: c.border)),
                 ),
               ),
@@ -293,10 +293,10 @@ class _AddressBar extends StatelessWidget {
       {required IconData icon, required String tip, VoidCallback? onTap}) {
     return IconButton(
       tooltip: tip,
-      icon: Icon(icon, size: 16),
+      icon: Icon(icon, size: 15),
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+      constraints: const BoxConstraints.tightFor(width: 26, height: 26),
       onPressed: onTap,
     );
   }

@@ -17,4 +17,10 @@ const Map<String, String> viStatusOverview = {
   'Different build': 'Khác bản',
   'Daemon is not running': 'Daemon chưa chạy',
   'Could not load': 'Không tải được',
+  'Process': 'Tiến trình',
+  'Errors': 'Lỗi',
+  'Warnings': 'Cảnh báo',
+  'Filter logs…': 'Lọc log…',
+  'Gateway': 'Gateway',
+  'Web UI': 'Web UI',
 };

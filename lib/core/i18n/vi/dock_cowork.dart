@@ -123,4 +123,5 @@ const Map<String, String> viDockCowork = {
   'Workspace': 'Thư mục làm việc',
   'Workspace / {path}': 'Thư mục làm việc / {path}',
   'Empty folder': 'Thư mục trống',
+  'Shell': 'Shell',
 };

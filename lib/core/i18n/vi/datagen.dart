@@ -4,6 +4,8 @@
 const Map<String, String> viDatagen = {
   // ── header + lists ──────────────────────────────────────────────────────────
   'Datagen': 'Sinh dữ liệu',
+  'Jobs · {n}': 'Job · {n}',
+  'Dataset catalog': 'Danh mục dataset',
   'Datasets built in the background': 'Dataset được tạo trong nền',
   'New job': 'Job mới',
   'Jobs in this daemon run': 'Job trong lần chạy daemon này',

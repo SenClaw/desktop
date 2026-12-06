@@ -216,6 +216,11 @@ const Map<String, String> viBackground = {
   'Content': 'Nội dung',
   // ── Processes an agent left running (bg_processes.dart) ───────────────────
   'Log': 'Nhật ký',
+  'Origin': 'Nguồn',
+  'PID': 'PID',
+  'Uptime': 'Thời gian chạy',
+  'Spawned': 'Chạy nền',
+  'Adopted': 'Tiếp nhận',
   'Manage': 'Quản lý',
   'Stop all': 'Dừng tất cả',
   'Show finished': 'Hiện mục đã kết thúc',

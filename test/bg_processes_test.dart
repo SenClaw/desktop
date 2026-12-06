@@ -194,7 +194,7 @@ void main() {
     await _end(tester);
   });
 
-  testWidgets('the panel hides finished entries until asked; a finished one is dismissed, not stopped',
+  testWidgets('the panel filters by state; a finished one is dismissed, not stopped',
       (tester) async {
     final api = _FakeApi([
       _task('bash-00001', chat: 'web:a', description: 'one'),
@@ -203,15 +203,19 @@ void main() {
     ]);
     await _pump(tester, api, const BgProcessesPanel());
 
-    expect(find.text('Processes (2 running)'), findsOneWidget);
-    expect(find.text('gone'), findsNothing);
+    expect(find.text('All  3'), findsOneWidget);
+    expect(find.text('Running  2'), findsOneWidget);
+    expect(find.text('Stopped  1'), findsOneWidget);
+    expect(find.text('gone'), findsOneWidget);
     expect(find.text('Stop all'), findsOneWidget, reason: 'more than one is running');
 
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.text('Running  2'));
     await tester.pumpAndSettle();
-    expect(find.text('gone'), findsOneWidget);
-    expect(find.byTooltip('Remove from the list'), findsOneWidget);
+    expect(find.text('gone'), findsNothing);
+    await tester.tap(find.text('All  3'));
+    await tester.pumpAndSettle();
 
+    expect(find.byTooltip('Remove from the list'), findsOneWidget);
     await tester.tap(find.byTooltip('Remove from the list'));
     await tester.pumpAndSettle();
     expect(api.calls, contains('DELETE /api/bg-tasks/bash-00003'));
@@ -220,13 +224,26 @@ void main() {
     await tester.tap(find.text('Stop all'));
     await tester.pumpAndSettle();
     expect(api.calls, contains('POST /api/bg-tasks/stop-all'));
-    expect(find.text('Processes (0 running)'), findsOneWidget);
-    // They moved to "finished": still listed while that switch is on, gone when off.
+    expect(find.text('Running  0'), findsOneWidget);
     expect(find.text('one'), findsOneWidget);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.text('Running  0'));
     await tester.pumpAndSettle();
     expect(find.text('one'), findsNothing);
     expect(find.text('Nothing is running in the background'), findsOneWidget);
+    await _end(tester);
+  });
+
+  testWidgets('a table row opens its log with a Copy button', (tester) async {
+    final api = _FakeApi([
+      _task('bash-00001', chat: 'web:a', description: 'one', ports: [5173]),
+    ]);
+    await _pump(tester, api, const BgProcessesPanel());
+    expect(find.text('/tmp/x'), findsOneWidget);
+    expect(find.text(':5173'), findsOneWidget);
+    await tester.tap(find.text('Log'));
+    await tester.pumpAndSettle();
+    expect(find.text('Serving HTTP on port 5173'), findsOneWidget);
+    expect(find.text('Copy'), findsOneWidget);
     await _end(tester);
   });
 
@@ -244,8 +261,8 @@ void main() {
     await _end(tester);
 
     await _pump(tester, api, const BgProcessesPanel(), lang: 'vi');
-    expect(find.text('Tiến trình (2 đang chạy)'), findsOneWidget);
-    expect(find.text('Hiện mục đã kết thúc'), findsOneWidget);
+    expect(find.text('Đang chạy  2'), findsOneWidget);
+    expect(find.text('Đã dừng  0'), findsOneWidget);
     expect(find.text('Dừng tất cả'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _end(tester);

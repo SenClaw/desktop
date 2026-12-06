@@ -29,7 +29,6 @@ class DatagenScreen extends ConsumerStatefulWidget {
 
 class _DatagenScreenState extends ConsumerState<DatagenScreen> {
   Timer? _poll;
-  String _view = 'jobs';
 
   @override
   void dispose() {
@@ -119,7 +118,6 @@ class _DatagenScreenState extends ConsumerState<DatagenScreen> {
           label: Text(context.tr('Import file / URL…')),
           onPressed: () async {
             if (await showDatagenImportDialog(context) == true) {
-              setState(() => _view = 'jobs');
               ref.invalidate(datagenOverviewProvider);
             }
           },
@@ -146,38 +144,8 @@ class _DatagenScreenState extends ConsumerState<DatagenScreen> {
                 padding: const EdgeInsets.only(bottom: AppTokens.s12),
                 child: SelectableText(o.root, style: TextStyle(fontSize: 12, color: context.colors.textMuted)),
               ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SegmentedButton<String>(
-                segments: [
-                  ButtonSegment(value: 'jobs', label: Text(context.tr('Jobs & datasets'))),
-                  ButtonSegment(value: 'sources', label: Text(context.tr('Source datasets'))),
-                ],
-                selected: {_view},
-                showSelectedIcon: false,
-                onSelectionChanged: (v) => setState(() => _view = v.first),
-              ),
-            ),
-            const SizedBox(height: AppTokens.s16),
-            if (_view == 'sources') ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppTokens.s12),
-                child: Text(
-                  context.tr('Datasets written and labelled by people, ready to use as seeds or to measure with. '
-                      'Bundled ones install offline; the others download from Hugging Face when you install them.'),
-                  style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
-                ),
-              ),
-              DatagenCatalog(
-                entries: o.catalog,
-                jobs: o.jobs,
-                onView: _openRecords,
-                onUseAsSeeds: (n) => _useDataset(n, 'expand_seeds'),
-                onUseAsProblems: (n) => _useDataset(n, 'reasoning_traces'),
-              ),
-            ] else ...[
             if (o.jobs.isNotEmpty) ...[
-              _Heading(context.tr('Jobs in this daemon run')),
+              _Heading(context.trArgs('Jobs · {n}', {'n': o.jobs.length})),
               ...o.jobs.map((j) => _JobRow(
                     job: j,
                     trailing: j.running
@@ -219,7 +187,23 @@ class _DatagenScreenState extends ConsumerState<DatagenScreen> {
                       ),
                     ]),
                   )),
-            ],
+            const SizedBox(height: AppTokens.s16),
+            _Heading(context.tr('Dataset catalog')),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppTokens.s12),
+              child: Text(
+                context.tr('Datasets written and labelled by people, ready to use as seeds or to measure with. '
+                    'Bundled ones install offline; the others download from Hugging Face when you install them.'),
+                style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
+              ),
+            ),
+            DatagenCatalog(
+              entries: o.catalog,
+              jobs: o.jobs,
+              onView: _openRecords,
+              onUseAsSeeds: (n) => _useDataset(n, 'expand_seeds'),
+              onUseAsProblems: (n) => _useDataset(n, 'reasoning_traces'),
+            ),
           ],
         ),
       ),
@@ -234,7 +218,7 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: AppTokens.s8),
-        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+        child: Text(text, style: TextStyle(color: context.colors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600)),
       );
 }
 
@@ -245,76 +229,77 @@ class _JobRow extends StatelessWidget {
   final Widget? trailing;
 
   static const _stateColor = {
-    'running': Colors.blue,
-    'done': Colors.green,
-    'failed': Colors.red,
-    'cancelled': Colors.grey,
-    'interrupted': Colors.orange,
+    'running': null,
+    'done': AppTokens.success,
+    'failed': AppTokens.danger,
+    'interrupted': AppTokens.warning,
   };
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final j = job;
-    final color = _stateColor[j.state] ?? Colors.grey;
+    final color = _stateColor.containsKey(j.state) ? (_stateColor[j.state] ?? c.accent) : c.textMuted;
     final detail = j.error ?? j.note;
+    final muted = TextStyle(fontSize: 12, color: c.textMuted);
     return Container(
       margin: const EdgeInsets.only(bottom: AppTokens.s8),
-      padding: const EdgeInsets.all(AppTokens.s12),
+      padding: const EdgeInsets.all(AppTokens.s16),
       decoration: BoxDecoration(
         color: c.surface,
         border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTokens.rMd),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(spacing: AppTokens.s8, runSpacing: AppTokens.s4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Text(j.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  _Chip(context.tr(j.pipeline), c.textSecondary),
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(spacing: AppTokens.s8, runSpacing: AppTokens.s4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text(j.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary)),
+                  _Chip(context.tr(j.pipeline), c.textSecondary, mono: true),
                   _Chip(context.tr(j.state), color),
-                  if (j.sourceLabel != null) _Chip(j.sourceLabel!, Colors.blue),
+                  if (j.sourceLabel != null) _Chip(j.sourceLabel!, c.accent),
                   if (j.license != null) _Chip(j.license!, c.textMuted),
                 ]),
-                const SizedBox(height: AppTokens.s8),
-                Row(children: [
-                  SizedBox(
-                    width: 180,
-                    child: LinearProgressIndicator(value: j.progress, color: color),
-                  ),
-                  const SizedBox(width: AppTokens.s8),
-                  // An import's target is only a ceiling; its count is what it kept.
-                  Text(j.pipeline == 'import' ? context.trArgs('{n} rows', {'n': j.accepted}) : '${j.accepted}/${j.target}',
-                      style: TextStyle(fontSize: 12, color: c.textSecondary)),
-                  if (j.maxLlmCalls > 0) ...[
-                    const SizedBox(width: AppTokens.s12),
-                    Text(
-                      context.trArgs('LLM calls: {n}/{max}', {'n': j.llmCalls, 'max': j.maxLlmCalls}),
-                      style: TextStyle(fontSize: 12, color: c.textMuted),
-                    ),
-                  ],
-                ]),
-                if (j.rejectedText.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppTokens.s4),
-                    child: Text(
-                      context.trArgs('Rejected: {r}', {'r': j.rejectedText}),
-                      style: TextStyle(fontSize: 12, color: c.textMuted),
-                    ),
-                  ),
-                if (detail != null && detail.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppTokens.s4),
-                    child: Text(detail,
-                        style: TextStyle(fontSize: 12, color: j.error != null ? Colors.red : c.textSecondary)),
-                  ),
-              ],
-            ),
+              ),
+              ?trailing,
+            ],
           ),
-          ?trailing,
+          const SizedBox(height: AppTokens.s8),
+          Row(children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                    value: j.progress, minHeight: 6, color: color, backgroundColor: c.border),
+              ),
+            ),
+            const SizedBox(width: AppTokens.s12),
+            // An import's target is only a ceiling; its count is what it kept.
+            Text(j.pipeline == 'import' ? context.trArgs('{n} rows', {'n': j.accepted}) : '${j.accepted}/${j.target}',
+                style: TextStyle(fontSize: 12, color: c.textSecondary, fontFamily: AppTokens.fontMono)),
+          ]),
+          if (j.model != null && j.model!.isNotEmpty || j.maxLlmCalls > 0) ...[
+            const SizedBox(height: AppTokens.s6),
+            Wrap(spacing: AppTokens.s16, children: [
+              if (j.model != null && j.model!.isNotEmpty) Text(j.model!, style: muted),
+              if (j.maxLlmCalls > 0)
+                Text(context.trArgs('LLM calls: {n}/{max}', {'n': j.llmCalls, 'max': j.maxLlmCalls}),
+                    style: muted.copyWith(fontFamily: AppTokens.fontMono)),
+            ]),
+          ],
+          if (j.rejectedText.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: AppTokens.s4),
+              child: Text(context.trArgs('Rejected: {r}', {'r': j.rejectedText}), style: muted),
+            ),
+          if (detail != null && detail.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: AppTokens.s4),
+              child: Text(detail, style: TextStyle(fontSize: 12, color: j.error != null ? AppTokens.danger : c.textSecondary)),
+            ),
         ],
       ),
     );
@@ -322,18 +307,20 @@ class _JobRow extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip(this.label, this.color);
+  const _Chip(this.label, this.color, {this.mono = false});
   final String label;
   final Color color;
+  final bool mono;
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(4),
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(99),
         ),
-        child: Text(label, style: TextStyle(fontSize: 11, color: color)),
+        child: Text(label,
+            style: TextStyle(fontSize: 11, color: color, fontFamily: mono ? AppTokens.fontMono : null)),
       );
 }
 

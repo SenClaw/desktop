@@ -280,7 +280,7 @@ void main() {
 
   testWidgets('records open in a dialog, a page at a time', (tester) async {
     final api = await _pump(tester);
-    await tester.tap(find.byTooltip('View records').last);
+    await tester.tap(find.byTooltip('View records').at(2));
     await tester.pump();
     await tester.pump();
     expect(find.textContaining('viết lời chúc sinh nhật cho mẹ'), findsOneWidget);
@@ -341,9 +341,9 @@ void main() {
 
   testWidgets('an imported dataset shows where it came from and feeds a new job', (tester) async {
     final api = await _pump(tester);
-    expect(find.text('144 rows'), findsOneWidget, reason: 'an import counts what it kept, not of a ceiling');
+    expect(find.text('144 rows'), findsNWidgets(2), reason: 'the dataset counts what it kept, not of a ceiling; so does its catalog card');
     expect(find.text('MIT'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Use as seeds').last);
+    await tester.tap(find.widgetWithText(TextButton, 'Use as seeds').first);
     await tester.pump();
     await tester.pump();
     expect(find.text('senclaw-flows-vi'), findsWidgets, reason: 'the dataset is preselected');
@@ -359,7 +359,7 @@ void main() {
 
   testWidgets('the catalog installs at once, or after agreeing to the terms', (tester) async {
     final api = await _pump(tester);
-    await tester.tap(find.text('Source datasets'));
+    await tester.scrollUntilVisible(find.text('XQuAD · tiếng Việt'), 300, scrollable: find.byType(Scrollable).first);
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.text('XQuAD · tiếng Việt'), findsOneWidget);
@@ -391,7 +391,7 @@ void main() {
     final api = await _pump(tester);
     await tester.tap(find.text('Import file / URL…'));
     await tester.pump();
-    await tester.tap(find.text('URL').first);
+    await tester.tap(find.text('URL').last);
     await tester.pump();
     await tester.enterText(find.byType(TextField).first, 'https://example.org/intents.csv');
     await tester.tap(find.text('Preview'));

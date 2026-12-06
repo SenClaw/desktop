@@ -136,39 +136,63 @@ class _CatalogCard extends StatelessWidget {
     final c = context.colors;
     final e = entry;
     final small = TextStyle(fontSize: 11, color: c.textMuted);
+    final installed = running == null && e.installed && e.dataset != null;
     return Container(
       padding: const EdgeInsets.all(AppTokens.s12),
       decoration: BoxDecoration(
         color: c.surface,
         border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTokens.rMd),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(e.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.w600, color: c.textPrimary)),
+              ),
+              if (installed)
+                _Tag(context.tr('Installed'), AppTokens.success)
+              else if (running == null)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 28),
+                      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s8),
+                      textStyle: const TextStyle(fontSize: 12)),
+                  onPressed: onInstall,
+                  icon: Icon(e.bundled ? Icons.bolt : Icons.cloud_download_outlined, size: 14),
+                  label: Text(e.bundled ? context.tr('Install now') : context.tr('Download')),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppTokens.s6),
           Wrap(
             spacing: AppTokens.s4,
             runSpacing: AppTokens.s4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(e.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-              _Tag(e.bundled ? context.tr('Bundled') : (e.fromUrl ? 'URL' : 'Hugging Face'), e.bundled ? Colors.green : Colors.blue),
-          if (e.kit != null) _Tag('Kit · ${e.kit}', Colors.purple),
               _Tag(context.tr(e.kind), c.textSecondary),
               _Tag(e.lang, c.textSecondary),
-              if (e.flags.contains('shareAlike')) const _Tag('BY-SA', Colors.orange),
-              if (e.flags.contains('noTraining')) _Tag(context.tr('Eval only'), Colors.orange),
-              if (e.flags.contains('nonCommercial')) const _Tag('NC', Colors.red),
-              if (e.flags.contains('researchOnly')) _Tag(context.tr('Research only'), Colors.red),
+              _Tag(context.trArgs('{n} rows', {'n': e.rows}), c.textSecondary, mono: true),
+              _Tag(e.bundled ? context.tr('Bundled') : (e.fromUrl ? 'URL' : 'Hugging Face'), e.bundled ? AppTokens.success : c.accent),
+              if (e.kit != null) _Tag('Kit · ${e.kit}', Colors.purple),
+              if (e.flags.contains('shareAlike')) const _Tag('BY-SA', AppTokens.warning),
+              if (e.flags.contains('noTraining')) _Tag(context.tr('Eval only'), AppTokens.warning),
+              if (e.flags.contains('nonCommercial')) const _Tag('NC', AppTokens.danger),
+              if (e.flags.contains('researchOnly')) _Tag(context.tr('Research only'), AppTokens.danger),
             ],
           ),
           const SizedBox(height: AppTokens.s8),
           Text(e.description, style: TextStyle(fontSize: 12, color: c.textSecondary)),
-          const SizedBox(height: AppTokens.s8),
+          const SizedBox(height: AppTokens.s6),
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('${context.trArgs('{n} rows', {'n': e.rows})} · ${e.license} · ${e.attribution}', style: small),
+              Text('${e.license} · ${e.attribution}', style: small),
               if (e.homepage != null)
                 TextButton(
                   style: TextButton.styleFrom(
@@ -186,34 +210,31 @@ class _CatalogCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.warning_amber_rounded, size: 14, color: Colors.orange),
+                  const Icon(Icons.warning_amber_rounded, size: 14, color: AppTokens.warning),
                   const SizedBox(width: AppTokens.s4),
                   Expanded(
-                    child: Text(e.notice!, style: const TextStyle(fontSize: 11, color: Colors.orange)),
+                    child: Text(e.notice!, style: const TextStyle(fontSize: 11, color: AppTokens.warning)),
                   ),
                 ],
               ),
             ),
-          const SizedBox(height: AppTokens.s8),
           if (running != null)
-            Row(
-              children: [
-                Expanded(child: LinearProgressIndicator(value: running!.progress)),
-                const SizedBox(width: AppTokens.s8),
-                Text(context.trArgs('{n} rows', {'n': running!.accepted}), style: small),
-              ],
+            Padding(
+              padding: const EdgeInsets.only(top: AppTokens.s8),
+              child: Row(
+                children: [
+                  Expanded(child: LinearProgressIndicator(value: running!.progress)),
+                  const SizedBox(width: AppTokens.s8),
+                  Text(context.trArgs('{n} rows', {'n': running!.accepted}), style: small),
+                ],
+              ),
             )
-          else if (e.installed && e.dataset != null)
+          else if (installed)
             Wrap(
               spacing: AppTokens.s4,
               runSpacing: AppTokens.s4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                OutlinedButton.icon(
-                  onPressed: null,
-                  icon: const Icon(Icons.check_circle_outline, size: 16),
-                  label: Text(context.tr('Installed')),
-                ),
                 IconButton(
                   tooltip: context.tr('View records'),
                   icon: const Icon(Icons.visibility_outlined, size: 18),
@@ -224,12 +245,6 @@ class _CatalogCard extends StatelessWidget {
                 if (e.kind == 'problem_answer')
                   TextButton(onPressed: () => onUseAsProblems(e.dataset!), child: Text(context.tr('Use as problems'))),
               ],
-            )
-          else
-            FilledButton.icon(
-              onPressed: onInstall,
-              icon: Icon(e.bundled ? Icons.bolt : Icons.cloud_download_outlined, size: 16),
-              label: Text(e.bundled ? context.tr('Install now') : context.tr('Download')),
             ),
         ],
       ),
@@ -238,14 +253,15 @@ class _CatalogCard extends StatelessWidget {
 }
 
 class _Tag extends StatelessWidget {
-  const _Tag(this.label, this.color);
+  const _Tag(this.label, this.color, {this.mono = false});
   final String label;
   final Color color;
+  final bool mono;
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-    decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(4)),
-    child: Text(label, style: TextStyle(fontSize: 11, color: color)),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
+    child: Text(label, style: TextStyle(fontSize: 11, color: color, fontFamily: mono ? AppTokens.fontMono : null)),
   );
 }

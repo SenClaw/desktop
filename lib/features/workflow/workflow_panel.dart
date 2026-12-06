@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/i18n/l10n.dart';
 import '../../models/workflow_models.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import 'workflow_providers.dart';
 import 'workflow_run_dialog.dart';
 import 'workflow_runs_screen.dart' show openWorkflowRunProvider;
@@ -146,12 +147,13 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
           ),
         ),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(ctx.tr('Cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(ctx.tr('Save'))),
+          ScButton(
+              label: ctx.tr('Cancel'),
+              onPressed: () => Navigator.pop(ctx, false)),
+          ScButton(
+              label: ctx.tr('Save'),
+              variant: ScButtonVariant.primary,
+              onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -212,11 +214,13 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
             ),
           ),
           actions: [
-            TextButton(
+            ScButton(
+              label: ctx.tr('Cancel'),
               onPressed: busy ? null : () => Navigator.pop(ctx),
-              child: Text(ctx.tr('Cancel')),
             ),
-            FilledButton(
+            ScButton(
+              variant: ScButtonVariant.primary,
+              label: busy ? ctx.tr('Drafting…') : ctx.tr('Draft'),
               onPressed: busy
                   ? null
                   : () async {
@@ -235,7 +239,6 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
                         }
                       }
                     },
-              child: Text(busy ? ctx.tr('Drafting…') : ctx.tr('Draft')),
             ),
           ],
         ),
@@ -373,12 +376,13 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
           ),
         ),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(ctx.tr('Cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(ctx.tr('Save'))),
+          ScButton(
+              label: ctx.tr('Cancel'),
+              onPressed: () => Navigator.pop(ctx, false)),
+          ScButton(
+              label: ctx.tr('Save'),
+              variant: ScButtonVariant.primary,
+              onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -445,12 +449,13 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
             title: Text(ctx.tr('Workflow already exists')),
             content: Text(ctx.tr('Overwrite the existing definition?')),
             actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(ctx.tr('Cancel'))),
-              FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(ctx.tr('Overwrite'))),
+              ScButton(
+                  label: ctx.tr('Cancel'),
+                  onPressed: () => Navigator.pop(ctx, false)),
+              ScButton(
+                  label: ctx.tr('Overwrite'),
+                  variant: ScButtonVariant.primary,
+                  onPressed: () => Navigator.pop(ctx, true)),
             ],
           ),
         );
@@ -500,16 +505,17 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
             ),
           ),
           actions: [
-            TextButton(
+            ScButton(
+              label: ctx.tr('Copy to clipboard'),
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: content));
                 if (ctx.mounted) Navigator.pop(ctx);
               },
-              child: Text(ctx.tr('Copy to clipboard')),
             ),
-            FilledButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(ctx.tr('Close'))),
+            ScButton(
+                label: ctx.tr('Close'),
+                variant: ScButtonVariant.primary,
+                onPressed: () => Navigator.pop(ctx)),
           ],
         ),
       );
@@ -526,13 +532,13 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
         content:
             Text(ctx.tr('Run history and the workspace directory are kept.')),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(ctx.tr('Cancel'))),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppTokens.danger),
+          ScButton(
+              label: ctx.tr('Cancel'),
+              onPressed: () => Navigator.pop(ctx, false)),
+          ScButton(
+            label: ctx.tr('Delete'),
+            variant: ScButtonVariant.danger,
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(ctx.tr('Delete')),
           ),
         ],
       ),
@@ -581,67 +587,64 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
     final defs = ref.watch(workflowsProvider);
 
     return Padding(
-      padding: const EdgeInsets.all(AppTokens.s16),
+      padding: const EdgeInsets.all(AppTokens.s24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                flex: 2,
                 child: Text(
                     context.tr(
                         'Multi-step chains of agents and scripts, run on demand or on a schedule.'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: c.textMuted, fontSize: 12)),
+                    style: TextStyle(color: c.textMuted, fontSize: 13)),
               ),
               const SizedBox(width: AppTokens.s12),
               Flexible(
-                flex: 3,
+                flex: 2,
                 child: Wrap(
                   alignment: WrapAlignment.end,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: AppTokens.s8,
                   runSpacing: AppTokens.s8,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: () => context.go('/workflow-runs'),
-                      icon: const Icon(Icons.history_rounded, size: 16),
-                      label: Text(context.tr('Run history')),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _draft,
-                      icon: const Icon(Icons.auto_awesome, size: 16),
-                      label: Text(context.tr('Draft with agent')),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _import,
-                      icon: const Icon(Icons.upload_outlined, size: 16),
-                      label: Text(context.tr('Import')),
-                    ),
-                    FilledButton.icon(
-                      onPressed: () => _openEditor(),
-                      icon: const Icon(Icons.add_rounded, size: 16),
-                      label: Text(context.tr('New workflow')),
-                    ),
-                    IconButton(
-                      onPressed: _openSettings,
-                      icon: const Icon(Icons.settings_outlined, size: 18),
-                      tooltip: context
-                          .tr('Execution settings (LLM parallel, retries)'),
-                    ),
-                    IconButton(
-                      onPressed: _refreshAll,
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      tooltip: context.tr('Refresh'),
-                    ),
-                  ],
+              ScButton(
+                onPressed: () => context.go('/workflow-runs'),
+                label: context.tr('Run history'),
+              ),
+              ScButton(
+                onPressed: _draft,
+                label: context.tr('Draft with agent'),
+              ),
+              ScButton(
+                onPressed: _import,
+                label: context.tr('Import'),
+              ),
+              ScButton(
+                onPressed: () => _openEditor(),
+                icon: Icons.add_rounded,
+                label: context.tr('New workflow'),
+                variant: ScButtonVariant.primary,
+              ),
+              ScButton.icon(
+                onPressed: _openSettings,
+                icon: Icons.settings_outlined,
+                tooltip: context.tr('Execution settings (LLM parallel, retries)'),
+              ),
+              ScButton.icon(
+                onPressed: _refreshAll,
+                icon: Icons.refresh_rounded,
+                tooltip: context.tr('Refresh'),
+              ),
+            ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppTokens.s12),
+          const SizedBox(height: AppTokens.s16),
           Expanded(child: _buildDefs(c, defs)),
         ],
       ),
@@ -656,12 +659,12 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
               style: TextStyle(color: c.textSecondary))),
       data: (list) {
         if (list.isEmpty) {
-          return Center(
-            child: Text(
-                context.tr(
-                    'No workflows yet — click "New workflow" or "Import" to add one.\nDefinitions live in ~/senclaw/workflows/*.md'),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: c.textSecondary, fontSize: 13)),
+          return Align(
+            alignment: Alignment.topCenter,
+            child: ScEmpty(
+              message: context.tr(
+                  'No workflows yet — click "New workflow" or "Import" to add one.\nDefinitions live in ~/senclaw/workflows/*.md'),
+            ),
           );
         }
         final runs = ref.watch(workflowRunsProvider).valueOrNull ?? const [];
@@ -670,10 +673,10 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
         List<WorkflowRun> runsOf(String n) =>
             runs.where((r) => r.workflowName == n).toList();
         return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: 360,
+              width: 486,
               child: ListView.separated(
                 itemCount: list.length,
                 separatorBuilder: (_, _) => const SizedBox(height: AppTokens.s8),
@@ -684,7 +687,10 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
               ),
             ),
             const SizedBox(width: AppTokens.s16),
-            Expanded(child: _detailCard(c, sel, runsOf(sel.name))),
+            Expanded(
+              child: SingleChildScrollView(
+                  child: _detailCard(c, sel, runsOf(sel.name))),
+            ),
           ],
         );
       },
@@ -693,18 +699,18 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
 
   // ── Run-derived status (only from data the panel has) ──
 
-  /// Label + colour of a workflow from its newest run (`runs` is newest first).
-  (String, Color) _statusOf(AppColors c, List<WorkflowRun> runs) {
-    if (runs.isEmpty) return (context.tr('Never run'), c.textMuted);
+  /// Label + tone of a workflow from its newest run (`runs` is newest first).
+  (String, ScTone) _statusOf(List<WorkflowRun> runs) {
+    if (runs.isEmpty) return (context.tr('Never run'), ScTone.neutral);
     switch (runs.first.status) {
       case 'done':
-        return (context.tr('Ready'), AppTokens.success);
+        return (context.tr('Ready'), ScTone.ok);
       case 'partial-failed':
-        return (context.tr('Failing'), AppTokens.danger);
+        return (context.tr('Failing'), ScTone.danger);
       case 'running':
-        return (context.tr('Running'), c.accent);
+        return (context.tr('Running'), ScTone.accent);
       default:
-        return (context.tr('Stopped'), c.textMuted);
+        return (context.tr('Stopped'), ScTone.neutral);
     }
   }
 
@@ -717,68 +723,59 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
 
   Widget _card(AppColors c, WorkflowDefSummary d, List<WorkflowRun> runs,
       bool selected) {
-    final (label, color) = _statusOf(c, runs);
-    return Material(
-      color: selected ? c.accent.withValues(alpha: 0.08) : c.surface,
-      borderRadius: BorderRadius.circular(AppTokens.rLg),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-        onTap: () => setState(() => _selected = d.name),
-        child: Container(
-          padding: const EdgeInsets.all(AppTokens.s12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppTokens.rLg),
-            border: Border.all(color: selected ? c.accent : c.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                Expanded(
-                  child: Text(d.name,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: c.textPrimary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14)),
-                ),
-                const SizedBox(width: AppTokens.s8),
-                _chip(c, label, color: color),
-              ]),
-              if ((d.description ?? '').isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(d.description!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: c.textMuted, fontSize: 12)),
-                ),
-              const SizedBox(height: AppTokens.s8),
-              Wrap(spacing: 4, runSpacing: 4, children: [
-                _chip(c, context.trArgs('{n} step', {'n': d.stepCount})),
+    final (label, tone) = _statusOf(runs);
+    return ScCard(
+      selected: selected,
+      padding: const EdgeInsets.all(AppTokens.s12),
+      onTap: () => setState(() => _selected = d.name),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Expanded(
+              child: Text(d.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: c.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14)),
+            ),
+            const SizedBox(width: AppTokens.s8),
+            ScPill(label, tone: tone),
+          ]),
+          if ((d.description ?? '').isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(d.description!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: c.textSecondary, fontSize: 12.5)),
+            ),
+          const SizedBox(height: AppTokens.s8),
+          Wrap(
+              spacing: AppTokens.s6,
+              runSpacing: AppTokens.s4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ScPill(context.trArgs('{n} step', {'n': d.stepCount})),
                 for (final inp in d.inputs.take(3))
-                  _chip(c, inp.name,
-                      color: inp.required ? AppTokens.brand : null),
+                  ScPill(inp.name,
+                      tone: inp.required ? ScTone.accent : ScTone.neutral),
+                if (runs.isNotEmpty)
+                  Text(
+                      context.trArgs(
+                          'Last run: {when}', {'when': _when(runs.first.createdAt)}),
+                      style: TextStyle(color: c.textMuted, fontSize: 12)),
               ]),
-              if (runs.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppTokens.s8),
-                  child: Text(
-                      context.trArgs('Last run: {when}',
-                          {'when': _when(runs.first.createdAt)}),
-                      style: TextStyle(color: c.textMuted, fontSize: 11)),
-                ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }
 
-  Color _kindColor(AppColors c, String kind) => switch (kind) {
-        'agent' => c.accent,
-        'approval' => AppTokens.warning,
-        _ => c.textMuted,
+  ScTone _kindTone(String kind) => switch (kind) {
+        'agent' => ScTone.accent,
+        'approval' => ScTone.purple,
+        _ => ScTone.neutral,
       };
 
   String _kindLabel(String kind) => switch (kind) {
@@ -797,101 +794,87 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
           if (s.status == 'failed') s.id,
     };
     final recent = runs.take(8).toList();
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-        border: Border.all(color: c.border),
-      ),
+    return ScCard(
+      padding: const EdgeInsets.all(AppTokens.s20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppTokens.s8,
                 children: [
                   Text(d.name,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           color: c.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700)),
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600)),
                   if ((d.workspace ?? '').isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(d.workspace!,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: c.textMuted,
-                              fontSize: 11,
-                              fontFamily: AppTokens.fontMono)),
-                    ),
+                    Text(d.workspace!,
+                        overflow: TextOverflow.ellipsis,
+                        style: scMono(size: 11.5, color: c.textMuted)),
                 ],
               ),
             ),
-            IconButton(
+            ScButton.icon(
                 tooltip: context.tr('Tune guidance'),
                 onPressed: () => _openTune(d),
-                icon: Icon(Icons.tune_rounded, color: c.textSecondary, size: 18)),
-            IconButton(
+                size: ScButtonSize.sm,
+                icon: Icons.tune_rounded),
+            const SizedBox(width: AppTokens.s4),
+            ScButton.icon(
                 tooltip: context.tr('Details'),
                 onPressed: () => _showDetail(d),
-                icon: Icon(Icons.visibility_outlined,
-                    color: c.textSecondary, size: 18)),
-            IconButton(
+                size: ScButtonSize.sm,
+                icon: Icons.visibility_outlined),
+            const SizedBox(width: AppTokens.s4),
+            ScButton.icon(
                 tooltip: context.tr('Export'),
                 onPressed: () => _export(d.name),
-                icon: Icon(Icons.download_outlined,
-                    color: c.textSecondary, size: 18)),
-            IconButton(
+                size: ScButtonSize.sm,
+                icon: Icons.download_outlined),
+            const SizedBox(width: AppTokens.s4),
+            ScButton.icon(
                 tooltip: context.tr('Delete'),
                 onPressed: () => _delete(d.name),
-                icon: Icon(Icons.delete_outline,
-                    color: AppTokens.danger, size: 18)),
-            const SizedBox(width: AppTokens.s4),
-            OutlinedButton.icon(
+                size: ScButtonSize.sm,
+                variant: ScButtonVariant.danger,
+                icon: Icons.delete_outline),
+            const SizedBox(width: AppTokens.s8),
+            ScButton(
               onPressed: () => _openEditor(name: d.name),
-              icon: const Icon(Icons.edit_outlined, size: 16),
-              label: Text(context.tr('Edit')),
+              label: context.tr('Edit'),
             ),
             const SizedBox(width: AppTokens.s8),
-            FilledButton.icon(
+            ScButton(
               onPressed: () => _run(d),
-              icon: const Icon(Icons.play_arrow_rounded, size: 16),
-              label: Text(context.tr('Run')),
+              icon: Icons.play_arrow_rounded,
+              label: context.tr('Run'),
+              variant: ScButtonVariant.primary,
             ),
           ]),
           const SizedBox(height: AppTokens.s16),
-          Expanded(
-            child: ListView(
-              children: [
-                for (var i = 0; i < d.steps.length; i++)
-                  _stepRow(c, d.steps[i], i, i == d.steps.length - 1,
-                      failed.contains(d.steps[i].id)),
-              ],
-            ),
-          ),
+          for (var i = 0; i < d.steps.length; i++)
+            _stepRow(c, d.steps[i], i, i == d.steps.length - 1,
+                failed.contains(d.steps[i].id)),
           if (recent.isNotEmpty) ...[
             const SizedBox(height: AppTokens.s12),
             Divider(color: c.border, height: 1),
             const SizedBox(height: AppTokens.s12),
             Row(children: [
               Text(context.tr('Recent runs'),
-                  style: TextStyle(
-                      color: c.textSecondary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600)),
+                  style: TextStyle(color: c.textMuted, fontSize: 13)),
               const SizedBox(width: AppTokens.s8),
               Expanded(
-                child: Wrap(spacing: 4, runSpacing: 4, children: [
+                child: Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final r in recent) _runPill(c, r),
                 ]),
               ),
-              TextButton(
+              ScButton(
                 onPressed: () => context.go('/workflow-runs'),
-                child: Text(context.tr('See all')),
+                label: context.tr('See all'),
               ),
             ]),
           ],
@@ -901,21 +884,22 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
   }
 
   Widget _runPill(AppColors c, WorkflowRun r) {
-    final (mark, color) = switch (r.status) {
-      'done' => ('✓', AppTokens.success),
-      'partial-failed' => ('✗', AppTokens.danger),
-      'running' => ('…', c.accent),
-      _ => ('–', c.textMuted),
+    final (mark, tone) = switch (r.status) {
+      'done' => ('✓', ScTone.ok),
+      'partial-failed' => ('✗', ScTone.danger),
+      'running' => ('…', ScTone.accent),
+      _ => ('–', ScTone.neutral),
     };
     return Tooltip(
       message: '${r.title} · ${_when(r.createdAt)}',
-      child: _chip(c, '$mark ${_when(r.createdAt)}', color: color),
+      child: ScPill('$mark ${_when(r.createdAt)}', tone: tone),
     );
   }
 
   Widget _stepRow(
       AppColors c, WorkflowStepDef s, int i, bool last, bool isError) {
-    final color = isError ? AppTokens.danger : _kindColor(c, s.kind);
+    final tone = isError ? ScTone.danger : _kindTone(s.kind);
+    final color = tone == ScTone.neutral ? c.textMuted : tone.fg(c);
     final detail = [
       if (s.kind == 'agent' && (s.persona ?? '').isNotEmpty) s.persona!,
       if (s.dependsOn.isNotEmpty)
@@ -964,21 +948,20 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
                           child: Text(s.id,
                               style: TextStyle(
                                   color: c.textPrimary,
-                                  fontSize: 13,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w600)),
                         ),
                         if (detail.isNotEmpty)
                           Text(detail,
                               style:
-                                  TextStyle(color: c.textMuted, fontSize: 11)),
+                                  TextStyle(color: c.textMuted, fontSize: 12)),
                       ],
                     ),
                   ),
                   const SizedBox(width: AppTokens.s8),
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: _chip(c, _kindLabel(s.kind),
-                        color: _kindColor(c, s.kind)),
+                    child: ScPill(_kindLabel(s.kind), tone: _kindTone(s.kind)),
                   ),
                 ],
               ),
@@ -986,18 +969,6 @@ class _WorkflowPanelState extends ConsumerState<WorkflowPanel> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _chip(AppColors c, String label, {Color? color}) {
-    final fg = color ?? c.textSecondary;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: fg.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppTokens.rFull),
-      ),
-      child: Text(label, style: TextStyle(color: fg, fontSize: 11)),
     );
   }
 }
@@ -1036,12 +1007,13 @@ class _EditorDialog extends StatelessWidget {
         ),
       ),
       actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('Cancel'))),
-        FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr(okLabel))),
+        ScButton(
+            label: context.tr('Cancel'),
+            onPressed: () => Navigator.pop(context, false)),
+        ScButton(
+            label: context.tr(okLabel),
+            variant: ScButtonVariant.primary,
+            onPressed: () => Navigator.pop(context, true)),
       ],
     );
   }
@@ -1152,11 +1124,12 @@ class _DetailDialog extends StatelessWidget {
         ),
       ),
       actions: [
-        TextButton(onPressed: onEdit, child: Text(context.tr('Edit'))),
-        FilledButton.icon(
+        ScButton(label: context.tr('Edit'), onPressed: onEdit),
+        ScButton(
+          icon: Icons.play_arrow_rounded,
+          label: context.tr('Run'),
+          variant: ScButtonVariant.primary,
           onPressed: onRun,
-          icon: const Icon(Icons.play_arrow_rounded, size: 16),
-          label: Text(context.tr('Run')),
         ),
       ],
     );

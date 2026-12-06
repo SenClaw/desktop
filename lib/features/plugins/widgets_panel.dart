@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import '../chat/flow_defaults.dart';
 import '../space/space_providers.dart' show SpaceApp, spaceAppsProvider;
 
@@ -86,88 +87,56 @@ class WidgetsManagePanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final catalog = ref.watch(widgetCatalogProvider);
-    return Column(
+    return ListView(
+      padding: const EdgeInsets.all(AppTokens.s24),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppTokens.s16, AppTokens.s12, AppTokens.s16, 0),
-          child: Row(
-            children: [
-              Icon(Icons.widgets_outlined, size: 18, color: c.accent),
-              const SizedBox(width: AppTokens.s8),
-              Text('Widget',
-                  style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700)),
-              const Spacer(),
-              IconButton(
-                tooltip: context.tr('Reload'),
-                icon: const Icon(Icons.refresh, size: 18),
-                onPressed: () {
-                  ref.invalidate(widgetCatalogProvider);
-                  ref.invalidate(flowDefaultsProvider);
-                  ref.invalidate(installedAppIdsProvider);
-                  ref.invalidate(spaceAppsProvider);
-                },
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                context.tr('Widgets from your apps that you can place on Home.'),
+                style: TextStyle(color: c.textMuted, fontSize: 13),
               ),
-            ],
-          ),
+            ),
+            ScButton.icon(
+              tooltip: context.tr('Reload'),
+              icon: Icons.refresh,
+              onPressed: () {
+                ref.invalidate(widgetCatalogProvider);
+                ref.invalidate(flowDefaultsProvider);
+                ref.invalidate(installedAppIdsProvider);
+                ref.invalidate(spaceAppsProvider);
+              },
+            ),
+          ],
         ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(AppTokens.s16),
-            children: [
-              Text(
-                context.tr(
-                    'Widgets from your apps that you can place on Home.'),
-                style: TextStyle(color: c.textMuted, fontSize: 12),
-              ),
-              const SizedBox(height: AppTokens.s16),
-              catalog.when(
-                loading: () => const Padding(
-                  padding: EdgeInsets.all(AppTokens.s24),
-                  child: Center(child: CircularProgressIndicator()),
+        const SizedBox(height: AppTokens.s16),
+        catalog.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(AppTokens.s24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (e, _) => ScCard(
+            borderColor: c.warning.withValues(alpha: 0.4),
+            padding: const EdgeInsets.all(AppTokens.s12),
+            child: Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, size: 16, color: c.warning),
+                const SizedBox(width: AppTokens.s8),
+                Expanded(
+                  child: Text('$e'.replaceFirst('Exception: ', ''),
+                      style: TextStyle(color: c.textSecondary, fontSize: 12)),
                 ),
-                error: (e, _) => _errorBox(context, '$e'),
-                data: (list) => list.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.all(AppTokens.s16),
-                        child: Text(context.tr('No widgets yet.'),
-                            style:
-                                TextStyle(color: c.textMuted, fontSize: 12)),
-                      )
-                    : _Sections(list: list),
-              ),
-              const SizedBox(height: AppTokens.s16),
-              const _DefaultsCard(),
-            ],
+              ],
+            ),
           ),
+          data: (list) => list.isEmpty
+              ? ScEmpty(message: context.tr('No widgets yet.'))
+              : _Sections(list: list),
         ),
+        const SizedBox(height: AppTokens.s16),
+        const _DefaultsCard(),
       ],
-    );
-  }
-
-  static Widget _errorBox(BuildContext context, String msg) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: AppTokens.warning.withValues(alpha: 0.08),
-        border: Border.all(color: AppTokens.warning.withValues(alpha: 0.4)),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.warning_amber_rounded,
-              size: 16, color: AppTokens.warning),
-          const SizedBox(width: AppTokens.s8),
-          Expanded(
-            child: Text(msg.replaceFirst('Exception: ', ''),
-                style: TextStyle(color: c.textSecondary, fontSize: 12)),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -246,42 +215,33 @@ class _SourceSection extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c.accentSoft,
-                  borderRadius: BorderRadius.circular(AppTokens.rMd),
-                ),
-                child: icon.isNotEmpty
-                    ? Text(icon, style: const TextStyle(fontSize: 16))
-                    : Icon(isApp ? Icons.apps : Icons.widgets_outlined,
-                        size: 16, color: c.accent),
-              ),
-              const SizedBox(width: AppTokens.s8),
+              ScLetterIcon(source,
+                  letter: icon.isNotEmpty
+                      ? icon
+                      : (title.isEmpty ? '?' : title.substring(0, 1))),
+              const SizedBox(width: 10),
               Flexible(
                 child: Text(title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         color: c.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700)),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600)),
               ),
               if (notInstalled) ...[
                 const SizedBox(width: AppTokens.s8),
-                Text(context.tr('App not installed'),
-                    style:
-                        const TextStyle(color: AppTokens.warning, fontSize: 12)),
+                ScPill(context.tr('App not installed'), tone: ScTone.warning),
               ],
             ],
           ),
-          const SizedBox(height: AppTokens.s12),
+          const SizedBox(height: 10),
           Wrap(
             spacing: AppTokens.s12,
             runSpacing: AppTokens.s12,
-            children: [for (final w in widgets) _WidgetCard(info: w)],
+            children: [
+              for (final w in widgets) _WidgetCard(info: w, dimmed: notInstalled)
+            ],
           ),
         ],
       ),
@@ -292,8 +252,9 @@ class _SourceSection extends StatelessWidget {
 // ── Widget card ─────────────────────────────────────────────────────────────
 
 class _WidgetCard extends ConsumerStatefulWidget {
-  const _WidgetCard({required this.info});
+  const _WidgetCard({required this.info, this.dimmed = false});
   final WidgetInfo info;
+  final bool dimmed;
   @override
   ConsumerState<_WidgetCard> createState() => _WidgetCardState();
 }
@@ -323,107 +284,91 @@ class _WidgetCardState extends ConsumerState<_WidgetCard> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final w = widget.info;
-    return Container(
-      width: 280,
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: w.enabled ? c.accent : c.border),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(w.name.isNotEmpty ? w.name : w.id,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  color: c.textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700)),
-          const SizedBox(height: AppTokens.s8),
-          // The catalog carries no rendered preview, so the box shows what the
-          // widget is (its kind) at a fixed height.
-          Container(
-            height: 84,
-            width: double.infinity,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: c.accentSoft,
-              borderRadius: BorderRadius.circular(AppTokens.rMd),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                    w.kind == 'url'
-                        ? Icons.language
-                        : Icons.dashboard_customize_outlined,
-                    size: 22,
-                    color: c.accent),
-                if (w.kind.isNotEmpty) ...[
-                  const SizedBox(height: AppTokens.s4),
-                  Text(w.kind,
-                      style: TextStyle(color: c.textMuted, fontSize: 11)),
+    return SizedBox(
+      width: 320,
+      child: Opacity(
+        opacity: widget.dimmed && !w.enabled ? 0.7 : 1,
+        child: ScCard(
+          selected: w.enabled,
+          padding: const EdgeInsets.all(AppTokens.s12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(w.name.isNotEmpty ? w.name : w.id,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: w.enabled ? c.textPrimary : c.textSecondary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600)),
+                  ),
+                  if (w.enabled) ...[
+                    ScPill(context.tr('Enabled'), tone: ScTone.accent),
+                    const SizedBox(width: AppTokens.s8),
+                  ],
+                  _busy
+                      ? const SizedBox(
+                          width: 42,
+                          height: 26,
+                          child: Center(
+                              child: SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2))))
+                      : SizedBox(
+                          width: 42,
+                          height: 26,
+                          child: Transform.scale(
+                            scale: 0.8,
+                            alignment: Alignment.centerRight,
+                            child: Switch(
+                                value: w.enabled, onChanged: (v) => _toggle(v)),
+                          ),
+                        ),
                 ],
+              ),
+              const SizedBox(height: AppTokens.s8),
+              // The catalog carries no rendered preview, so the box shows what
+              // the widget is (its kind) at a fixed height.
+              SizedBox(
+                height: 84,
+                width: double.infinity,
+                child: ScDashedBorder(
+                  radius: AppTokens.rLg,
+                  child: Center(
+                    child: Text(w.kind,
+                        style: TextStyle(color: c.textMuted, fontSize: 13)),
+                  ),
+                ),
+              ),
+              if (w.description.isNotEmpty) ...[
+                const SizedBox(height: AppTokens.s8),
+                Text(w.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: c.textSecondary, fontSize: 12.5)),
               ],
-            ),
-          ),
-          if (w.description.isNotEmpty) ...[
-            const SizedBox(height: AppTokens.s8),
-            Text(w.description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: c.textSecondary, fontSize: 12)),
-          ],
-          const SizedBox(height: AppTokens.s8),
-          Wrap(
-            spacing: AppTokens.s6,
-            runSpacing: AppTokens.s4,
-            children: [
-              for (final s in w.surfaces)
-                _pill(s, s == 'chat' ? AppTokens.cyan : c.textMuted),
+              if (w.surfaces.isNotEmpty) ...[
+                const SizedBox(height: AppTokens.s8),
+                Wrap(
+                  spacing: AppTokens.s6,
+                  runSpacing: AppTokens.s4,
+                  children: [
+                    for (final s in w.surfaces)
+                      ScPill(s, tone: s == 'chat' ? ScTone.cyan : ScTone.neutral),
+                  ],
+                ),
+              ],
             ],
           ),
-          const SizedBox(height: AppTokens.s8),
-          Row(
-            children: [
-              if (w.enabled)
-                _pill(context.tr('Enabled'), c.accent, bold: true),
-              const Spacer(),
-              _busy
-                  ? const SizedBox(
-                      width: 32,
-                      height: 20,
-                      child: Center(
-                          child: SizedBox(
-                              width: 14,
-                              height: 14,
-                              child:
-                                  CircularProgressIndicator(strokeWidth: 2))))
-                  : Switch(
-                      value: w.enabled,
-                      onChanged: (v) => _toggle(v),
-                    ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
-
-  Widget _pill(String label, Color color, {bool bold = false}) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(AppTokens.rFull),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                color: color,
-                fontSize: 10,
-                fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
-      );
 }
 
 // ── Defaults card ───────────────────────────────────────────────────────────
@@ -459,126 +404,73 @@ class _DefaultsCard extends ConsumerWidget {
     final hasMiniBrowser = apps.contains('mini-browser');
     final hasSearchApp = apps.contains('search');
 
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
+    return defaults.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.all(AppTokens.s16),
+        child: Center(child: CircularProgressIndicator()),
       ),
-      child: defaults.when(
-        loading: () => const Padding(
-          padding: EdgeInsets.all(AppTokens.s16),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-        error: (e, _) => Text(
-          '$e'.replaceFirst('Exception: ', ''),
-          style: TextStyle(color: c.textMuted, fontSize: 12),
-        ),
-        data: (d) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      error: (e, _) => Text(
+        '$e'.replaceFirst('Exception: ', ''),
+        style: TextStyle(color: c.textMuted, fontSize: 12),
+      ),
+      data: (d) => ScGroupCard(
+        title: context.tr('Default flows'),
+        icon: Icons.tune,
+        children: [
+          ScRow(
+            label: context.tr('Open link'),
+            description: hasMiniBrowser
+                ? null
+                : context.tr('install the mini-browser app to open '
+                    'inside SenClaw'),
+            control: _dropdown(context, '${d['openLink']}', [
+              ('system-browser', context.tr('System browser'), true),
+              ('new-tab', context.tr('New tab (web UI)'), true),
+              ('mini-browser', context.tr('Mini Browser (inside SenClaw)'),
+                  hasMiniBrowser),
+            ], (v) => _save(context, ref, 'openLink', v)),
+          ),
+          ScRow(
+            label: context.tr('Media'),
+            control: _dropdown(context, '${d['media']}', [
+              ('inline-widget', context.tr('Play inline in chat (widget)'), true),
+              ('mini-browser', 'Mini Browser', hasMiniBrowser),
+              ('system-browser', context.tr('System browser'), true),
+            ], (v) => _save(context, ref, 'media', v)),
+          ),
+          ScRow(
+            label: context.tr('Search'),
+            description: hasSearchApp
+                ? null
+                : context.tr('install the search app for federated search'),
+            control: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.tune, size: 15, color: c.accent),
-                const SizedBox(width: AppTokens.s6),
-                Text(context.tr('Default flows'),
-                    style: TextStyle(
-                        color: c.textPrimary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700)),
+                _dropdown(context, '${d['search']}', [
+                  ('browser', 'browser_search (SERP)', true),
+                  ('search-app', context.tr('App Search (federated)'),
+                      hasSearchApp),
+                ], (v) => _save(context, ref, 'search', v)),
+                const SizedBox(width: AppTokens.s8),
+                _dropdown(context, '${d['searchEngine']}', [
+                  ('google', 'Google', true),
+                  ('bing', 'Bing', true),
+                ], (v) => _save(context, ref, 'searchEngine', v)),
               ],
             ),
-            const SizedBox(height: AppTokens.s8),
-            _row(
-              context,
-              context.tr('Open link'),
-              _dropdown(context, '${d['openLink']}', [
-                ('system-browser', context.tr('System browser'), true),
-                ('new-tab', context.tr('New tab (web UI)'), true),
-                ('mini-browser', context.tr('Mini Browser (inside SenClaw)'),
-                    hasMiniBrowser),
-              ], (v) => _save(context, ref, 'openLink', v)),
-              hint: hasMiniBrowser
-                  ? null
-                  : context.tr('install the mini-browser app to open '
-                      'inside SenClaw'),
-            ),
-            _row(
-              context,
-              context.tr('Media'),
-              _dropdown(context, '${d['media']}', [
-                ('inline-widget', context.tr('Play inline in chat (widget)'),
-                    true),
-                ('mini-browser', 'Mini Browser', hasMiniBrowser),
-                ('system-browser', context.tr('System browser'), true),
-              ], (v) => _save(context, ref, 'media', v)),
-            ),
-            _row(
-              context,
-              context.tr('Search'),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _dropdown(context, '${d['search']}', [
-                    ('browser', 'browser_search (SERP)', true),
-                    ('search-app', context.tr('App Search (federated)'),
-                        hasSearchApp),
-                  ], (v) => _save(context, ref, 'search', v)),
-                  const SizedBox(width: AppTokens.s8),
-                  _dropdown(context, '${d['searchEngine']}', [
-                    ('google', 'Google', true),
-                    ('bing', 'Bing', true),
-                  ], (v) => _save(context, ref, 'searchEngine', v)),
-                ],
-              ),
-              hint: hasSearchApp
-                  ? null
-                  : context.tr('install the search app for federated search'),
-            ),
-            _row(
-              context,
-              context.tr('Note'),
-              _dropdown(context, '${d['note']}', [
-                ('space-notes', 'Space Notes', true),
-                ('wiki', 'Wiki (wiki_write)', true),
-                ('memory', 'Memory (memory_save)', true),
-              ], (v) => _save(context, ref, 'note', v)),
-            ),
-            const SizedBox(height: AppTokens.s6),
-            Text(
-              context.tr(
-                  'These defaults go into the agent system prompt ("User '
-                  'defaults") and drive what a link tap does. Messaging '
-                  'channels always get a text summary instead of the widget.'),
-              style: TextStyle(color: c.textMuted, fontSize: 11),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _row(BuildContext context, String label, Widget control,
-      {String? hint}) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppTokens.s8),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 90,
-            child: Text(label,
-                style: TextStyle(color: c.textSecondary, fontSize: 12)),
           ),
-          control,
-          if (hint != null) ...[
-            const SizedBox(width: AppTokens.s8),
-            Flexible(
-              child: Text('($hint)',
-                  style: TextStyle(color: c.textMuted, fontSize: 11)),
-            ),
-          ],
+          ScRow(
+            label: context.tr('Note'),
+            description: context.tr(
+                'These defaults go into the agent system prompt ("User '
+                'defaults") and drive what a link tap does. Messaging '
+                'channels always get a text summary instead of the widget.'),
+            control: _dropdown(context, '${d['note']}', [
+              ('space-notes', 'Space Notes', true),
+              ('wiki', 'Wiki (wiki_write)', true),
+              ('memory', 'Memory (memory_save)', true),
+            ], (v) => _save(context, ref, 'note', v)),
+          ),
         ],
       ),
     );

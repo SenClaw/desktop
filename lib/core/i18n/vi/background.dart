@@ -19,6 +19,7 @@ const Map<String, String> viBackground = {
 
   // Attention band
   'Needs attention ({n})': 'Cần chú ý ({n})',
+  'Needs attention': 'Cần chú ý',
   'auto-paused': 'tự tạm dừng',
   '{n}× failed': 'thất bại {n} lần',
 
@@ -237,4 +238,6 @@ const Map<String, String> viBackground = {
   'Servers and other programs an agent started and left running on this machine.':
       'Máy chủ và các chương trình khác mà agent đã khởi chạy và để chạy tiếp trên máy này.',
   '{n} more running in other chats': '{n} tiến trình khác đang chạy ở các chat khác',
+  'Last lines · refreshes automatically': 'Dòng cuối · tự cập nhật',
+  'Last lines': 'Dòng cuối',
 };

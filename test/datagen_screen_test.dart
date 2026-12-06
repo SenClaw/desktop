@@ -16,6 +16,7 @@ import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/datagen/datagen_api.dart';
 import 'package:senclaw_desktop/features/datagen/datagen_screen.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 class _FakeApi implements ApiClient {
   final calls = <String>[];
@@ -293,7 +294,7 @@ void main() {
     await tester.tap(find.byTooltip('Delete').last);
     await tester.pump();
     expect(find.text('Delete this dataset?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.tap(find.widgetWithText(ScButton, 'Delete'));
     await tester.pump();
     expect(api.calls, contains('DELETE /api/datagen/datasets/chat-export'));
   });
@@ -311,7 +312,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.enterText(find.widgetWithText(TextField, 'Problems'), '17*3 || 51');
-    await tester.tap(find.widgetWithText(FilledButton, 'Start'));
+    await tester.tap(find.widgetWithText(ScButton, 'Start'));
     await tester.pump();
     await tester.pump();
     final sent = api.calls.firstWhere((c) => c.startsWith('POST /api/datagen/jobs '));
@@ -327,7 +328,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.enterText(find.widgetWithText(TextField, 'Example requests'), 'browser | find a cheap flight');
-    await tester.tap(find.widgetWithText(FilledButton, 'Start'));
+    await tester.tap(find.widgetWithText(ScButton, 'Start'));
     await tester.pump();
     await tester.pump();
     final sent = api.calls.firstWhere((c) => c.startsWith('POST /api/datagen/jobs '));
@@ -343,11 +344,11 @@ void main() {
     final api = await _pump(tester);
     expect(find.text('144 rows'), findsNWidgets(2), reason: 'the dataset counts what it kept, not of a ceiling; so does its catalog card');
     expect(find.text('MIT'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Use as seeds').first);
+    await tester.tap(find.widgetWithText(ScButton, 'Use as seeds').first);
     await tester.pump();
     await tester.pump();
     expect(find.text('senclaw-flows-vi'), findsWidgets, reason: 'the dataset is preselected');
-    await tester.tap(find.widgetWithText(FilledButton, 'Start'));
+    await tester.tap(find.widgetWithText(ScButton, 'Start'));
     await tester.pump();
     await tester.pump();
     final sent = api.calls.firstWhere((c) => c.startsWith('POST /api/datagen/jobs '));
@@ -366,7 +367,7 @@ void main() {
     expect(find.text('Installed'), findsOneWidget);
     expect(find.text('Kit · lab'), findsOneWidget, reason: 'an entry a kit registered says so');
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Download').last);
+    await tester.tap(find.widgetWithText(ScButton, 'Download').last);
     await tester.pump();
     final gsm = api.calls.lastWhere((c) => c.startsWith('POST /api/datagen/jobs '));
     expect(jsonDecode(gsm.substring('POST /api/datagen/jobs '.length)), {
@@ -374,10 +375,10 @@ void main() {
       'source': {'catalog': 'gsm8k'},
     });
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Download').first);
+    await tester.tap(find.widgetWithText(ScButton, 'Download').first);
     await tester.pump();
     expect(find.text('Install XQuAD · tiếng Việt?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'I agree, install'));
+    await tester.tap(find.widgetWithText(ScButton, 'I agree, install'));
     await tester.pump();
     final xquad = api.calls.lastWhere((c) => c.startsWith('POST /api/datagen/jobs '));
     expect(jsonDecode(xquad.substring('POST /api/datagen/jobs '.length)), {
@@ -405,11 +406,11 @@ void main() {
       'source': {'url': 'https://example.org/intents.csv'},
     });
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Import'));
+    await tester.tap(find.widgetWithText(ScButton, 'Import'));
     await tester.pump();
     expect(find.text('Say the license, or private / unknown'), findsOneWidget, reason: 'no license, no import');
     await tester.enterText(find.widgetWithText(TextField, 'License *'), 'private');
-    await tester.tap(find.widgetWithText(FilledButton, 'Import'));
+    await tester.tap(find.widgetWithText(ScButton, 'Import'));
     await tester.pump();
     await tester.pump();
     final sent = api.calls.lastWhere((c) => c.startsWith('POST /api/datagen/jobs '));

@@ -203,16 +203,16 @@ void main() {
     ]);
     await _pump(tester, api, const BgProcessesPanel());
 
-    expect(find.text('All  3'), findsOneWidget);
-    expect(find.text('Running  2'), findsOneWidget);
-    expect(find.text('Stopped  1'), findsOneWidget);
+    expect(find.text('All 3'), findsOneWidget);
+    expect(find.text('Running 2'), findsOneWidget);
+    expect(find.text('Stopped 1'), findsOneWidget);
     expect(find.text('gone'), findsOneWidget);
     expect(find.text('Stop all'), findsOneWidget, reason: 'more than one is running');
 
-    await tester.tap(find.text('Running  2'));
+    await tester.tap(find.text('Running 2'));
     await tester.pumpAndSettle();
     expect(find.text('gone'), findsNothing);
-    await tester.tap(find.text('All  3'));
+    await tester.tap(find.text('All 3'));
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Remove from the list'), findsOneWidget);
@@ -224,9 +224,9 @@ void main() {
     await tester.tap(find.text('Stop all'));
     await tester.pumpAndSettle();
     expect(api.calls, contains('POST /api/bg-tasks/stop-all'));
-    expect(find.text('Running  0'), findsOneWidget);
+    expect(find.text('Running 0'), findsOneWidget);
     expect(find.text('one'), findsOneWidget);
-    await tester.tap(find.text('Running  0'));
+    await tester.tap(find.text('Running 0'));
     await tester.pumpAndSettle();
     expect(find.text('one'), findsNothing);
     expect(find.text('Nothing is running in the background'), findsOneWidget);
@@ -261,8 +261,8 @@ void main() {
     await _end(tester);
 
     await _pump(tester, api, const BgProcessesPanel(), lang: 'vi');
-    expect(find.text('Đang chạy  2'), findsOneWidget);
-    expect(find.text('Đã dừng  0'), findsOneWidget);
+    expect(find.text('Đang chạy 2'), findsOneWidget);
+    expect(find.text('Đã dừng 0'), findsOneWidget);
     expect(find.text('Dừng tất cả'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _end(tester);

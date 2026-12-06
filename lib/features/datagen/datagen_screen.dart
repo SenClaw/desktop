@@ -8,6 +8,7 @@ import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/section_scaffold.dart';
+import '../../widgets/ui/ui.dart';
 import 'datagen_api.dart';
 import 'datagen_catalog.dart';
 import 'datagen_import_dialog.dart';
@@ -80,8 +81,9 @@ class _DatagenScreenState extends ConsumerState<DatagenScreen> {
         title: Text(ctx.tr('Delete this dataset?')),
         content: Text(d.name),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('Delete'))),
+          ScButton(label: ctx.tr('Cancel'), onPressed: () => Navigator.pop(ctx, false)),
+          ScButton(
+              label: ctx.tr('Delete'), variant: ScButtonVariant.danger, onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -107,15 +109,15 @@ class _DatagenScreenState extends ConsumerState<DatagenScreen> {
       title: context.tr('Datagen'),
       subtitle: context.tr('Datasets built in the background'),
       actions: [
-        IconButton(
+        ScButton.icon(
           tooltip: context.tr('Refresh'),
-          icon: const Icon(Icons.refresh, size: 18),
+          icon: Icons.refresh,
           onPressed: () => ref.invalidate(datagenOverviewProvider),
         ),
         const SizedBox(width: AppTokens.s8),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.file_upload_outlined, size: 16),
-          label: Text(context.tr('Import file / URL…')),
+        ScButton(
+          icon: Icons.file_upload_outlined,
+          label: context.tr('Import file / URL…'),
           onPressed: () async {
             if (await showDatagenImportDialog(context) == true) {
               ref.invalidate(datagenOverviewProvider);
@@ -123,9 +125,10 @@ class _DatagenScreenState extends ConsumerState<DatagenScreen> {
           },
         ),
         const SizedBox(width: AppTokens.s8),
-        FilledButton.icon(
-          icon: const Icon(Icons.add, size: 16),
-          label: Text(context.tr('New job')),
+        ScButton(
+          icon: Icons.add,
+          label: context.tr('New job'),
+          variant: ScButtonVariant.primary,
           onPressed: () async {
             if (await showDatagenJobDialog(context, datasets: _readable()) == true) {
               ref.invalidate(datagenOverviewProvider);
@@ -137,21 +140,22 @@ class _DatagenScreenState extends ConsumerState<DatagenScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (o) => ListView(
-          padding: const EdgeInsets.all(AppTokens.s16),
+          padding: const EdgeInsets.all(AppTokens.s24),
           children: [
             if (o.root.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppTokens.s12),
-                child: SelectableText(o.root, style: TextStyle(fontSize: 12, color: context.colors.textMuted)),
+                child: SelectableText(o.root, style: scMono(size: 12, color: context.colors.textMuted)),
               ),
             if (o.jobs.isNotEmpty) ...[
               _Heading(context.trArgs('Jobs · {n}', {'n': o.jobs.length})),
               ...o.jobs.map((j) => _JobRow(
                     job: j,
                     trailing: j.running
-                        ? IconButton(
+                        ? ScButton(
+                            label: context.tr('Cancel'),
                             tooltip: context.tr('Cancel'),
-                            icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                            size: ScButtonSize.sm,
                             onPressed: () => _cancel(j),
                           )
                         : null,
@@ -160,29 +164,32 @@ class _DatagenScreenState extends ConsumerState<DatagenScreen> {
             ],
             _Heading(context.tr('Datasets')),
             if (o.datasets.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(AppTokens.s24),
-                child: Center(child: Text(context.tr('No datasets yet'))),
-              )
+              ScEmpty(message: context.tr('No datasets yet'))
             else
               ...o.datasets.map((d) => _JobRow(
                     job: d,
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    trailing: Wrap(spacing: AppTokens.s6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                       if (!d.running && d.feedsSeeds)
-                        TextButton(
-                            onPressed: () => _useDataset(d.name, 'expand_seeds'), child: Text(context.tr('Use as seeds'))),
+                        ScButton(
+                            size: ScButtonSize.sm,
+                            onPressed: () => _useDataset(d.name, 'expand_seeds'),
+                            label: context.tr('Use as seeds')),
                       if (!d.running && d.feedsProblems)
-                        TextButton(
+                        ScButton(
+                            size: ScButtonSize.sm,
                             onPressed: () => _useDataset(d.name, 'reasoning_traces'),
-                            child: Text(context.tr('Use as problems'))),
-                      IconButton(
+                            label: context.tr('Use as problems')),
+                      ScButton.icon(
                         tooltip: context.tr('View records'),
-                        icon: const Icon(Icons.visibility_outlined, size: 18),
+                        size: ScButtonSize.sm,
+                        icon: Icons.visibility_outlined,
                         onPressed: () => _openRecords(d.name),
                       ),
-                      IconButton(
+                      ScButton.icon(
                         tooltip: context.tr('Delete'),
-                        icon: const Icon(Icons.delete_outline, size: 18),
+                        size: ScButtonSize.sm,
+                        variant: ScButtonVariant.danger,
+                        icon: Icons.delete_outline,
                         onPressed: () => _delete(d),
                       ),
                     ]),
@@ -194,7 +201,7 @@ class _DatagenScreenState extends ConsumerState<DatagenScreen> {
               child: Text(
                 context.tr('Datasets written and labelled by people, ready to use as seeds or to measure with. '
                     'Bundled ones install offline; the others download from Hugging Face when you install them.'),
-                style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
+                style: TextStyle(fontSize: 12.5, color: context.colors.textMuted),
               ),
             ),
             DatagenCatalog(
@@ -217,8 +224,8 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: AppTokens.s8),
-        child: Text(text, style: TextStyle(color: context.colors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600)),
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(text, style: TextStyle(color: context.colors.textPrimary, fontSize: 15, fontWeight: FontWeight.w600)),
       );
 }
 
@@ -228,100 +235,71 @@ class _JobRow extends StatelessWidget {
   final DatagenJob job;
   final Widget? trailing;
 
-  static const _stateColor = {
-    'running': null,
-    'done': AppTokens.success,
-    'failed': AppTokens.danger,
-    'interrupted': AppTokens.warning,
+  static const _stateTone = {
+    'running': ScTone.accent,
+    'done': ScTone.ok,
+    'failed': ScTone.danger,
+    'interrupted': ScTone.warning,
   };
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final j = job;
-    final color = _stateColor.containsKey(j.state) ? (_stateColor[j.state] ?? c.accent) : c.textMuted;
+    final tone = _stateTone[j.state] ?? ScTone.neutral;
     final detail = j.error ?? j.note;
     final muted = TextStyle(fontSize: 12, color: c.textMuted);
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.s8),
-      padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Wrap(spacing: AppTokens.s8, runSpacing: AppTokens.s4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Text(j.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary)),
-                  _Chip(context.tr(j.pipeline), c.textSecondary, mono: true),
-                  _Chip(context.tr(j.state), color),
-                  if (j.sourceLabel != null) _Chip(j.sourceLabel!, c.accent),
-                  if (j.license != null) _Chip(j.license!, c.textMuted),
-                ]),
-              ),
-              ?trailing,
-            ],
-          ),
-          const SizedBox(height: AppTokens.s8),
-          Row(children: [
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                    value: j.progress, minHeight: 6, color: color, backgroundColor: c.border),
-              ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTokens.s8),
+      child: ScCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Wrap(spacing: AppTokens.s8, runSpacing: AppTokens.s4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    Text(j.name, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: c.textPrimary)),
+                    ScPill(context.tr(j.pipeline), mono: true),
+                    ScPill(context.tr(j.state), tone: tone),
+                    if (j.sourceLabel != null) ScPill(j.sourceLabel!, tone: ScTone.accent),
+                    if (j.license != null) ScPill(j.license!),
+                  ]),
+                ),
+                if (trailing != null) ...[const SizedBox(width: AppTokens.s8), trailing!],
+              ],
             ),
-            const SizedBox(width: AppTokens.s12),
+            const SizedBox(height: 10),
             // An import's target is only a ceiling; its count is what it kept.
-            Text(j.pipeline == 'import' ? context.trArgs('{n} rows', {'n': j.accepted}) : '${j.accepted}/${j.target}',
-                style: TextStyle(fontSize: 12, color: c.textSecondary, fontFamily: AppTokens.fontMono)),
-          ]),
-          if (j.model != null && j.model!.isNotEmpty || j.maxLlmCalls > 0) ...[
-            const SizedBox(height: AppTokens.s6),
-            Wrap(spacing: AppTokens.s16, children: [
-              if (j.model != null && j.model!.isNotEmpty) Text(j.model!, style: muted),
-              if (j.maxLlmCalls > 0)
-                Text(context.trArgs('LLM calls: {n}/{max}', {'n': j.llmCalls, 'max': j.maxLlmCalls}),
-                    style: muted.copyWith(fontFamily: AppTokens.fontMono)),
-            ]),
+            ScProgress(
+              value: j.progress,
+              tone: tone == ScTone.neutral ? ScTone.accent : tone,
+              trailing: j.pipeline == 'import' ? context.trArgs('{n} rows', {'n': j.accepted}) : '${j.accepted}/${j.target}',
+            ),
+            if (j.model != null && j.model!.isNotEmpty || j.maxLlmCalls > 0) ...[
+              const SizedBox(height: AppTokens.s8),
+              Wrap(spacing: AppTokens.s16, children: [
+                if (j.model != null && j.model!.isNotEmpty) Text(j.model!, style: muted),
+                if (j.maxLlmCalls > 0)
+                  Text(context.trArgs('LLM calls: {n}/{max}', {'n': j.llmCalls, 'max': j.maxLlmCalls}),
+                      style: scMono(size: 12, color: c.textMuted)),
+              ]),
+            ],
+            if (j.rejectedText.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: AppTokens.s4),
+                child: Text(context.trArgs('Rejected: {r}', {'r': j.rejectedText}), style: muted),
+              ),
+            if (detail != null && detail.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: AppTokens.s4),
+                child: Text(detail, style: TextStyle(fontSize: 12, color: j.error != null ? c.danger : c.textSecondary)),
+              ),
           ],
-          if (j.rejectedText.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: AppTokens.s4),
-              child: Text(context.trArgs('Rejected: {r}', {'r': j.rejectedText}), style: muted),
-            ),
-          if (detail != null && detail.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: AppTokens.s4),
-              child: Text(detail, style: TextStyle(fontSize: 12, color: j.error != null ? AppTokens.danger : c.textSecondary)),
-            ),
-        ],
+        ),
       ),
     );
   }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip(this.label, this.color, {this.mono = false});
-  final String label;
-  final Color color;
-  final bool mono;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Text(label,
-            style: TextStyle(fontSize: 11, color: color, fontFamily: mono ? AppTokens.fontMono : null)),
-      );
 }
 
 /// A page of a dataset's records, ten at a time, as pretty JSON.
@@ -392,12 +370,7 @@ class _RecordsDialogState extends ConsumerState<_RecordsDialog> {
                     : ListView.separated(
                         itemCount: _records.length,
                         separatorBuilder: (_, _) => const SizedBox(height: AppTokens.s8),
-                        itemBuilder: (_, i) => Container(
-                          padding: const EdgeInsets.all(AppTokens.s8),
-                          decoration: BoxDecoration(color: c.surfaceAlt, borderRadius: BorderRadius.circular(6)),
-                          child: SelectableText(pretty.convert(_records[i]),
-                              style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-                        ),
+                        itemBuilder: (_, i) => ScLogView(text: pretty.convert(_records[i])),
                       ),
       ),
       actions: [
@@ -409,17 +382,17 @@ class _RecordsDialogState extends ConsumerState<_RecordsDialog> {
           }),
           style: TextStyle(fontSize: 12, color: c.textMuted),
         ),
-        IconButton(
+        ScButton.icon(
           tooltip: context.tr('Previous'),
-          icon: const Icon(Icons.chevron_left),
+          icon: Icons.chevron_left,
           onPressed: _offset > 0 ? () => _load((_offset - _pageSize).clamp(0, _offset)) : null,
         ),
-        IconButton(
+        ScButton.icon(
           tooltip: context.tr('Next'),
-          icon: const Icon(Icons.chevron_right),
+          icon: Icons.chevron_right,
           onPressed: _offset + _records.length < _total ? () => _load(_offset + _pageSize) : null,
         ),
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('Close'))),
+        ScButton(label: context.tr('Close'), onPressed: () => Navigator.pop(context)),
       ],
     );
   }

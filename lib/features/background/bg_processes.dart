@@ -10,6 +10,7 @@ import '../../core/i18n/l10n.dart';
 import '../../core/transport/api_client.dart' show ApiException;
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 
 /// A program an agent started from a chat and left running — a dev server, a
 /// watcher — as the daemon's `/api/bg-tasks` reports it. Not the scheduled
@@ -154,12 +155,22 @@ Future<void> _stop(WidgetRef ref, BuildContext context, BgProcess p) async {
   ref.invalidate(bgProcessesProvider);
 }
 
+Future<void> _remove(WidgetRef ref, BgProcess p) async {
+  try {
+    await ref.read(apiClientProvider).delete('/api/bg-tasks/${p.id}');
+  } catch (_) {}
+  ref.invalidate(bgProcessesProvider);
+}
+
+void _openPort(int port) => launchUrl(Uri.parse('http://127.0.0.1:$port/'),
+    mode: LaunchMode.externalApplication);
+
 /// The log of one process, re-read while it runs.
 class _BgLog extends ConsumerStatefulWidget {
   const _BgLog({required this.process, this.copyable = false});
   final BgProcess process;
 
-  /// Adds a Copy button under the log (the Processes table).
+  /// Adds the footer with a Copy button under the log (the Processes table).
   final bool copyable;
 
   @override
@@ -205,45 +216,41 @@ class _BgLogState extends ConsumerState<_BgLog> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final text = _text;
-    final box = Container(
-      margin: const EdgeInsets.only(top: AppTokens.s6),
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s8, vertical: AppTokens.s6),
-      constraints: const BoxConstraints(maxHeight: 200),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(AppTokens.rSm),
-      ),
-      child: SingleChildScrollView(
-        child: SelectableText(
-          text == null
-              ? '…'
-              : text.isEmpty
-                  ? context.tr(
-                      'Nothing printed yet. If the command sent its output to a file, it is not shown here.')
-                  : text,
-          style: TextStyle(
-            color: c.textSecondary,
-            fontSize: 11,
-            height: 1.45,
-            fontFamily: AppTokens.fontMono,
-          ),
-        ),
-      ),
+    final box = ScLogView(
+      maxHeight: 200,
+      text: text == null
+          ? '…'
+          : text.isEmpty
+              ? context.tr(
+                  'Nothing printed yet. If the command sent its output to a file, it is not shown here.')
+              : text,
     );
-    if (!widget.copyable) return box;
+    if (!widget.copyable) {
+      return Padding(
+          padding: const EdgeInsets.only(top: AppTokens.s6), child: box);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         box,
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: text == null || text.isEmpty
-                ? null
-                : () => Clipboard.setData(ClipboardData(text: text)),
-            child: Text(context.tr('Copy'), style: const TextStyle(fontSize: 12)),
-          ),
+        const SizedBox(height: AppTokens.s8),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                  widget.process.running
+                      ? context.tr('Last lines · refreshes automatically')
+                      : context.tr('Last lines'),
+                  style: scMono(size: 11, color: c.textMuted)),
+            ),
+            ScButton(
+              label: context.tr('Copy'),
+              size: ScButtonSize.sm,
+              onPressed: text == null || text.isEmpty
+                  ? null
+                  : () => Clipboard.setData(ClipboardData(text: text)),
+            ),
+          ],
         ),
       ],
     );
@@ -286,175 +293,150 @@ class _BgProcessRowState extends ConsumerState<BgProcessRow> {
       if (p.pid != null) 'pid ${p.pid}',
     ].join(' · ');
 
-    return Container(
-      margin: const EdgeInsets.only(top: AppTokens.s6),
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s8, vertical: AppTokens.s6),
-      decoration: BoxDecoration(
-        color: c.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppTokens.rSm),
-        border: Border.all(color: c.border),
-      ),
-      child: Opacity(
-        opacity: p.running ? 1 : 0.75,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.terminal,
-                    size: 14, color: p.running ? c.accent : c.textMuted),
-                const SizedBox(width: AppTokens.s8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        p.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: c.textPrimary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        detail,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: c.textMuted,
-                            fontSize: 11,
-                            fontFamily: AppTokens.fontMono),
-                      ),
-                      if (widget.showChat && p.chatJid.isNotEmpty)
-                        InkWell(
-                          onTap: () => context.go('/chat'),
-                          child: Text(
-                            p.chatJid,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: c.accent, fontSize: 11),
-                          ),
+    return Padding(
+      padding: const EdgeInsets.only(top: AppTokens.s6),
+      child: ScCard(
+        raised: true,
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.s12, vertical: AppTokens.s8),
+        child: Opacity(
+          opacity: p.running ? 1 : 0.75,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  ScStatusDot(tone: p.running ? ScTone.ok : ScTone.neutral),
+                  const SizedBox(width: AppTokens.s8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          p.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: c.textPrimary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600),
                         ),
-                    ],
-                  ),
-                ),
-                if (p.isolation.isNotEmpty)
-                  Tooltip(
-                    message: context.trArgs(
-                        'Runs inside the OS sandbox ({name})',
-                        {'name': p.isolation}),
-                    child: Icon(Icons.lock_outline,
-                        size: 13, color: c.textMuted),
-                  ),
-                if (p.origin == 'restored')
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppTokens.s6),
-                    child: Tooltip(
-                      message: context.tr(
-                          'Found after the daemon restarted; its output was not kept.'),
-                      child: Text(context.tr('Restored'),
-                          style: TextStyle(color: c.textMuted, fontSize: 11)),
+                        Text(
+                          detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: scMono(size: 11, color: c.textMuted),
+                        ),
+                        if (widget.showChat && p.chatJid.isNotEmpty)
+                          InkWell(
+                            onTap: () => context.go('/chat'),
+                            child: Text(
+                              p.chatJid,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: c.accent, fontSize: 11),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                if (p.running)
-                  for (final port in p.ports)
+                  if (p.isolation.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(left: AppTokens.s6),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Tooltip(
-                            message: widget.onOpenInPane != null
-                                ? context.trArgs(
-                                    'Open port {port} in the browser pane',
-                                    {'port': port})
-                                : context.trArgs(
-                                    'Open port {port} in a new tab',
-                                    {'port': port}),
-                            child: ActionChip(
-                              label: Text(':$port',
-                                  style: TextStyle(
-                                      color: c.accent,
-                                      fontSize: 11,
-                                      fontFamily: AppTokens.fontMono)),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () {
-                                final open = widget.onOpenInPane;
-                                if (open != null) {
-                                  open(port);
-                                } else {
-                                  launchUrl(
-                                      Uri.parse('http://127.0.0.1:$port/'),
-                                      mode: LaunchMode.externalApplication);
-                                }
-                              },
-                            ),
-                          ),
-                          if (widget.onOpenInPane != null)
-                            IconButton(
-                              tooltip: context.tr('Open externally'),
-                              icon: const Icon(Icons.open_in_new, size: 13),
-                              visualDensity: VisualDensity.compact,
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints.tightFor(
-                                  width: 26, height: 26),
-                              onPressed: () => launchUrl(
-                                  Uri.parse('http://127.0.0.1:$port/'),
-                                  mode: LaunchMode.externalApplication),
-                            ),
-                        ],
+                      child: Tooltip(
+                        message: context.trArgs(
+                            'Runs inside the OS sandbox ({name})',
+                            {'name': p.isolation}),
+                        child: ScPill(p.isolation, tone: ScTone.cyan),
                       ),
                     ),
-                TextButton(
-                  onPressed: () => setState(() => _open = !_open),
-                  style: _smallButton(),
-                  child: Text(context.tr('Log'),
-                      style: const TextStyle(fontSize: 12)),
-                ),
-                if (p.running)
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () async {
-                            setState(() => _busy = true);
-                            await _stop(ref, context, p);
-                            if (mounted) setState(() => _busy = false);
-                          },
-                    style: _smallButton(color: AppTokens.danger),
-                    child: Text(context.tr('Stop'),
-                        style: const TextStyle(fontSize: 12)),
-                  )
-                else
-                  IconButton(
-                    tooltip: context.tr('Remove from the list'),
-                    icon: const Icon(Icons.delete_outline, size: 16),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () async {
-                      try {
-                        await ref
-                            .read(apiClientProvider)
-                            .delete('/api/bg-tasks/${p.id}');
-                      } catch (_) {}
-                      ref.invalidate(bgProcessesProvider);
-                    },
+                  if (p.origin == 'restored')
+                    Padding(
+                      padding: const EdgeInsets.only(left: AppTokens.s6),
+                      child: Tooltip(
+                        message: context.tr(
+                            'Found after the daemon restarted; its output was not kept.'),
+                        child: ScPill(context.tr('Restored')),
+                      ),
+                    ),
+                  if (p.running)
+                    for (final port in p.ports)
+                      Padding(
+                        padding: const EdgeInsets.only(left: AppTokens.s6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Tooltip(
+                              message: widget.onOpenInPane != null
+                                  ? context.trArgs(
+                                      'Open port {port} in the browser pane',
+                                      {'port': port})
+                                  : context.trArgs(
+                                      'Open port {port} in a new tab',
+                                      {'port': port}),
+                              child: ScFilterChip(
+                                label: ':$port',
+                                onTap: () {
+                                  final open = widget.onOpenInPane;
+                                  if (open != null) {
+                                    open(port);
+                                  } else {
+                                    _openPort(port);
+                                  }
+                                },
+                              ),
+                            ),
+                            if (widget.onOpenInPane != null)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.only(left: AppTokens.s4),
+                                child: ScButton.icon(
+                                  icon: Icons.open_in_new,
+                                  size: ScButtonSize.sm,
+                                  variant: ScButtonVariant.ghost,
+                                  tooltip: context.tr('Open externally'),
+                                  onPressed: () => _openPort(port),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                  const SizedBox(width: AppTokens.s8),
+                  ScButton(
+                    label: context.tr('Log'),
+                    size: ScButtonSize.sm,
+                    onPressed: () => setState(() => _open = !_open),
                   ),
-              ],
-            ),
-            if (_open) _BgLog(process: p),
-          ],
+                  const SizedBox(width: AppTokens.s4),
+                  if (p.running)
+                    ScButton(
+                      label: context.tr('Stop'),
+                      size: ScButtonSize.sm,
+                      variant: ScButtonVariant.danger,
+                      onPressed: _busy
+                          ? null
+                          : () async {
+                              setState(() => _busy = true);
+                              await _stop(ref, context, p);
+                              if (mounted) setState(() => _busy = false);
+                            },
+                    )
+                  else
+                    ScButton.icon(
+                      icon: Icons.delete_outline,
+                      size: ScButtonSize.sm,
+                      tooltip: context.tr('Remove from the list'),
+                      onPressed: () => _remove(ref, p),
+                    ),
+                ],
+              ),
+              if (_open) _BgLog(process: p),
+            ],
+          ),
         ),
       ),
     );
   }
-
-  ButtonStyle _smallButton({Color? color}) => TextButton.styleFrom(
-        foregroundColor: color,
-        padding: const EdgeInsets.symmetric(horizontal: AppTokens.s8),
-        minimumSize: const Size(0, 28),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      );
 }
 
 String _statusLabel(String status) => switch (status) {
@@ -521,7 +503,11 @@ class BgProcessStrip extends ConsumerWidget {
 
 /// Every process of every chat — the Processes tab of Automations.
 class BgProcessesPanel extends ConsumerStatefulWidget {
-  const BgProcessesPanel({super.key});
+  const BgProcessesPanel({super.key, this.hideWhenEmpty = false});
+
+  /// Draws nothing while the daemon knows of no process (the Background tab,
+  /// whose subject is the scheduled tasks); the Processes tab keeps its empty state.
+  final bool hideWhenEmpty;
 
   @override
   ConsumerState<BgProcessesPanel> createState() => _BgProcessesPanelState();
@@ -557,70 +543,58 @@ class _BgProcessesPanelState extends ConsumerState<BgProcessesPanel> {
     final all = ref.watch(bgProcessesProvider).valueOrNull ?? const <BgProcess>[];
     final running = all.where((p) => p.running).toList();
     final stopped = all.where((p) => !p.running).toList();
+    if (widget.hideWhenEmpty && all.isEmpty) return const SizedBox.shrink();
     final shown = switch (_filter) {
       _BgFilter.all => all,
       _BgFilter.running => running,
       _BgFilter.stopped => stopped,
     };
-    Widget chip(String label, int n, _BgFilter f) => InkWell(
-          borderRadius: BorderRadius.circular(AppTokens.rLg),
-          onTap: () => setState(() => _filter = f),
-          child: Container(
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: AppTokens.s12),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: _filter == f ? c.accentSoft : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppTokens.rLg),
-              border: Border.all(color: _filter == f ? c.accent : c.border),
-            ),
-            child: Text('$label  $n',
-                style: TextStyle(
-                    color: _filter == f ? c.accent : c.textSecondary,
-                    fontSize: 12,
-                    fontWeight:
-                        _filter == f ? FontWeight.w600 : FontWeight.w500)),
-          ),
-        );
+    Widget chip(String label, int n, _BgFilter f) => ScFilterChip(
+        label: label,
+        count: n,
+        selected: _filter == f,
+        onTap: () => setState(() => _filter = f));
     return Padding(
       padding: const EdgeInsets.only(bottom: AppTokens.s12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: AppTokens.s8,
-            runSpacing: AppTokens.s8,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text(
-                context.tr(
-                    'Servers and other programs an agent started and left running on this machine.'),
-                style: TextStyle(color: c.textMuted, fontSize: 12),
-              ),
-              chip(context.tr('All'), all.length, _BgFilter.all),
-              chip(context.tr('Running'), running.length, _BgFilter.running),
-              chip(context.tr('Stopped'), stopped.length, _BgFilter.stopped),
-              if (stopped.isNotEmpty)
-                TextButton(
-                    onPressed: _clearFinished,
-                    child: Text(context.tr('Clear finished'))),
-              if (running.length > 1)
-                OutlinedButton(
-                  onPressed: _stopAll,
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTokens.danger,
-                      minimumSize: const Size(0, 30)),
-                  child: Text(context.tr('Stop all')),
+              Expanded(
+                child: Text(
+                  context.tr(
+                      'Servers and other programs an agent started and left running on this machine.'),
+                  style: TextStyle(color: c.textMuted, fontSize: 13),
                 ),
+              ),
+              const SizedBox(width: AppTokens.s12),
+              Flexible(
+                child: ScFilterBar(
+                  chips: [
+                    chip(context.tr('All'), all.length, _BgFilter.all),
+                    chip(context.tr('Running'), running.length,
+                        _BgFilter.running),
+                    chip(context.tr('Stopped'), stopped.length,
+                        _BgFilter.stopped),
+                    if (stopped.isNotEmpty)
+                      ScButton(
+                          label: context.tr('Clear finished'),
+                          onPressed: _clearFinished),
+                    if (running.length > 1)
+                      ScButton(
+                          label: context.tr('Stop all'),
+                          variant: ScButtonVariant.danger,
+                          onPressed: _stopAll),
+                  ],
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppTokens.s12),
           if (shown.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(AppTokens.s16),
-              child: Text(context.tr('Nothing is running in the background'),
-                  style: TextStyle(color: c.textSecondary, fontSize: 12)),
-            )
+            ScEmpty(message: context.tr('Nothing is running in the background'))
           else
             _BgTable(processes: shown),
         ],
@@ -629,10 +603,6 @@ class _BgProcessesPanelState extends ConsumerState<BgProcessesPanel> {
   }
 }
 
-const double _wStatus = 96, _wOrigin = 150, _wPid = 64, _wPorts = 90;
-const double _wUptime = 88, _wChat = 150, _wActions = 176;
-const double _tableMin = 1020;
-
 /// The processes as a table card; scrolls sideways when the window is narrow.
 class _BgTable extends StatelessWidget {
   const _BgTable({required this.processes});
@@ -640,78 +610,23 @@ class _BgTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final head = TextStyle(
-        color: c.textMuted,
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.6);
-    Widget h(String t, {double? w, bool flex = false}) {
-      final text = Text(context.tr(t).toUpperCase(),
-          maxLines: 1, overflow: TextOverflow.ellipsis, style: head);
-      return flex ? Expanded(child: text) : SizedBox(width: w, child: text);
-    }
-
-    return LayoutBuilder(builder: (context, box) {
-      final width = box.maxWidth < _tableMin ? _tableMin : box.maxWidth;
-      return Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: c.surface,
-          border: Border.all(color: c.border),
-          borderRadius: BorderRadius.circular(AppTokens.rMd),
-        ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: width,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppTokens.s12, vertical: AppTokens.s8),
-                  child: Row(children: [
-                    h('Process', flex: true),
-                    h('Status', w: _wStatus),
-                    h('Origin', w: _wOrigin),
-                    h('PID', w: _wPid),
-                    h('Ports', w: _wPorts),
-                    h('Uptime', w: _wUptime),
-                    h('Chat', w: _wChat),
-                    const SizedBox(width: _wActions),
-                  ]),
-                ),
-                for (final p in processes) ...[
-                  Divider(height: 1, thickness: 1, color: c.border),
-                  _BgTableRow(key: ValueKey(p.id), process: p),
-                ],
-              ],
-            ),
-          ),
-        ),
-      );
-    });
+    return ScTableCard(
+      minWidth: 1100,
+      columns: [
+        ScTableColumn(context.tr('Process'), flex: 3),
+        ScTableColumn(context.tr('Status'), width: 112),
+        ScTableColumn(context.tr('Origin'), width: 176),
+        ScTableColumn(context.tr('PID'), width: 72),
+        ScTableColumn(context.tr('Ports'), width: 80),
+        ScTableColumn(context.tr('Uptime'), width: 124),
+        ScTableColumn(context.tr('Chat'), flex: 2),
+        const ScTableColumn('', width: 200),
+      ],
+      rows: [
+        for (final p in processes) _BgTableRow(key: ValueKey(p.id), process: p),
+      ],
+    );
   }
-}
-
-class _BgPill extends StatelessWidget {
-  const _BgPill(this.label, this.color);
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Text(label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                color: color, fontSize: 11, fontWeight: FontWeight.w600)),
-      );
 }
 
 class _BgTableRow extends ConsumerStatefulWidget {
@@ -730,162 +645,115 @@ class _BgTableRowState extends ConsumerState<_BgTableRow> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = widget.process;
-    final mono = TextStyle(
-        color: c.textMuted, fontSize: 12, fontFamily: AppTokens.fontMono);
-    final statusColor = p.running
-        ? AppTokens.success
+    final mono = scMono(size: 12, color: c.textMuted);
+    final tone = p.running
+        ? ScTone.ok
         : p.status == 'failed'
-            ? AppTokens.danger
-            : c.textMuted;
+            ? ScTone.danger
+            : ScTone.neutral;
     final originLabel = switch (p.origin) {
       'adopted' => 'Adopted',
       'restored' => 'Restored',
       _ => 'Spawned',
     };
-    final small = ButtonStyle(
-      visualDensity: VisualDensity.compact,
-      minimumSize: WidgetStateProperty.all(const Size(0, 28)),
-      padding: WidgetStateProperty.all(
-          const EdgeInsets.symmetric(horizontal: AppTokens.s8)),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.s12, vertical: AppTokens.s8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(p.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: c.textPrimary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500)),
-                    if (p.cwd.isNotEmpty)
-                      Text(p.cwd,
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: mono),
-                  ],
-                ),
-              ),
-              SizedBox(
-                width: _wStatus,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: _BgPill(
-                      '${context.tr(_statusLabel(p.status))}${!p.running && p.exitCode != null ? ' · ${p.exitCode}' : ''}',
-                      statusColor),
-                ),
-              ),
-              SizedBox(
-                width: _wOrigin,
-                child: Wrap(spacing: AppTokens.s4, runSpacing: AppTokens.s4, children: [
-                  _BgPill(context.tr(originLabel), c.textSecondary),
-                  if (p.isolation.isNotEmpty)
-                    Tooltip(
-                      message: context.trArgs(
-                          'Runs inside the OS sandbox ({name})',
-                          {'name': p.isolation}),
-                      child: _BgPill(p.isolation, const Color(0xFF36CFC9)),
-                    ),
-                ]),
-              ),
-              SizedBox(
-                  width: _wPid,
-                  child: Text(p.pid?.toString() ?? '—', style: mono)),
-              SizedBox(
-                width: _wPorts,
-                child: p.running && p.ports.isNotEmpty
-                    ? Wrap(spacing: AppTokens.s4, children: [
-                        for (final port in p.ports)
-                          Tooltip(
-                            message: context.trArgs(
-                                'Open port {port} in a new tab', {'port': port}),
-                            child: InkWell(
-                              onTap: () => launchUrl(
-                                  Uri.parse('http://127.0.0.1:$port/'),
-                                  mode: LaunchMode.externalApplication),
-                              child: Text(':$port',
-                                  style: mono.copyWith(color: c.accent)),
-                            ),
-                          ),
-                      ])
-                    : Text('—', style: mono),
-              ),
-              SizedBox(
-                  width: _wUptime,
-                  child: Text(p.running ? bgUptime(p.uptimeSecs) : '—',
-                      style: mono)),
-              SizedBox(
-                width: _wChat,
-                child: p.chatJid.isEmpty
-                    ? Text('—', style: mono)
-                    : InkWell(
-                        onTap: () => context.go('/chat'),
-                        child: Text(p.chatJid,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: c.textSecondary, fontSize: 12)),
-                      ),
-              ),
-              SizedBox(
-                width: _wActions,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    OutlinedButton(
-                      onPressed: () => setState(() => _open = !_open),
-                      style: small,
-                      child: Text(context.tr('Log'),
-                          style: const TextStyle(fontSize: 12)),
-                    ),
-                    const SizedBox(width: AppTokens.s4),
-                    if (p.running)
-                      OutlinedButton(
-                        onPressed: _busy
-                            ? null
-                            : () async {
-                                setState(() => _busy = true);
-                                await _stop(ref, context, p);
-                                if (mounted) setState(() => _busy = false);
-                              },
-                        style: small.copyWith(
-                            foregroundColor:
-                                WidgetStateProperty.all(AppTokens.danger)),
-                        child: Text(context.tr('Stop'),
-                            style: const TextStyle(fontSize: 12)),
-                      )
-                    else
-                      IconButton(
-                        tooltip: context.tr('Remove from the list'),
-                        icon: const Icon(Icons.delete_outline, size: 16),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () async {
-                          try {
-                            await ref
-                                .read(apiClientProvider)
-                                .delete('/api/bg-tasks/${p.id}');
-                          } catch (_) {}
-                          ref.invalidate(bgProcessesProvider);
-                        },
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+    return ScTableRow(
+      expanded: _open
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppTokens.s12, AppTokens.s8, AppTokens.s12, AppTokens.s8),
+              child: _BgLog(process: p, copyable: true),
+            )
+          : null,
+      cells: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(p.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: c.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600)),
+            if (p.cwd.isNotEmpty)
+              Text(p.cwd,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: mono),
+          ],
         ),
-        if (_open)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppTokens.s12, 0, AppTokens.s12, AppTokens.s8),
-            child: _BgLog(process: p, copyable: true),
-          ),
+        ScPill(
+            '${context.tr(_statusLabel(p.status))}${!p.running && p.exitCode != null ? ' · ${p.exitCode}' : ''}',
+            tone: tone),
+        Wrap(spacing: AppTokens.s4, runSpacing: AppTokens.s4, children: [
+          ScPill(context.tr(originLabel)),
+          if (p.isolation.isNotEmpty)
+            Tooltip(
+              message: context.trArgs(
+                  'Runs inside the OS sandbox ({name})', {'name': p.isolation}),
+              child: ScPill(p.isolation, tone: ScTone.cyan),
+            ),
+        ]),
+        Text(p.pid?.toString() ?? '—', style: mono),
+        p.running && p.ports.isNotEmpty
+            ? Wrap(spacing: AppTokens.s4, children: [
+                for (final port in p.ports)
+                  Tooltip(
+                    message: context.trArgs(
+                        'Open port {port} in a new tab', {'port': port}),
+                    child: InkWell(
+                      onTap: () => _openPort(port),
+                      child: Text(':$port',
+                          style: mono.copyWith(
+                              color: c.accent,
+                              decoration: TextDecoration.underline)),
+                    ),
+                  ),
+              ])
+            : Text('—', style: mono),
+        Text(p.running ? bgUptime(p.uptimeSecs) : '—', style: mono),
+        p.chatJid.isEmpty
+            ? Text('—', style: mono)
+            : InkWell(
+                onTap: () => context.go('/chat'),
+                child: Text(p.chatJid,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 12,
+                        decoration: TextDecoration.underline)),
+              ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ScButton(
+              label: context.tr('Log'),
+              size: ScButtonSize.sm,
+              onPressed: () => setState(() => _open = !_open),
+            ),
+            const SizedBox(width: AppTokens.s4),
+            if (p.running)
+              ScButton(
+                label: context.tr('Stop'),
+                size: ScButtonSize.sm,
+                variant: ScButtonVariant.danger,
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        setState(() => _busy = true);
+                        await _stop(ref, context, p);
+                        if (mounted) setState(() => _busy = false);
+                      },
+              )
+            else
+              ScButton.icon(
+                icon: Icons.delete_outline,
+                size: ScButtonSize.sm,
+                tooltip: context.tr('Remove from the list'),
+                onPressed: () => _remove(ref, p),
+              ),
+          ],
+        ),
       ],
     );
   }

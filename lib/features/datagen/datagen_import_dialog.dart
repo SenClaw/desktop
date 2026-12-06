@@ -8,6 +8,7 @@ import '../../core/i18n/l10n.dart';
 import '../../core/transport/api_client.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import 'datagen_api.dart';
 
 /// Opens the import dialog; `true` when an import job was started.
@@ -205,9 +206,9 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
   Widget _sourceInput() => switch (_tab) {
     'file' => Row(
       children: [
-        OutlinedButton.icon(
-          icon: const Icon(Icons.upload_file, size: 16),
-          label: Text(context.tr('Choose file')),
+        ScButton(
+          icon: Icons.upload_file,
+          label: context.tr('Choose file'),
           onPressed: _busy ? null : _pickFile,
         ),
         const SizedBox(width: AppTokens.s8),
@@ -446,9 +447,9 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
                 spacing: AppTokens.s8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.refresh, size: 16),
-                    label: Text(context.tr(p == null ? 'Preview' : 'Refresh preview')),
+                  ScButton(
+                    icon: Icons.refresh,
+                    label: context.tr(p == null ? 'Preview' : 'Refresh preview'),
                     onPressed: _busy ? null : () => _runPreview(keepMapping: p != null),
                   ),
                   if (total is num)
@@ -475,10 +476,11 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: Text(context.tr('Cancel'))),
-        FilledButton(
+        ScButton(label: context.tr('Cancel'), onPressed: _busy ? null : () => Navigator.pop(context, false)),
+        ScButton(
+          label: context.tr('Import'),
+          variant: ScButtonVariant.primary,
           onPressed: _busy || p == null || _missingRequired ? null : _import,
-          child: Text(context.tr('Import')),
         ),
       ],
     );

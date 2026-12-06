@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import 'datagen_api.dart';
 
 /// Opens the "new datagen job" dialog; `true` when a job was started.
@@ -242,8 +243,8 @@ class _JobDialogState extends ConsumerState<_JobDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: Text(context.tr('Cancel'))),
-        FilledButton(onPressed: _busy ? null : _start, child: Text(context.tr('Start'))),
+        ScButton(label: context.tr('Cancel'), onPressed: _busy ? null : () => Navigator.pop(context, false)),
+        ScButton(label: context.tr('Start'), variant: ScButtonVariant.primary, onPressed: _busy ? null : _start),
       ],
     );
   }

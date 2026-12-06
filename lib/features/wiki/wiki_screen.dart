@@ -306,27 +306,79 @@ class WikiScreen extends ConsumerWidget {
     return Row(
       children: [
         SizedBox(
-          width: 280,
+          width: 260,
           child: Container(
             color: c.sidebar,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(AppTokens.s16,
-                      AppTokens.s16, AppTokens.s16, AppTokens.s8),
+                  padding: const EdgeInsets.fromLTRB(AppTokens.s12,
+                      AppTokens.s12, AppTokens.s8, AppTokens.s8),
                   child: Row(
                     children: [
-                      Text('Wiki',
-                          style: TextStyle(
-                              color: c.textPrimary,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700)),
-                      const Spacer(),
+                      Expanded(
+                        child: TextField(
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: context.tr('Search wiki…'),
+                            prefixIcon: const Icon(Icons.search, size: 16),
+                          ),
+                          onChanged: (v) =>
+                              ref.read(wikiQueryProvider.notifier).state = v,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: context.tr('Upload file'),
+                        icon: const Icon(Icons.upload_file_outlined, size: 18),
+                        onPressed: () => _uploadWikiFile(ref),
+                      ),
+                      IconButton(
+                        tooltip: context.tr('New page'),
+                        icon: const Icon(Icons.add, size: 18),
+                        onPressed: () => showDialog(
+                            context: context,
+                            builder: (_) => const _NewPageDialog()),
+                      ),
+                    ],
+                  ),
+                ),
+                // Knowledge stats — pages · folders · tags, with the folder
+                // and reload actions beside them.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(AppTokens.s16, 0,
+                      AppTokens.s4, AppTokens.s4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: ref.watch(wikiStatsProvider).maybeWhen(
+                              orElse: () => const SizedBox.shrink(),
+                              data: (s) {
+                                final pages = s['totalFiles'] ?? 0;
+                                final dirs = s['totalDirs'] ?? 0;
+                                final tagCount =
+                                    (s['byTag'] as List?)?.length ?? 0;
+                                return DefaultTextStyle(
+                                  style: TextStyle(
+                                      color: c.textMuted, fontSize: 11),
+                                  child: Wrap(spacing: AppTokens.s12, children: [
+                                    Text(context
+                                        .trArgs('{n} pages', {'n': pages})),
+                                    Text(context
+                                        .trArgs('{n} folders', {'n': dirs})),
+                                    if (tagCount > 0)
+                                      Text(context
+                                          .trArgs('{n} tags', {'n': tagCount})),
+                                  ]),
+                                );
+                              },
+                            ),
+                      ),
                       IconButton(
                         tooltip: context.tr('New folder'),
+                        visualDensity: VisualDensity.compact,
                         icon: const Icon(Icons.create_new_folder_outlined,
-                            size: 18),
+                            size: 16),
                         onPressed: () async {
                           final ctrl = TextEditingController();
                           final ok = await showDialog<bool>(
@@ -362,58 +414,12 @@ class WikiScreen extends ConsumerWidget {
                         },
                       ),
                       IconButton(
-                        tooltip: context.tr('New page'),
-                        icon: const Icon(Icons.note_add_outlined, size: 18),
-                        onPressed: () => showDialog(
-                            context: context,
-                            builder: (_) => const _NewPageDialog()),
-                      ),
-                      IconButton(
-                        tooltip: context.tr('Upload file'),
-                        icon: const Icon(Icons.upload_file_outlined, size: 18),
-                        onPressed: () => _uploadWikiFile(ref),
-                      ),
-                      IconButton(
                         tooltip: context.tr('Reload'),
-                        icon: const Icon(Icons.refresh, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.refresh, size: 16),
                         onPressed: () => ref.invalidate(wikiTreeProvider),
                       ),
                     ],
-                  ),
-                ),
-                // Knowledge stats — pages · folders · tags (web WikiStats).
-                ref.watch(wikiStatsProvider).maybeWhen(
-                      orElse: () => const SizedBox.shrink(),
-                      data: (s) {
-                        final pages = s['totalFiles'] ?? 0;
-                        final dirs = s['totalDirs'] ?? 0;
-                        final tagCount = (s['byTag'] as List?)?.length ?? 0;
-                        return Padding(
-                          padding: const EdgeInsets.fromLTRB(AppTokens.s16, 0,
-                              AppTokens.s16, AppTokens.s8),
-                          child: DefaultTextStyle(
-                            style: TextStyle(color: c.textMuted, fontSize: 11),
-                            child: Wrap(spacing: AppTokens.s12, children: [
-                              Text(context.trArgs('{n} pages', {'n': pages})),
-                              Text(context.trArgs('{n} folders', {'n': dirs})),
-                              if (tagCount > 0)
-                                Text(context
-                                    .trArgs('{n} tags', {'n': tagCount})),
-                            ]),
-                          ),
-                        );
-                      },
-                    ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                      AppTokens.s12, 0, AppTokens.s12, AppTokens.s8),
-                  child: TextField(
-                    decoration: InputDecoration(
-                      hintText: context.tr('Search wiki…'),
-                      prefixIcon: const Icon(Icons.search, size: 16),
-                    ),
-                    onChanged: (v) =>
-                        ref.read(wikiQueryProvider.notifier).state = v,
                   ),
                 ),
                 // Tag cloud — click to filter by tag.
@@ -540,6 +546,10 @@ class WikiScreen extends ConsumerWidget {
   }
 }
 
+int _countFiles(WikiNode n) => n.isDir
+    ? n.children.fold<int>(0, (a, ch) => a + _countFiles(ch))
+    : 1;
+
 class _TreeTile extends ConsumerStatefulWidget {
   const _TreeTile({required this.node, required this.depth});
   final WikiNode node;
@@ -572,12 +582,16 @@ class _TreeTileState extends ConsumerState<_TreeTile> {
             }
           },
           child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: AppTokens.s8),
             padding: EdgeInsets.only(
-                left: AppTokens.s12 + widget.depth * 14,
-                right: AppTokens.s12,
+                left: AppTokens.s4 + widget.depth * 14,
+                right: AppTokens.s8,
                 top: 6,
                 bottom: 6),
-            color: selected ? c.accentSoft : null,
+            decoration: BoxDecoration(
+              color: selected ? c.accentSoft : null,
+              borderRadius: BorderRadius.circular(AppTokens.rMd),
+            ),
             child: Row(
               children: [
                 // Expand/collapse affordance (folders only); files get a
@@ -586,8 +600,8 @@ class _TreeTileState extends ConsumerState<_TreeTile> {
                   width: 16,
                   child: n.isDir
                       ? Icon(
-                          _open ? Icons.expand_more : Icons.chevron_right,
-                          size: 16,
+                          _open ? Icons.arrow_drop_down : Icons.arrow_right,
+                          size: 18,
                           color: c.textMuted,
                         )
                       : null,
@@ -608,6 +622,9 @@ class _TreeTileState extends ConsumerState<_TreeTile> {
                           color: selected ? c.accent : c.textPrimary,
                           fontSize: 14)),
                 ),
+                if (n.isDir)
+                  Text('${_countFiles(n)}',
+                      style: TextStyle(color: c.textMuted, fontSize: 11)),
               ],
             ),
           ),
@@ -659,87 +676,193 @@ class _FileViewState extends ConsumerState<_FileView> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final content = ref.watch(wikiFileProvider(widget.path));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.s16, vertical: AppTokens.s8),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: c.border)),
-          ),
-          child: Row(
+    return content.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('$e')),
+      data: (text) {
+        final body = _stripFrontmatter(text);
+        final headings = _parseHeadings(body);
+        final h1 = RegExp(r'^\s*#\s+(.+?)\s*(\n|$)').firstMatch(body);
+        final title = h1?.group(1) ??
+            widget.path.split('/').last.replaceAll(RegExp(r'\.md$'), '');
+        final shown = h1 == null ? body : body.substring(h1.end);
+        final size = _formatSize(utf8.encode(text).length);
+        final crumb = widget.path.split('/').join(' / ');
+        return LayoutBuilder(builder: (context, box) {
+          // Left pane is 260 + 1; the "On this page" rail needs ~1100 overall.
+          final showRail = !_editing && box.maxWidth + 261 >= 1100;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(widget.path,
-                    style: TextStyle(
-                        color: c.textSecondary,
-                        fontSize: 14,
-                        fontFamily: AppTokens.fontMono)),
-              ),
-              if (_editing) ...[
-                TextButton(
-                    onPressed: _saving
-                        ? null
-                        : () => setState(() => _editing = false),
-                    child: Text(context.tr('Cancel'))),
-                FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(context.tr('Save'))),
-              ] else ...[
-                IconButton(
-                  tooltip: context.tr('History'),
-                  icon: const Icon(Icons.history, size: 18),
-                  onPressed: () => showDialog(
-                      context: context,
-                      builder: (_) => _HistoryDialog(path: widget.path)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AppTokens.s24,
+                          AppTokens.s16, AppTokens.s24, AppTokens.s8),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 780),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(crumb,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: c.textMuted,
+                                      fontSize: 12,
+                                      fontFamily: AppTokens.fontMono)),
+                              const SizedBox(height: AppTokens.s8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(title,
+                                        style: TextStyle(
+                                            color: c.textPrimary,
+                                            fontSize: 24,
+                                            fontWeight: FontWeight.w700)),
+                                  ),
+                                  if (_editing) ...[
+                                    TextButton(
+                                        onPressed: _saving
+                                            ? null
+                                            : () => setState(
+                                                () => _editing = false),
+                                        child: Text(context.tr('Cancel'))),
+                                    FilledButton(
+                                        onPressed: _saving ? null : _save,
+                                        child: Text(context.tr('Save'))),
+                                  ] else ...[
+                                    IconButton(
+                                      tooltip: context.tr('History'),
+                                      icon: const Icon(Icons.history, size: 18),
+                                      onPressed: () => showDialog(
+                                          context: context,
+                                          builder: (_) =>
+                                              _HistoryDialog(path: widget.path)),
+                                    ),
+                                    OutlinedButton.icon(
+                                      icon: const Icon(Icons.edit_outlined,
+                                          size: 16),
+                                      label: Text(context.tr('Edit')),
+                                      onPressed: () {
+                                        _ctrl.text = text;
+                                        setState(() => _editing = true);
+                                      },
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: AppTokens.s4),
+                              Text(
+                                  context.trArgs(
+                                      'Size {size}', {'size': size}),
+                                  style: TextStyle(
+                                      color: c.textMuted, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Divider(height: 1, color: c.border),
+                    Expanded(
+                      child: _editing
+                          ? Padding(
+                              padding: const EdgeInsets.all(AppTokens.s16),
+                              child: TextField(
+                                controller: _ctrl,
+                                expands: true,
+                                maxLines: null,
+                                textAlignVertical: TextAlignVertical.top,
+                                style: TextStyle(
+                                    fontFamily: AppTokens.fontMono,
+                                    fontSize: 14,
+                                    color: c.textPrimary),
+                                decoration: InputDecoration(
+                                    hintText: context
+                                        .tr('Markdown (with frontmatter)…')),
+                              ),
+                            )
+                          : SelectionArea(
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.all(AppTokens.s24),
+                                child: Center(
+                                  child: ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 780),
+                                    child: Align(
+                                      alignment: Alignment.topLeft,
+                                      child: AppMarkdown(shown,
+                                          style: TextStyle(
+                                              color: c.textSecondary,
+                                              height: 1.6)),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  tooltip: context.tr('Edit'),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  onPressed: () {
-                    _ctrl.text = content.valueOrNull ?? '';
-                    setState(() => _editing = true);
-                  },
+              ),
+              if (showRail) ...[
+                Container(width: 1, color: c.border),
+                SizedBox(
+                  width: 240,
+                  child: ListView(
+                    padding: const EdgeInsets.all(AppTokens.s16),
+                    children: [
+                      Text(context.tr('On this page'),
+                          style: TextStyle(
+                              color: c.textMuted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6)),
+                      const SizedBox(height: AppTokens.s8),
+                      for (final h in headings)
+                        Padding(
+                          padding: EdgeInsets.only(
+                              left: (h.level - 2) * 12.0, top: 3, bottom: 3),
+                          child: Text(h.text,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: c.textSecondary, fontSize: 13)),
+                        ),
+                    ],
+                  ),
                 ),
               ],
             ],
-          ),
-        ),
-        Expanded(
-          child: content.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('$e')),
-            data: (text) => _editing
-                ? Padding(
-                    padding: const EdgeInsets.all(AppTokens.s16),
-                    child: TextField(
-                      controller: _ctrl,
-                      expands: true,
-                      maxLines: null,
-                      textAlignVertical: TextAlignVertical.top,
-                      style: TextStyle(
-                          fontFamily: AppTokens.fontMono,
-                          fontSize: 14,
-                          color: c.textPrimary),
-                      decoration: InputDecoration(
-                          hintText:
-                              context.tr('Markdown (with frontmatter)…')),
-                    ),
-                  )
-                : SelectionArea(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(AppTokens.s24),
-                      child: AppMarkdown(_stripFrontmatter(text),
-                          style:
-                              TextStyle(color: c.textSecondary, height: 1.6)),
-                    ),
-                  ),
-          ),
-        ),
-      ],
+          );
+        });
+      },
     );
   }
+
+  /// `##` / `###` headings outside fenced code blocks.
+  List<({int level, String text})> _parseHeadings(String md) {
+    final out = <({int level, String text})>[];
+    var fenced = false;
+    for (final line in md.split('\n')) {
+      if (line.trimLeft().startsWith('```')) {
+        fenced = !fenced;
+        continue;
+      }
+      if (fenced) continue;
+      final m = RegExp(r'^(#{2,3})\s+(.+?)\s*#*\s*$').firstMatch(line);
+      if (m != null) out.add((level: m.group(1)!.length, text: m.group(2)!));
+    }
+    return out;
+  }
+
+  String _formatSize(int bytes) => bytes < 1024
+      ? '$bytes B'
+      : bytes < 1024 * 1024
+          ? '${(bytes / 1024).toStringAsFixed(1)} KB'
+          : '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB';
 
   String _stripFrontmatter(String s) {
     if (s.startsWith('---')) {

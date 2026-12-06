@@ -174,4 +174,6 @@ const Map<String, String> viCognitiveWiki = {
   'Copy all': 'Sao chép tất cả',
   'Copied {n} log lines': 'Đã sao chép {n} dòng nhật ký',
   'No logs yet': 'Chưa có nhật ký',
+  'On this page': 'Trong trang này',
+  'Size {size}': 'Kích thước {size}',
 };

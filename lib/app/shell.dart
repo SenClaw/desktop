@@ -18,7 +18,6 @@ import '../features/space/space_screen.dart' show RunningAppsLayer;
 import '../theme/tokens.dart';
 import '../widgets/core_mismatch_banner.dart';
 import 'command_palette.dart';
-import 'hub_page.dart';
 import 'nav.dart';
 
 /// Height reserved at the top of the window for the macOS traffic-light
@@ -54,9 +53,9 @@ class AppShell extends ConsumerWidget {
                     // Running Space apps stay mounted here so they keep running
                     // while the user is on other screens; shown only on /apps
                     // when active.
-                    // Below the Apps hub's header, so its tabs stay reachable.
+                    // An open app fills the whole content area; its own bar's
+                    // minimize button goes back to the launcher.
                     Positioned.fill(
-                      top: HubPage.headerHeight,
                       child: Consumer(
                         builder: (context, ref, _) {
                           final active = ref.watch(runningAppsProvider).active;

@@ -10,6 +10,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:senclaw_desktop/features/projects/projects_provider.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 import 'support/fake_projects_api.dart';
 import 'support/projects_harness.dart';
@@ -38,13 +39,13 @@ void main() {
       await open(tester);
       expect(find.text('Billing service.'), findsOneWidget);
       expect(find.text('16 / 8000 characters'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Save context'), findsOneWidget);
+      expect(find.widgetWithText(ScButton, 'Save context'), findsOneWidget);
     });
 
     testWidgets('warns from 5,000 characters and flags what goes past 8,000',
         (tester) async {
       await open(tester);
-      final save = find.widgetWithText(FilledButton, 'Save context');
+      final save = find.widgetWithText(ScButton, 'Save context');
 
       await tester.enterText(_editor, _text(4999));
       await tester.pump();
@@ -61,7 +62,7 @@ void main() {
       expect(find.text('8001 / 8000 characters'), findsOneWidget);
       expect(find.textContaining('Past the limit'), findsOneWidget);
       // Over the limit is still saved: the daemon cuts the end for the prompt.
-      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      expect(tester.widget<ScButton>(save).onPressed, isNotNull);
     });
 
     testWidgets('the count ignores surrounding whitespace, as the daemon does',
@@ -77,7 +78,7 @@ void main() {
       final h = await open(tester);
       await tester.enterText(_editor, 'Billing service v2.');
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Save context'));
+      await tester.tap(find.widgetWithText(ScButton, 'Save context'));
       await tester.pumpAndSettle();
 
       final put = h.api.calls('PUT').single;
@@ -87,7 +88,7 @@ void main() {
       // Saved: nothing left to save, and a second save would use the new version.
       expect(
           tester
-              .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save context'))
+              .widget<ScButton>(find.widgetWithText(ScButton, 'Save context'))
               .onPressed,
           isNull);
       // The "Saved" snackbar sits over the button for a few seconds.
@@ -95,7 +96,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(_editor, 'v3');
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Save context'));
+      await tester.tap(find.widgetWithText(ScButton, 'Save context'));
       await tester.pumpAndSettle();
       expect((h.api.calls('PUT').last.body as Map)['updatedAt'], 4);
     });
@@ -106,7 +107,7 @@ void main() {
       await tester.enterText(_editor, 'My edit');
       await tester.pump();
       h.api.saveElsewhere('Edited in another window');
-      await tester.tap(find.widgetWithText(FilledButton, 'Save context'));
+      await tester.tap(find.widgetWithText(ScButton, 'Save context'));
       await tester.pumpAndSettle();
 
       expect(find.text('The context changed elsewhere'), findsOneWidget);
@@ -124,7 +125,7 @@ void main() {
       await tester.enterText(_editor, 'My edit');
       await tester.pump();
       h.api.saveElsewhere('Edited in another window');
-      await tester.tap(find.widgetWithText(FilledButton, 'Save context'));
+      await tester.tap(find.widgetWithText(ScButton, 'Save context'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Use the daemon’s copy'));
       await tester.pumpAndSettle();
@@ -136,7 +137,7 @@ void main() {
       // The editor now matches the daemon: nothing to save.
       expect(
           tester
-              .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save context'))
+              .widget<ScButton>(find.widgetWithText(ScButton, 'Save context'))
               .onPressed,
           isNull);
     });
@@ -148,7 +149,7 @@ void main() {
       await tester.pump();
       h.api.saveElsewhere('Edited in another window');
       final seen = h.api.contextVersion;
-      await tester.tap(find.widgetWithText(FilledButton, 'Save context'));
+      await tester.tap(find.widgetWithText(ScButton, 'Save context'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Overwrite with mine'));
       await tester.pumpAndSettle();
@@ -165,7 +166,7 @@ void main() {
       await tester.enterText(_editor, 'My edit');
       await tester.pump();
       h.api.saveElsewhere('Edited in another window');
-      await tester.tap(find.widgetWithText(FilledButton, 'Save context'));
+      await tester.tap(find.widgetWithText(ScButton, 'Save context'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Keep editing'));
       await tester.pumpAndSettle();
@@ -277,7 +278,7 @@ void main() {
               (w.decoration?.hintText ?? '').startsWith('A fact as a full')),
           'Releases are cut on Fridays');
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Add fact'));
+      await tester.tap(find.widgetWithText(ScButton, 'Add fact'));
       await tester.pumpAndSettle();
 
       final post = h.api.calls('POST', '/api/projects/prj_aaaa0001/facts').single;
@@ -302,7 +303,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Something the agent did').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Add fact'));
+      await tester.tap(find.widgetWithText(ScButton, 'Add fact'));
       await tester.pumpAndSettle();
       expect(h.api.calls('POST', '/api/projects/prj_aaaa0001/facts').single.body, {
         'text': 'The migration finished last spring',
@@ -320,7 +321,7 @@ void main() {
               (w.decoration?.hintText ?? '').startsWith('A fact as a full')),
           'tiny');
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Add fact'));
+      await tester.tap(find.widgetWithText(ScButton, 'Add fact'));
       await tester.pumpAndSettle();
       expect(h.api.calls('POST', '/api/projects/prj_aaaa0001/facts'), isEmpty);
       expect(find.text('A fact is 8 to 600 characters long.'), findsOneWidget);
@@ -335,7 +336,7 @@ void main() {
               (w.decoration?.hintText ?? '').startsWith('A fact as a full')),
           'The admin password is hunter2');
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Add fact'));
+      await tester.tap(find.widgetWithText(ScButton, 'Add fact'));
       await tester.pumpAndSettle();
       expect(
           find.text(
@@ -354,7 +355,7 @@ void main() {
               (w.decoration?.hintText ?? '').startsWith('A fact as a full')),
           'Deploys go through the blue pipeline');
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Add fact'));
+      await tester.tap(find.widgetWithText(ScButton, 'Add fact'));
       await tester.pumpAndSettle();
       expect(find.textContaining('was already there'), findsOneWidget);
     });
@@ -421,7 +422,7 @@ void main() {
         (tester) async {
       final h = await pumpProjects(tester, open: 'prj_aaaa0001');
       await _openTab(tester, 'Boards');
-      await tester.tap(find.widgetWithText(FilledButton, 'New board'));
+      await tester.tap(find.widgetWithText(ScButton, 'New board'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Launch');
       await tester.tap(find.widgetWithText(FilledButton, 'Create'));
@@ -457,7 +458,7 @@ void main() {
         (tester) async {
       final h = await pumpProjects(tester, open: 'prj_aaaa0001');
       await _openTab(tester, 'Sessions');
-      await tester.tap(find.widgetWithText(FilledButton, 'New session here'));
+      await tester.tap(find.widgetWithText(ScButton, 'New session here'));
       await tester.pumpAndSettle();
       expect(h.container.read(newChatProjectProvider), 'prj_aaaa0001');
       expect(h.location, '/chat');
@@ -473,14 +474,14 @@ void main() {
       await _openTab(tester, 'Sessions');
       expect(
           tester
-              .widget<FilledButton>(
-                  find.widgetWithText(FilledButton, 'New session here'))
+              .widget<ScButton>(
+                  find.widgetWithText(ScButton, 'New session here'))
               .onPressed,
           isNull);
       await _openTab(tester, 'Boards');
       expect(
           tester
-              .widget<FilledButton>(find.widgetWithText(FilledButton, 'New board'))
+              .widget<ScButton>(find.widgetWithText(ScButton, 'New board'))
               .onPressed,
           isNull);
     });

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/i18n/l10n.dart';
 import '../../models/project.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import '../kanban/kanban_dialogs.dart' show showNewBoardDialog;
 import '../kanban/kanban_providers.dart' show openBoardProvider;
 import 'project_widgets.dart';
@@ -34,7 +35,10 @@ class ProjectBoardsTab extends ConsumerWidget {
                   style: TextStyle(color: c.textMuted, fontSize: 12.5)),
             ),
             const SizedBox(width: AppTokens.s12),
-            FilledButton.icon(
+            ScButton(
+              variant: ScButtonVariant.primary,
+              icon: Icons.add,
+              label: context.tr('New board'),
               onPressed: project.archived
                   ? null
                   : () async {
@@ -48,8 +52,6 @@ class ProjectBoardsTab extends ConsumerWidget {
                         context.go('/projects?tab=boards');
                       }
                     },
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(context.tr('New board')),
             ),
           ]),
           if (project.archived)

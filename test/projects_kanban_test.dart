@@ -223,9 +223,7 @@ void main() {
     }
 
     Future<void> filterBy(WidgetTester tester, String label) async {
-      await tester.tap(find.text('All projects'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(label).last);
+      await tester.tap(find.textContaining(label).first);
       await tester.pumpAndSettle();
     }
 

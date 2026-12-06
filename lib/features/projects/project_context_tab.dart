@@ -13,6 +13,7 @@ import '../../core/i18n/l10n.dart';
 import '../../core/transport/api_client.dart';
 import '../../models/project.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import 'project_widgets.dart';
 import 'projects_provider.dart';
 
@@ -221,9 +222,10 @@ class _ProjectContextTabState extends ConsumerState<ProjectContextTab>
                       style: const TextStyle(
                           color: AppTokens.warning, fontSize: 12.5)),
                 ),
-                TextButton(
+                ScButton(
+                    size: ScButtonSize.sm,
                     onPressed: _reloadFromServer,
-                    child: Text(context.tr('Discard my edits and reload'))),
+                    label: context.tr('Discard my edits and reload')),
               ]),
             ),
           const SizedBox(height: AppTokens.s12),
@@ -265,24 +267,20 @@ class _ProjectContextTabState extends ConsumerState<ProjectContextTab>
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: counterColor, fontSize: 12)),
             ),
-            TextButton(
+            ScButton(
               onPressed: _dirty && !_busy
                   ? () => setState(() {
                         _ctl.text = _baseline;
                         _error = null;
                       })
                   : null,
-              child: Text(context.tr('Revert')),
+              label: context.tr('Revert'),
             ),
             const SizedBox(width: AppTokens.s8),
-            FilledButton(
+            ScButton(
+              variant: ScButtonVariant.primary,
               onPressed: _dirty && !_busy ? _save : null,
-              child: _busy
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(context.tr('Save context')),
+              label: context.tr(_busy ? 'Saving…' : 'Save context'),
             ),
           ]),
           if (_error != null)

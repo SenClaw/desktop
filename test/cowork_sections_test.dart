@@ -9,6 +9,27 @@ import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/settings/sen_link_knowledge.dart';
 import 'package:senclaw_desktop/features/settings/sen_link_section.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
+
+/// The press handler of a button, whichever button widget the screen uses.
+VoidCallback? _onPressed(WidgetTester tester, Finder f) {
+  final w = tester.widget(f);
+  return switch (w) {
+    ScButton() => w.onPressed,
+    OutlinedButton() => w.onPressed,
+    FilledButton() => w.onPressed,
+    _ => throw StateError('not a button: ${w.runtimeType}'),
+  };
+}
+
+bool _chipSelected(WidgetTester tester, Finder f) {
+  final w = tester.widget(f);
+  return switch (w) {
+    ScFilterChip() => w.selected,
+    FilterChip() => w.selected,
+    _ => throw StateError('not a chip: ${w.runtimeType}'),
+  };
+}
 
 Map<String, dynamic> _slSettings({bool enabled = false}) => {
       'enabled': enabled,
@@ -215,8 +236,7 @@ void main() {
     final fake = _FakeApi(linkEnabled: false);
     await _pump(tester, fake, const SenLinkSection());
     expect(find.text('Enable SLink and save first.'), findsOneWidget);
-    final invite = tester.widget<OutlinedButton>(find.byKey(const Key('sl-invite')));
-    expect(invite.onPressed, isNull);
+    expect(_onPressed(tester, find.byKey(const Key('sl-invite'))), isNull);
     expect(find.text('SenClaw B'), findsOneWidget);
     expect(find.byKey(const Key('sl-legacy')), findsOneWidget, reason: 'a peer paired by an older version is marked');
     expect(find.byKey(const Key('sl-listening')), findsNothing, reason: 'off: no listening line');
@@ -265,8 +285,8 @@ void main() {
     await _pump(tester, fake, const SenLinkSection());
 
     // Pair needs both an address and a code; Check needs the address.
-    expect(tester.widget<FilledButton>(find.byKey(const Key('sl-pair'))).onPressed, isNull);
-    expect(tester.widget<OutlinedButton>(find.byKey(const Key('sl-check'))).onPressed, isNull);
+    expect(_onPressed(tester, find.byKey(const Key('sl-pair'))), isNull);
+    expect(_onPressed(tester, find.byKey(const Key('sl-check'))), isNull);
     await tester.enterText(find.byKey(const Key('sl-pair-addr')), ' mac-mini.local ');
     await tester.pump();
     await tester.tap(find.byKey(const Key('sl-check')));
@@ -327,7 +347,9 @@ void main() {
     final fake = _FakeApi(linkEnabled: true);
     await _pump(tester, fake, const SenLinkSection());
     await tester.enterText(find.byKey(const Key('sl-listen-port')), '19000');
-    await tester.tap(find.byKey(const Key('sl-discoverable')));
+    await tester.tap(find.descendant(
+        of: find.byKey(const Key('sl-discoverable')),
+        matching: find.byType(Switch)));
     await tester.pump();
     await tester.ensureVisible(find.byKey(const Key('sl-save')));
     await tester.tap(find.byKey(const Key('sl-save')));
@@ -398,13 +420,13 @@ void main() {
     final on = _FakeApi(linkEnabled: true);
     await _pump(tester, on, const SenLinkSection());
     expect(find.textContaining('No other SenClaw seen yet'), findsOneWidget);
-    expect(tester.widget<OutlinedButton>(find.byKey(const Key('sl-scan'))).onPressed, isNotNull);
+    expect(_onPressed(tester, find.byKey(const Key('sl-scan'))), isNotNull);
     await _unmount(tester);
 
     final off = _FakeApi(linkEnabled: false);
     await _pump(tester, off, const SenLinkSection());
     expect(find.text('Enable SLink to find other SenClaws.'), findsOneWidget);
-    expect(tester.widget<OutlinedButton>(find.byKey(const Key('sl-scan'))).onPressed, isNull);
+    expect(_onPressed(tester, find.byKey(const Key('sl-scan'))), isNull);
     expect(off.calls.where((c) => c.$1 == 'GET /api/sen-link/discovered'), isEmpty, reason: 'no polling while SLink is off');
     await _unmount(tester);
   });
@@ -419,7 +441,7 @@ void main() {
     expect(fake.calls.last.$1, 'POST /api/sen-link/scan');
     expect(find.byKey(const Key('sl-scan-progress')), findsOneWidget);
     expect(find.text('100/254'), findsOneWidget);
-    expect(tester.widget<OutlinedButton>(find.byKey(const Key('sl-scan'))).onPressed, isNull, reason: 'one scan at a time');
+    expect(_onPressed(tester, find.byKey(const Key('sl-scan'))), isNull, reason: 'one scan at a time');
 
     // The scan ends and finds a SenClaw: the next poll says so and the list is read again.
     fake.discovered = [seen(pairable: false)];
@@ -474,8 +496,8 @@ void main() {
     await _openKnowledge(tester);
     expect(find.byKey(const Key('sl-k-closed')), findsOneWidget);
     expect(find.byKey(const Key('sl-k-nothing')), findsOneWidget);
-    FilledButton save() => tester.widget<FilledButton>(find.byKey(const Key('sl-k-save')));
-    expect(save().onPressed, isNull, reason: 'nothing to save yet');
+    VoidCallback? save() => _onPressed(tester, find.byKey(const Key('sl-k-save')));
+    expect(save(), isNull, reason: 'nothing to save yet');
     expect(find.byKey(const ValueKey('sl-k-type-project')), findsNothing, reason: 'note types show once notes are on');
 
     await tester.tap(find.byKey(const Key('sl-k-facts')));
@@ -483,10 +505,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('sl-k-profile-main')));
     await tester.pumpAndSettle();
-    expect(save().onPressed, isNotNull);
+    expect(save(), isNotNull);
     // The defaults are shown as ticked, and feedback is not one of them.
-    expect(tester.widget<FilterChip>(find.byKey(const ValueKey('sl-k-type-reference'))).selected, isTrue);
-    expect(tester.widget<FilterChip>(find.byKey(const ValueKey('sl-k-type-feedback'))).selected, isFalse);
+    expect(_chipSelected(tester, find.byKey(const ValueKey('sl-k-type-reference'))), isTrue);
+    expect(_chipSelected(tester, find.byKey(const ValueKey('sl-k-type-feedback'))), isFalse);
 
     await tester.tap(find.byKey(const Key('sl-k-save')));
     await tester.pumpAndSettle();
@@ -498,7 +520,7 @@ void main() {
     expect(find.byKey(const ValueKey('sl-k-preview-main')), findsOneWidget);
     expect(find.textContaining('day logs 3'), findsOneWidget, reason: 'what stays home is the daemon\'s count');
     expect(find.textContaining('harbour fees'), findsOneWidget);
-    expect(save().onPressed, isNull, reason: 'saved settings leave nothing to save');
+    expect(save(), isNull, reason: 'saved settings leave nothing to save');
     await _unmount(tester);
   });
 
@@ -510,7 +532,7 @@ void main() {
     await _pump(tester, fake, const SenLinkSection());
     expect(find.byKey(const Key('sl-shares')), findsOneWidget);
     await _openKnowledge(tester);
-    expect(tester.widget<FilterChip>(find.byKey(const ValueKey('sl-k-profile-main'))).selected, isTrue);
+    expect(_chipSelected(tester, find.byKey(const ValueKey('sl-k-profile-main'))), isTrue);
 
     await tester.tap(find.byKey(const Key('sl-k-notes')));
     await tester.pumpAndSettle();

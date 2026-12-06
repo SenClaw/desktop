@@ -5,154 +5,225 @@ import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../models/cowork_models.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import '../cowork/cowork_providers.dart';
+import '../projects/project_widgets.dart' show CardGrid;
 
-/// Cowork management panel for the Plugins screen — mirrors the web
-/// `CoworkPanel`: tabs for managing reusable team blueprints (Templates), the
-/// live teams spun up from them (Teams) and Personas. The full team
-/// detail/Kanban lives on the `/cowork` route (reached via "Open board").
-class CoworkPanel extends ConsumerWidget {
+/// Teams: the live teams spun up from templates, as a card grid with a status
+/// filter. "New team" opens the template manager (start a team from a
+/// blueprint, edit blueprints, edit personas); the full team detail/Kanban
+/// lives on the `/cowork` route (reached via "Open board").
+class CoworkPanel extends ConsumerStatefulWidget {
   const CoworkPanel({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CoworkPanel> createState() => _CoworkPanelState();
+}
+
+enum _TeamFilter { all, running, idle }
+
+class _CoworkPanelState extends ConsumerState<CoworkPanel> {
+  _TeamFilter _filter = _TeamFilter.all;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
-    final teams = ref.watch(teamsProvider).valueOrNull ?? const [];
-    return DefaultTabController(
-      length: 3,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppTokens.s24, AppTokens.s16, AppTokens.s24, AppTokens.s8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Cowork',
-                          style: TextStyle(
-                              color: c.textPrimary,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 2),
-                      Text(
-                          context.tr('Teams of agents that split a goal into '
-                              'tasks and work them together.'),
-                          style: TextStyle(color: c.textMuted, fontSize: 12)),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: context.tr('Reload'),
-                  icon: const Icon(Icons.refresh, size: 18),
-                  onPressed: () {
-                    ref.invalidate(coworkTemplatesProvider);
-                    ref.invalidate(teamsProvider);
-                  },
-                ),
-                const SizedBox(width: AppTokens.s8),
-                FilledButton.icon(
-                  onPressed: () => showDialog(
-                      context: context,
-                      builder: (_) => const _TemplateEditor()),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: Text(context.tr('New template')),
-                ),
-              ],
-            ),
+    final teams = ref.watch(teamsProvider);
+    final list = teams.valueOrNull ?? const <CoworkTeam>[];
+    bool running(CoworkTeam t) =>
+        ref
+            .watch(teamTasksProvider(t.id))
+            .valueOrNull
+            ?.any((k) => k.status == 'in_progress') ??
+        false;
+    final active = {for (final t in list) t.id: running(t)};
+    final shown = switch (_filter) {
+      _TeamFilter.all => list,
+      _TeamFilter.running => list.where((t) => active[t.id] == true).toList(),
+      _TeamFilter.idle => list.where((t) => active[t.id] != true).toList(),
+    };
+    final runningN = active.values.where((v) => v).length;
+    void openManager() => showDialog(
+        context: context, builder: (_) => const _TeamTemplatesDialog());
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppTokens.s24, AppTokens.s16, AppTokens.s24, 0),
+          child: ScFilterBar(
+            chips: [
+              ScFilterChip(
+                  label: context.tr('All'),
+                  count: list.length,
+                  selected: _filter == _TeamFilter.all,
+                  onTap: () => setState(() => _filter = _TeamFilter.all)),
+              ScFilterChip(
+                  label: context.tr('Running'),
+                  count: runningN,
+                  selected: _filter == _TeamFilter.running,
+                  onTap: () => setState(() => _filter = _TeamFilter.running)),
+              ScFilterChip(
+                  label: context.tr('Idle'),
+                  count: list.length - runningN,
+                  selected: _filter == _TeamFilter.idle,
+                  onTap: () => setState(() => _filter = _TeamFilter.idle)),
+              Padding(
+                padding: const EdgeInsets.only(left: AppTokens.s4),
+                child: Text(
+                    context.tr('Teams of agents that split a goal into '
+                        'tasks and work them together.'),
+                    style: TextStyle(color: c.textSecondary, fontSize: 12.5)),
+              ),
+            ],
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              ScButton.icon(
+                tooltip: context.tr('Reload'),
+                icon: Icons.refresh,
+                onPressed: () {
+                  ref.invalidate(coworkTemplatesProvider);
+                  ref.invalidate(teamsProvider);
+                },
+              ),
+              const SizedBox(width: AppTokens.s8),
+              ScButton(
+                label: context.tr('New team'),
+                icon: Icons.add,
+                variant: ScButtonVariant.primary,
+                onPressed: openManager,
+              ),
+            ]),
           ),
-          TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            padding: const EdgeInsets.symmetric(horizontal: AppTokens.s16),
-            labelStyle:
-                const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-            unselectedLabelStyle: const TextStyle(fontSize: 13),
-            labelColor: c.accent,
-            unselectedLabelColor: c.textMuted,
-            indicatorColor: c.accent,
-            tabs: [
-              Tab(text: context.tr('Templates')),
-              Tab(text: context.trArgs('Teams ({n})', {'n': teams.length})),
-              Tab(text: context.tr('Personas')),
+        ),
+        Expanded(
+          child: teams.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(child: Text('$e')),
+            data: (_) => shown.isEmpty && list.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                            context.tr(
+                                'No teams yet — create one from a template'),
+                            style: TextStyle(color: c.textMuted)),
+                        const SizedBox(height: AppTokens.s12),
+                        ScButton(
+                            label: context.tr('New team'),
+                            icon: Icons.add,
+                            onPressed: openManager),
+                      ],
+                    ),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppTokens.s24),
+                    child: CardGrid(children: [
+                      for (final t in shown)
+                        _TeamCard(team: t, running: active[t.id] == true),
+                      ScAddCard(
+                          label:
+                              '+ ${context.tr('New team from template')}',
+                          minHeight: 150,
+                          onTap: openManager),
+                    ]),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Team templates and personas: start a team from a blueprint, edit the
+/// blueprints, edit the personas the workers use.
+class _TeamTemplatesDialog extends StatelessWidget {
+  const _TeamTemplatesDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Dialog(
+      backgroundColor: c.surface,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 980, maxHeight: 700),
+        child: DefaultTabController(
+          length: 2,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppTokens.s24, AppTokens.s16, AppTokens.s16, 0),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(context.tr('Team templates'),
+                        style: TextStyle(
+                            color: c.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700)),
+                  ),
+                  Consumer(
+                    builder: (context, ref, _) => ScButton(
+                      label: context.tr('New template'),
+                      icon: Icons.add,
+                      variant: ScButtonVariant.primary,
+                      onPressed: () => showDialog(
+                          context: context,
+                          builder: (_) => const _TemplateEditor()),
+                    ),
+                  ),
+                  const SizedBox(width: AppTokens.s8),
+                  ScButton.icon(
+                    tooltip: context.tr('Close'),
+                    icon: Icons.close,
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ]),
+              ),
+              TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                padding: const EdgeInsets.symmetric(horizontal: AppTokens.s16),
+                labelStyle:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                unselectedLabelStyle: const TextStyle(fontSize: 13),
+                labelColor: c.accent,
+                unselectedLabelColor: c.textMuted,
+                indicatorColor: c.accent,
+                tabs: [
+                  Tab(text: context.tr('Templates')),
+                  Tab(text: context.tr('Personas')),
+                ],
+              ),
+              const Flexible(
+                child: SizedBox(
+                  height: 520,
+                  child: TabBarView(children: [_TemplatesTab(), _PersonasTab()]),
+                ),
+              ),
             ],
           ),
-          const Expanded(
-            child: TabBarView(
-              children: [_TemplatesTab(), _TeamsTab(), _PersonasTab()],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Lays [children] out as a responsive grid of equal-width cards, at least
-/// [minWidth] wide each.
-class _CardGrid extends StatelessWidget {
-  const _CardGrid({required this.children});
-  final List<Widget> children;
-  static const double minWidth = 320;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) {
-      const gap = AppTokens.s12;
-      final cols = ((box.maxWidth + gap) / (minWidth + gap)).floor();
-      final n = cols < 1 ? 1 : cols;
-      final w = (box.maxWidth - gap * (n - 1)) / n;
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [for (final ch in children) SizedBox(width: w, child: ch)],
-      );
-    });
-  }
-}
-
-/// A small rounded role/member chip.
-class _Chip extends StatelessWidget {
-  const _Chip(this.label);
-  final String label;
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: c.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppTokens.rXl),
-        border: Border.all(color: c.border),
-      ),
-      child: Text(label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: c.textSecondary, fontSize: 11)),
-    );
-  }
-}
-
-/// Up to [max] chips, then a "+n" overflow chip.
+/// Up to [max] pills, then a "+n" overflow pill.
 Widget _chipRow(List<String> labels, {int max = 5}) {
   final shown = labels.take(max).toList();
   return Wrap(
     spacing: AppTokens.s6,
     runSpacing: AppTokens.s6,
     children: [
-      for (final l in shown) _Chip(l),
-      if (labels.length > max) _Chip('+${labels.length - max}'),
+      for (final l in shown) ScPill(l),
+      if (labels.length > max) ScPill('+${labels.length - max}'),
     ],
   );
 }
-
-BoxDecoration _cardDecoration(AppColors c) => BoxDecoration(
-      color: c.surface,
-      border: Border.all(color: c.border),
-      borderRadius: BorderRadius.circular(AppTokens.rLg),
-    );
 
 class _TemplatesTab extends ConsumerWidget {
   const _TemplatesTab();
@@ -173,9 +244,9 @@ class _TemplatesTab extends ConsumerWidget {
                     'Use one to spin up a team.'),
                 style: TextStyle(color: c.textMuted, fontSize: 12)),
             const SizedBox(height: AppTokens.s16),
-            _CardGrid(children: [
-              for (final t in list) _TemplateCard(template: t)
-            ]),
+            CardGrid(
+                minWidth: 280,
+                children: [for (final t in list) _TemplateCard(template: t)]),
           ],
         ),
       ),
@@ -195,9 +266,7 @@ class _TemplateCard extends ConsumerWidget {
         if (m is Map)
           '${(m['role'] ?? '').toString().isNotEmpty ? m['role'] : (m['folder'] ?? '')}'
     ].where((r) => r.isNotEmpty).toList();
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: _cardDecoration(c),
+    return ScCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -215,16 +284,7 @@ class _TemplateCard extends ConsumerWidget {
                         fontWeight: FontWeight.w700)),
               ),
               if (t.builtin)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: c.accentSoft,
-                    borderRadius: BorderRadius.circular(AppTokens.rSm),
-                  ),
-                  child: Text(context.tr('built-in'),
-                      style: TextStyle(color: c.accent, fontSize: 11)),
-                ),
+                ScPill(context.tr('built-in'), tone: ScTone.accent),
             ],
           ),
           const SizedBox(height: AppTokens.s8),
@@ -250,35 +310,40 @@ class _TemplateCard extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: c.textMuted, fontSize: 12)),
           const SizedBox(height: AppTokens.s12),
-          Row(
+          Wrap(
+            spacing: AppTokens.s8,
+            runSpacing: AppTokens.s8,
             children: [
-              FilledButton.icon(
+              ScButton(
+                size: ScButtonSize.sm,
+                variant: ScButtonVariant.primary,
+                icon: Icons.bolt,
+                label: context.tr('Start team'),
                 onPressed: () async {
+                  final nav = Navigator.of(context);
+                  final messenger = ScaffoldMessenger.of(context);
+                  final started = context.trArgs(
+                      'Team created from {name}', {'name': t.name});
                   final id = await createTeamFromTemplate(ref, t.id);
-                  if (id != null && context.mounted) {
-                    DefaultTabController.of(context).animateTo(1);
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(context.trArgs(
-                            'Team created from {name}', {'name': t.name}))));
+                  if (id != null) {
+                    nav.pop();
+                    messenger.showSnackBar(
+                        SnackBar(content: Text(started)));
                   }
                 },
-                icon: const Icon(Icons.bolt, size: 16),
-                label: Text(context.tr('Start team')),
               ),
-              const Spacer(),
-              IconButton(
-                tooltip:
-                    context.tr(t.builtin ? 'Clone to edit' : 'Edit'),
-                icon: const Icon(Icons.edit_outlined, size: 16),
+              ScButton(
+                size: ScButtonSize.sm,
+                label: context.tr(t.builtin ? 'Clone to edit' : 'Edit'),
                 onPressed: () => showDialog(
                     context: context,
                     builder: (_) => _TemplateEditor(template: t)),
               ),
               if (!t.builtin)
-                IconButton(
-                  tooltip: context.tr('Delete'),
-                  icon: const Icon(Icons.delete_outline,
-                      size: 16, color: AppTokens.danger),
+                ScButton(
+                  size: ScButtonSize.sm,
+                  variant: ScButtonVariant.danger,
+                  label: context.tr('Delete'),
                   onPressed: () async {
                     await ref
                         .read(apiClientProvider)
@@ -294,31 +359,10 @@ class _TemplateCard extends ConsumerWidget {
   }
 }
 
-class _TeamsTab extends ConsumerWidget {
-  const _TeamsTab();
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    final teams = ref.watch(teamsProvider);
-    return teams.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('$e')),
-      data: (list) => list.isEmpty
-          ? Center(
-              child: Text(context.tr('No teams yet — create one from a template'),
-                  style: TextStyle(color: c.textMuted)))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(AppTokens.s24),
-              child: _CardGrid(
-                  children: [for (final t in list) _TeamCard(team: t)]),
-            ),
-    );
-  }
-}
-
 class _TeamCard extends ConsumerWidget {
-  const _TeamCard({required this.team});
+  const _TeamCard({required this.team, required this.running});
   final CoworkTeam team;
+  final bool running;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
@@ -330,34 +374,25 @@ class _TeamCard extends ConsumerWidget {
     final roles = [
       for (final m in t.members) m.role.isEmpty ? m.folder : m.role
     ].where((r) => r.isNotEmpty).toList();
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: _cardDecoration(c),
+    return ScCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [AppTokens.brand, AppTokens.brandAlt]),
-                  borderRadius: BorderRadius.circular(AppTokens.rMd),
-                ),
-                child: const Icon(Icons.groups, size: 18, color: Colors.white),
-              ),
-              const SizedBox(width: AppTokens.s8),
               Expanded(
                 child: Text(t.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         color: c.textPrimary,
-                        fontSize: 14,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w700)),
               ),
+              const SizedBox(width: AppTokens.s8),
+              running
+                  ? ScPill(context.tr('Running'), tone: ScTone.ok)
+                  : ScPill(context.tr('Idle')),
             ],
           ),
           const SizedBox(height: AppTokens.s8),
@@ -366,49 +401,53 @@ class _TeamCard extends ConsumerWidget {
               '${context.trPlural(t.members.length, '{n} member', '{n} members')}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: c.textMuted, fontSize: 12)),
+              style: TextStyle(color: c.textMuted, fontSize: 12.5)),
           if (roles.isNotEmpty) ...[
             const SizedBox(height: AppTokens.s8),
-            _chipRow(roles),
+            Row(children: [
+              for (var i = 0; i < roles.length && i < 4; i++) ...[
+                if (i > 0) const SizedBox(width: 2),
+                ScLetterIcon(roles[i], size: 24),
+              ],
+              const SizedBox(width: AppTokens.s8),
+              Expanded(
+                child: Text(roles.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: c.textSecondary, fontSize: 12)),
+              ),
+            ]),
           ],
           if (total > 0) ...[
             const SizedBox(height: AppTokens.s12),
-            Text(
-                context.trArgs('{done}/{total} tasks done',
-                    {'done': done, 'total': total}),
-                style: TextStyle(color: c.textMuted, fontSize: 12)),
-            const SizedBox(height: AppTokens.s4),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppTokens.rFull),
-              child: LinearProgressIndicator(
-                value: done / total,
-                minHeight: 3,
-                backgroundColor: c.border,
-                color: AppTokens.success,
-              ),
+            ScProgress(
+              value: done / total,
+              trailing: context.trArgs('{done}/{total} tasks done',
+                  {'done': done, 'total': total}),
             ),
           ],
           const SizedBox(height: AppTokens.s12),
           Wrap(
             spacing: AppTokens.s8,
-            runSpacing: AppTokens.s4,
+            runSpacing: AppTokens.s8,
             children: [
-              FilledButton.icon(
+              ScButton(
+                size: ScButtonSize.sm,
                 onPressed: () {
                   ref.read(openTeamProvider.notifier).state = t.id;
                   context.go('/cowork');
                 },
-                icon: const Icon(Icons.open_in_new, size: 16),
-                label: Text(context.tr('Open board')),
+                label: context.tr('Open board'),
               ),
-              OutlinedButton.icon(
+              ScButton(
+                size: ScButtonSize.sm,
                 onPressed: () => showDialog(
                     context: context,
                     builder: (_) => _TeamSettingsDialog(team: t)),
-                icon: const Icon(Icons.settings_outlined, size: 16),
-                label: Text(context.tr('Settings')),
+                label: context.tr('Settings'),
               ),
-              TextButton.icon(
+              ScButton(
+                size: ScButtonSize.sm,
                 onPressed: () async {
                   await ref.read(apiClientProvider).post(
                       '/api/cowork/teams/${t.id}/save-as-template',
@@ -419,8 +458,7 @@ class _TeamCard extends ConsumerWidget {
                         content: Text(context.tr('Saved as template'))));
                   }
                 },
-                icon: const Icon(Icons.bookmark_add_outlined, size: 16),
-                label: Text(context.tr('Save as template')),
+                label: context.tr('Save as template'),
               ),
             ],
           ),

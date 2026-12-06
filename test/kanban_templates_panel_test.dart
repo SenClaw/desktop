@@ -39,7 +39,8 @@ void main() {
     expect(find.text('Edit'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
     // header button + dashed card
-    expect(find.text('New template'), findsNWidgets(2));
+    expect(find.text('New template'), findsOneWidget);
+    expect(find.text('+ New template'), findsOneWidget);
 
     await tester.tap(find.text('Yours 1'));
     await tester.pumpAndSettle();

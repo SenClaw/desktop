@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/i18n/l10n.dart';
 import '../../models/project.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../chat/agents_provider.dart' show selectedJidProvider;
@@ -16,8 +17,9 @@ import 'project_widgets.dart';
 import 'projects_provider.dart';
 
 /// Tab positions in a project page, for the links of the Overview.
-const int kProjectContextTab = 1;
-const int kProjectSessionsTab = 4;
+const int kProjectSessionsTab = 1;
+const int kProjectBoardsTab = 2;
+const int kProjectContextTab = 3;
 
 /// Starts New Session locked to [project]: the page reads the project once and
 /// clears it (same as the Sessions tab's button).
@@ -220,48 +222,37 @@ class _ProjectOverviewTabState extends ConsumerState<ProjectOverviewTab>
   }
 
   Widget _stats(BuildContext context) {
-    final c = context.colors;
-    Widget tile(String label, String value, {IconData? icon}) => Container(
-      constraints: const BoxConstraints(minWidth: 150),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.s16,
-        vertical: AppTokens.s12,
-      ),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: TextStyle(color: c.textMuted, fontSize: 11.5)),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: TextStyle(
-              color: c.textPrimary,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
     String yesNo(bool v) => context.tr(v ? 'Yes' : 'No');
     final created = _p.createdAt == 0
         ? '—'
         : formatStamp(_p.createdAt).substring(0, 10);
-    return Wrap(
-      spacing: AppTokens.s12,
-      runSpacing: AppTokens.s12,
-      children: [
-        tile(context.tr('Sessions'), '${_p.chatCount}'),
-        tile(context.tr('Created'), created),
-        tile('CLAUDE.md', yesNo(_p.hasClaudeMd)),
-        tile(context.tr('Git repository'), yesNo(_p.isGit)),
-      ],
+    final tiles = [
+      ScStatCard(label: context.tr('Sessions'), value: '${_p.chatCount}'),
+      ScStatCard(label: context.tr('Created'), value: created),
+      ScStatCard(label: 'CLAUDE.md', value: yesNo(_p.hasClaudeMd)),
+      ScStatCard(label: context.tr('Git repository'), value: yesNo(_p.isGit)),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < 640) {
+          return Wrap(
+            spacing: AppTokens.s12,
+            runSpacing: AppTokens.s12,
+            children: [for (final t in tiles) SizedBox(width: 150, child: t)],
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < tiles.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppTokens.s12),
+                Expanded(child: tiles[i]),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -301,19 +292,22 @@ class _ProjectOverviewTabState extends ConsumerState<ProjectOverviewTab>
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextButton(
+                ScButton(
+                  size: ScButtonSize.sm,
+                  variant: ScButtonVariant.ghost,
+                  label: context.tr('All'),
                   onPressed: widget.onOpenTab == null
                       ? null
                       : () => widget.onOpenTab!(kProjectSessionsTab),
-                  child: Text(context.tr('All')),
                 ),
                 const SizedBox(width: AppTokens.s4),
-                OutlinedButton.icon(
+                ScButton(
+                  size: ScButtonSize.sm,
+                  icon: Icons.add,
+                  label: context.tr('New session'),
                   onPressed: _p.archived
                       ? null
                       : () => startSessionInProject(context, ref, _p),
-                  icon: const Icon(Icons.add, size: 14),
-                  label: Text(context.tr('New session')),
                 ),
               ],
             ),
@@ -363,11 +357,15 @@ class _ProjectOverviewTabState extends ConsumerState<ProjectOverviewTab>
             style: TextStyle(color: c.textMuted, fontSize: 12.5),
           ),
           const SizedBox(height: AppTokens.s8),
-          TextButton(
-            onPressed: widget.onOpenTab == null
-                ? null
-                : () => widget.onOpenTab!(kProjectContextTab),
-            child: Text(context.tr('Open Context')),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ScButton(
+              size: ScButtonSize.sm,
+              label: context.tr('Open Context'),
+              onPressed: widget.onOpenTab == null
+                  ? null
+                  : () => widget.onOpenTab!(kProjectContextTab),
+            ),
           ),
         ],
       ),
@@ -447,22 +445,16 @@ class _ProjectOverviewTabState extends ConsumerState<ProjectOverviewTab>
                         listenable: _rootState,
                         builder: (context, _) => Row(
                           children: [
-                            FilledButton(
+                            ScButton(
+                              variant: ScButtonVariant.primary,
                               onPressed: _canSave ? _save : null,
-                              child: _busy
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : Text(context.tr('Save changes')),
+                              label: context.tr(
+                                  _busy ? 'Saving…' : 'Save changes'),
                             ),
                             const SizedBox(width: AppTokens.s8),
-                            TextButton(
+                            ScButton(
                               onPressed: _dirty && !_busy ? _revert : null,
-                              child: Text(context.tr('Revert')),
+                              label: context.tr('Revert'),
                             ),
                           ],
                         ),
@@ -494,12 +486,8 @@ class _ProjectOverviewTabState extends ConsumerState<ProjectOverviewTab>
 
   Widget _dangerZone(BuildContext context) {
     final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-      ),
+    return ScCard(
+      padding: EdgeInsets.zero,
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
@@ -526,12 +514,10 @@ class _ProjectOverviewTabState extends ConsumerState<ProjectOverviewTab>
               text: _p.archived
                   ? 'The project is archived: hidden from lists and closed to new sessions and boards. Restoring brings it back.'
                   : 'Hide the project and close it to new sessions and boards. Its sessions, boards, facts and context stay as they are, and you can restore it.',
-              button: OutlinedButton(
+              button: ScButton(
                 onPressed: _toggleArchive,
-                child: Text(
-                  context.tr(
-                    _p.archived ? 'Restore project' : 'Archive project',
-                  ),
+                label: context.tr(
+                  _p.archived ? 'Restore project' : 'Archive project',
                 ),
               ),
             ),
@@ -541,13 +527,10 @@ class _ProjectOverviewTabState extends ConsumerState<ProjectOverviewTab>
               title: 'Delete for good',
               text:
                   'Removes the project, its facts and its context. Its sessions and boards stay, without the project. Nothing in the project folder is touched.',
-              button: OutlinedButton(
+              button: ScButton(
                 onPressed: _purge,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTokens.danger,
-                  side: const BorderSide(color: AppTokens.danger),
-                ),
-                child: Text(context.tr('Delete permanently…')),
+                variant: ScButtonVariant.danger,
+                label: context.tr('Delete permanently…'),
               ),
             ),
           ],
@@ -556,19 +539,8 @@ class _ProjectOverviewTabState extends ConsumerState<ProjectOverviewTab>
     );
   }
 
-  Widget _card(BuildContext context, {required Widget child}) {
-    final c = context.colors;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-      ),
-      child: child,
-    );
-  }
+  Widget _card(BuildContext context, {required Widget child}) =>
+      SizedBox(width: double.infinity, child: ScCard(child: child));
 
   Widget _section(
     BuildContext context, {
@@ -622,25 +594,35 @@ class _RecentChatRow extends ConsumerWidget {
         : d == null
             ? raw
             : formatStamp(d.toLocal().millisecondsSinceEpoch);
-    return ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(
-        isCode ? Icons.terminal : Icons.chat_bubble_outline,
-        color: c.accent,
-        size: 18,
-      ),
-      title: Text(
-        chat.name.isEmpty ? chat.jid : chat.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Text(when, style: TextStyle(color: c.textMuted, fontSize: 11.5)),
+    return InkWell(
       onTap: () {
         ref.read(showNewChatProvider.notifier).state = false;
         ref.read(selectedJidProvider.notifier).state = chat.jid;
         context.go('/chat');
       },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            const ScStatusDot(tone: ScTone.neutral),
+            const SizedBox(width: AppTokens.s12),
+            Expanded(
+              child: Text(
+                chat.name.isEmpty ? chat.jid : chat.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: c.textPrimary, fontSize: 13.5),
+              ),
+            ),
+            const SizedBox(width: AppTokens.s8),
+            ScPill(isCode ? 'code' : 'chat', mono: true),
+            if (when.isNotEmpty) ...[
+              const SizedBox(width: AppTokens.s8),
+              Text(when, style: TextStyle(color: c.textMuted, fontSize: 11.5)),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

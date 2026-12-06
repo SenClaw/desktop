@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/i18n/l10n.dart';
 import '../../models/kanban_models.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
+import '../projects/project_widgets.dart' show CardGrid;
 import 'kanban_providers.dart';
 
 enum _TplFilter { all, builtin, custom }
@@ -27,45 +29,39 @@ class _KanbanTemplatesPanelState extends ConsumerState<KanbanTemplatesPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final templates = ref.watch(kanbanTemplatesProvider);
-    return Column(children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(
-            AppTokens.s24, AppTokens.s16, AppTokens.s24, AppTokens.s12),
+            AppTokens.s24, AppTokens.s16, AppTokens.s24, 0),
         child: Row(children: [
           Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(context.tr('Board templates'),
-                  style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700)),
-              Text(context.tr('Reusable column sets for new boards'),
-                  style: TextStyle(color: c.textMuted, fontSize: 12)),
-            ]),
+            child: ScPageHeader(
+              compact: true,
+              title: context.tr('Board templates'),
+              subtitle: context.tr('Reusable column sets for new boards'),
+            ),
           ),
-          IconButton(
+          const SizedBox(width: AppTokens.s12),
+          ScButton.icon(
             tooltip: context.tr('Reload'),
-            icon: const Icon(Icons.refresh, size: 18),
+            icon: Icons.refresh,
             onPressed: () => ref.invalidate(kanbanTemplatesProvider),
           ),
           const SizedBox(width: AppTokens.s8),
-          OutlinedButton.icon(
+          ScButton(
             onPressed: () => _showImportDialog(context, ref),
-            icon: const Icon(Icons.file_download_outlined, size: 16),
-            label: Text(context.tr('Import')),
+            label: context.tr('Import'),
           ),
           const SizedBox(width: AppTokens.s8),
-          FilledButton.icon(
+          ScButton(
+            variant: ScButtonVariant.primary,
             onPressed: () => _showEditor(context, ref, null),
-            icon: const Icon(Icons.add, size: 16),
-            label: Text(context.tr('New template')),
+            icon: Icons.add,
+            label: context.tr('New template'),
           ),
         ]),
       ),
-      Divider(height: 1, color: c.border),
       Expanded(
         child: templates.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -97,61 +93,25 @@ class _KanbanTemplatesPanelState extends ConsumerState<KanbanTemplatesPanel> {
     return ListView(
       padding: const EdgeInsets.all(AppTokens.s24),
       children: [
-        Wrap(spacing: AppTokens.s8, runSpacing: AppTokens.s8, children: [
+        ScFilterBar(chips: [
           for (final f in _TplFilter.values)
-            _FilterChip(
-              label: '${labels[f]} ${counts[f]}',
+            ScFilterChip(
+              label: labels[f]!,
+              count: counts[f],
               selected: _filter == f,
               onTap: () => setState(() => _filter = f),
             ),
         ]),
         const SizedBox(height: AppTokens.s16),
-        LayoutBuilder(builder: (context, box) {
-          const gap = AppTokens.s16;
-          final cols = (box.maxWidth / (380 + gap)).floor().clamp(1, 6);
-          final w = (box.maxWidth - gap * (cols - 1)) / cols;
-          return Wrap(spacing: gap, runSpacing: gap, children: [
-            for (final t in shown)
-              SizedBox(width: w, child: _TemplateCard(template: t)),
-            SizedBox(width: w, child: const _NewTemplateCard()),
-          ]);
-        }),
+        CardGrid(children: [
+          for (final t in shown) _TemplateCard(template: t),
+          ScAddCard(
+            label: '+ ${context.tr('New template')}',
+            minHeight: 120,
+            onTap: () => _showEditor(context, ref, null),
+          ),
+        ]),
       ],
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip(
-      {required this.label, required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final color = selected ? c.accent : c.textSecondary;
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
-      onTap: onTap,
-      child: Container(
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 11),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? c.accent.withValues(alpha: 0.16) : null,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-              color:
-                  selected ? c.accent.withValues(alpha: 0.4) : c.borderStrong),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                color: color,
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
-      ),
     );
   }
 }
@@ -164,35 +124,33 @@ class _TemplateCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final cols = template.columns;
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return ScCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          // Builtin names/descriptions are authored English from the daemon;
-          // custom ones are user data and stay verbatim.
-          Flexible(
-            child: Text(
-                template.builtin ? context.tr(template.name) : template.name,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700)),
+          Expanded(
+            child: Row(children: [
+              // Builtin names/descriptions are authored English from the
+              // daemon; custom ones are user data and stay verbatim.
+              Flexible(
+                child: Text(
+                    template.builtin
+                        ? context.tr(template.name)
+                        : template.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(width: AppTokens.s8),
+              if (template.builtin)
+                ScPill(context.tr('builtin'))
+              else
+                ScPill(context.tr('custom'), tone: ScTone.accent),
+            ]),
           ),
-          const SizedBox(width: AppTokens.s8),
-          if (template.builtin)
-            _pill(context, context.tr('builtin'), c.textMuted)
-          else
-            _pill(context, context.tr('custom'), AppTokens.brand),
-          const Spacer(),
           Text(context.trArgs('{n} columns', {'n': cols.length}),
-              style: TextStyle(
-                  color: c.textMuted, fontSize: 11, fontFamily: 'monospace')),
+              style: scMono(size: 11, color: c.textMuted)),
         ]),
         if (template.description.isNotEmpty)
           Padding(
@@ -211,32 +169,37 @@ class _TemplateCard extends ConsumerWidget {
           children: [
             for (int i = 0; i < cols.length; i++) ...[
               if (i > 0)
-                Text('→', style: TextStyle(color: c.textMuted, fontSize: 12)),
+                Icon(Icons.arrow_forward, size: 12, color: c.textMuted),
               _ColumnPill(column: cols[i]),
             ],
           ],
         ),
         const SizedBox(height: AppTokens.s12),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          _SmallButton(
+          ScButton(
+              size: ScButtonSize.sm,
               label: context.tr('Export JSON'),
               onPressed: () => _export(context, template)),
           if (template.builtin)
-            _SmallButton(
+            ScButton(
+                size: ScButtonSize.sm,
                 label: context.tr('Duplicate'),
                 onPressed: () =>
                     _showEditor(context, ref, template, clone: true))
           else ...[
-            _SmallButton(
+            ScButton(
+                size: ScButtonSize.sm,
                 label: context.tr('Edit'),
                 onPressed: () => _showEditor(context, ref, template)),
-            _SmallButton(
+            ScButton(
+                size: ScButtonSize.sm,
                 label: context.tr('Duplicate'),
                 onPressed: () =>
                     _showEditor(context, ref, template, clone: true)),
-            _SmallButton(
+            ScButton(
+                size: ScButtonSize.sm,
+                variant: ScButtonVariant.danger,
                 label: context.tr('Delete'),
-                color: AppTokens.danger,
                 onPressed: () => _confirmDelete(context, ref, template)),
           ],
         ]),
@@ -245,84 +208,8 @@ class _TemplateCard extends ConsumerWidget {
   }
 }
 
-class _SmallButton extends StatelessWidget {
-  const _SmallButton(
-      {required this.label, required this.onPressed, this.color});
-  final String label;
-  final VoidCallback onPressed;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return OutlinedButton(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 26),
-        padding: const EdgeInsets.symmetric(horizontal: 9),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        foregroundColor: color ?? c.textPrimary,
-        side: BorderSide(color: c.borderStrong),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-        textStyle: const TextStyle(fontSize: 12),
-      ),
-      child: Text(label),
-    );
-  }
-}
-
-/// Last grid cell: dashed card that opens the same editor as the header
-/// button.
-class _NewTemplateCard extends ConsumerWidget {
-  const _NewTemplateCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: () => _showEditor(context, ref, null),
-      child: CustomPaint(
-        painter: _DashedBorder(c.borderStrong),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 120),
-          alignment: Alignment.center,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.add, size: 16, color: c.textSecondary),
-            const SizedBox(width: 6),
-            Text(context.tr('New template'),
-                style: TextStyle(color: c.textSecondary, fontSize: 13)),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _DashedBorder extends CustomPainter {
-  _DashedBorder(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-          Offset.zero & size, const Radius.circular(12)));
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    for (final m in path.computeMetrics()) {
-      for (double d = 0; d < m.length; d += 9) {
-        canvas.drawPath(m.extractPath(d, d + 5), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorder old) => old.color != color;
-}
-
+/// A column of a template: its colour square and title (the kit has no pill
+/// with a leading swatch).
 class _ColumnPill extends StatelessWidget {
   const _ColumnPill({required this.column});
   final KanbanTemplateColumn column;
@@ -357,17 +244,6 @@ class _ColumnPill extends StatelessWidget {
     );
   }
 }
-
-Widget _pill(BuildContext context, String text, Color color) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(text,
-          style: TextStyle(
-              color: color, fontSize: 10, fontWeight: FontWeight.w600)),
-    );
 
 Color? _parseColor(String? hex) {
   if (hex == null) return null;

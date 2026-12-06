@@ -16,6 +16,7 @@ import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:senclaw_desktop/app/shell.dart';
 import 'package:senclaw_desktop/core/i18n/l10n.dart';
@@ -175,7 +176,7 @@ void main() {
         await _pump(tester, (_) => const Scaffold(body: ProjectsScreen()),
             lang: lang, size: const Size(1100, 700));
         expect(tester.takeException(), isNull);
-        expect(find.text(t('Projects', 'Dự án')), findsWidgets);
+        expect(find.text(t('New project', 'Dự án mới')), findsWidgets);
         expect(find.text('Hệ thống thanh toán và hoá đơn'), findsOneWidget);
         expect(find.text(t('12 sessions', '12 phiên')), findsOneWidget);
 
@@ -227,7 +228,7 @@ void main() {
           (tester) async {
         await _pump(tester, (_) => const Scaffold(body: ProjectsScreen()),
             lang: lang, size: const Size(900, 650));
-        await tester.tap(find.widgetWithText(FilledButton, t('New project', 'Dự án mới')).first);
+        await tester.tap(find.widgetWithText(ScButton, t('New project', 'Dự án mới')).first);
         await tester.pumpAndSettle();
         await tester.enterText(
             find.byKey(const ValueKey('project-root-field')), '/Users/me');
@@ -261,7 +262,7 @@ void main() {
         await tester.pump();
         rig.api.saveElsewhere('Bản ở nơi khác\n' * 30);
         await tester.tap(find.widgetWithText(
-            FilledButton, t('Save context', 'Lưu context')));
+            ScButton, t('Save context', 'Lưu context')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text(t('The context changed elsewhere', 'Context đã đổi ở nơi khác')),

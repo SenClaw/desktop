@@ -10,6 +10,7 @@ const Map<String, String> viProjects = {
   'A folder your sessions and boards work in, with a context and facts of its own':
       'Một thư mục mà các phiên và bảng làm việc trong đó, có context và fact riêng',
   'Show archived': 'Hiện đã lưu trữ',
+  'New project from a folder': 'Dự án mới từ một thư mục',
   'New project': 'Dự án mới',
   'No projects yet': 'Chưa có dự án nào',
   'Create a project to give sessions and boards a folder, a context and facts of their own.':

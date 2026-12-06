@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 import 'package:senclaw_desktop/features/projects/projects_provider.dart';
 
 import 'support/fake_projects_api.dart';
@@ -28,8 +29,10 @@ Future<void> _checked(WidgetTester tester) async {
   await tester.pump();
 }
 
-bool _enabled(WidgetTester tester, Finder f) =>
-    tester.widget<FilledButton>(f).onPressed != null;
+bool _enabled(WidgetTester tester, Finder f) {
+  final w = tester.widget(f);
+  return w is ScButton ? w.onPressed != null : (w as FilledButton).onPressed != null;
+}
 
 /// The archive and delete rows sit in a collapsed expander on the Overview.
 Future<void> openDangerZone(WidgetTester tester) async {
@@ -79,7 +82,7 @@ void main() {
     testWidgets('with no project it offers to create one', (tester) async {
       await pumpProjects(tester, api: FakeProjectsApi(projects: []));
       expect(find.text('No projects yet'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'New project'), findsWidgets);
+      expect(find.widgetWithText(ScButton, 'New project'), findsWidgets);
     });
 
     testWidgets('opening a tile shows the project with its five tabs',
@@ -96,7 +99,7 @@ void main() {
 
   group('create', () {
     Future<void> openDialog(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(FilledButton, 'New project').first);
+      await tester.tap(find.widgetWithText(ScButton, 'New project').first);
       await tester.pumpAndSettle();
     }
 
@@ -191,7 +194,7 @@ void main() {
     testWidgets('Browse fills the folder and proposes its name', (tester) async {
       await pumpProjects(tester, picked: '/work/gamma');
       await openDialog(tester);
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Browse…'));
+      await tester.tap(find.widgetWithText(ScButton, 'Browse…'));
       await _checked(tester);
       await tester.pumpAndSettle();
 
@@ -204,7 +207,7 @@ void main() {
       await pumpProjects(tester, picked: '/work/gamma');
       await openDialog(tester);
       await _type(tester, 'Name', 'Mine');
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Browse…'));
+      await tester.tap(find.widgetWithText(ScButton, 'Browse…'));
       await _checked(tester);
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextField, 'Mine'), findsOneWidget);
@@ -213,7 +216,7 @@ void main() {
     testWidgets('cancelling the folder chooser changes nothing', (tester) async {
       await pumpProjects(tester);
       await openDialog(tester);
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Browse…'));
+      await tester.tap(find.widgetWithText(ScButton, 'Browse…'));
       await tester.pumpAndSettle();
       expect(find.text('Checking the folder…'), findsNothing);
       expect(find.text('The folder can be used.'), findsNothing);
@@ -224,7 +227,7 @@ void main() {
     testWidgets('renaming sends only the name', (tester) async {
       final h = await pumpProjects(tester, open: 'prj_aaaa0001');
       await _type(tester, 'Name', 'Alpha 2');
-      await tester.tap(find.widgetWithText(FilledButton, 'Save changes'));
+      await tester.tap(find.widgetWithText(ScButton, 'Save changes'));
       await tester.pumpAndSettle();
       expect(h.api.calls('PATCH').single.body, {'name': 'Alpha 2'});
       expect(h.api.byId('prj_aaaa0001')!['name'], 'Alpha 2');
@@ -233,11 +236,11 @@ void main() {
     testWidgets('Save is off until something changed, and Revert undoes it',
         (tester) async {
       await pumpProjects(tester, open: 'prj_aaaa0001');
-      final save = find.widgetWithText(FilledButton, 'Save changes');
+      final save = find.widgetWithText(ScButton, 'Save changes');
       expect(_enabled(tester, save), isFalse);
       await _type(tester, 'Description', 'Billing');
       expect(_enabled(tester, save), isTrue);
-      await tester.tap(find.widgetWithText(TextButton, 'Revert'));
+      await tester.tap(find.widgetWithText(ScButton, 'Revert'));
       await tester.pump();
       expect(_enabled(tester, save), isFalse);
     });
@@ -249,7 +252,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(h.api.calls('POST', '/api/projects/validate-root'), isEmpty);
 
-      final save = find.widgetWithText(FilledButton, 'Save changes');
+      final save = find.widgetWithText(ScButton, 'Save changes');
       await _typeRoot(tester, '/nope');
       await _checked(tester);
       expect(find.text('That folder does not exist.'), findsOneWidget);
@@ -280,7 +283,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byType(SwitchListTile));
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Save changes'));
+      await tester.tap(find.widgetWithText(ScButton, 'Save changes'));
       await tester.pumpAndSettle();
       expect(h.api.calls('PATCH').single.body,
           {'factsWrite': 'off', 'inheritCommon': false});

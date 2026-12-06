@@ -7,7 +7,8 @@ import '../../models/kanban_models.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app_markdown.dart';
 import '../../widgets/refresh_on_mount.dart';
-import '../../widgets/section_scaffold.dart';
+import '../../widgets/ui/ui.dart';
+import '../projects/project_widgets.dart' show CardGrid;
 import '../projects/projects_provider.dart'
     show activeProjectsProvider, projectNamesProvider, projectsProvider;
 import 'kanban_dialogs.dart';
@@ -77,220 +78,295 @@ class KanbanScreen extends ConsumerWidget {
 }
 
 // ── Board list ────────────────────────────────────────────────────────────
-class _BoardListView extends ConsumerWidget {
+class _BoardListView extends ConsumerStatefulWidget {
   const _BoardListView();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    final boards = ref.watch(kanbanBoardsProvider);
-    return SectionScaffold(
-      title: 'Kanban',
-      subtitle: context.tr('Task board — agents work the Ready column'),
-      actions: [
-        OutlinedButton.icon(
-          onPressed: () => showGenerateBoardDialog(context, ref),
-          icon: const Icon(Icons.auto_awesome, size: 16),
-          label: Text(context.tr('AI board')),
-        ),
-        const SizedBox(width: AppTokens.s8),
-        FilledButton.icon(
-          onPressed: () => showNewBoardDialog(context, ref),
-          icon: const Icon(Icons.add, size: 16),
-          label: Text(context.tr('New board')),
-        ),
-      ],
-      body: boards.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
-        data: (list) {
-          if (list.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.view_kanban_outlined, size: 48, color: c.textMuted),
-                  const SizedBox(height: AppTokens.s12),
-                  Text(context.tr('No boards yet'),
-                      style: TextStyle(color: c.textSecondary, fontSize: 15)),
-                  const SizedBox(height: AppTokens.s4),
-                  Text(context.tr('Create a board, or let AI plan one from a goal.'),
-                      style: TextStyle(color: c.textMuted, fontSize: 12)),
-                ],
-              ),
-            );
-          }
-          final filter = ref.watch(boardProjectFilterProvider);
-          final shown = switch (filter) {
-            null => list,
-            kNoProjectFilter => list.where((b) => b.projectId == null).toList(),
-            final id => list.where((b) => b.projectId == id).toList(),
-          };
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _ProjectFilter(),
-              Expanded(
-                child: shown.isEmpty
-                    ? Center(
-                        child: Text(
-                            context.tr('No board belongs to this project.'),
-                            style: TextStyle(color: c.textMuted)))
-                    : SingleChildScrollView(
-                        padding: const EdgeInsets.all(AppTokens.s16),
-                        child: Wrap(
-                          spacing: AppTokens.s12,
-                          runSpacing: AppTokens.s12,
-                          children: [
-                            for (final b in shown) _BoardCard(board: b)
-                          ],
-                        ),
-                      ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
+  ConsumerState<_BoardListView> createState() => _BoardListViewState();
 }
 
-/// Narrows the board list to one project, or to boards that have none. Only
-/// shown once there is a project to narrow by.
-class _ProjectFilter extends ConsumerWidget {
-  const _ProjectFilter();
+class _BoardListViewState extends ConsumerState<_BoardListView> {
+  final _search = TextEditingController();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
+    final boards = ref.watch(kanbanBoardsProvider);
     final projects = ref.watch(activeProjectsProvider);
     final names = ref.watch(projectNamesProvider);
     final filter = ref.watch(boardProjectFilterProvider);
-    if (projects.isEmpty && filter == null) return const SizedBox.shrink();
-    // A filter on a project that is gone or archived still has to be a choice
-    // the dropdown can show.
-    final ids = {for (final p in projects) p.id, ?filter};
-    return Padding(
+    final all = boards.valueOrNull ?? const <KanbanBoard>[];
+    void setFilter(String? v) =>
+        ref.read(boardProjectFilterProvider.notifier).state = v;
+    // A filter on a project that is gone or archived stays a choice.
+    final ids = <String>[
+      for (final p in projects) p.id,
+      if (filter != null &&
+          filter != kNoProjectFilter &&
+          !projects.any((p) => p.id == filter))
+        filter,
+    ];
+    final bar = Padding(
       padding: const EdgeInsets.fromLTRB(
-          AppTokens.s16, AppTokens.s12, AppTokens.s16, 0),
-      child: Row(children: [
-        Icon(Icons.folder_special_outlined, size: 16, color: c.textMuted),
-        const SizedBox(width: AppTokens.s8),
-        DropdownButton<String?>(
-          value: filter == null || filter == kNoProjectFilter || ids.contains(filter)
-              ? filter
-              : null,
-          isDense: true,
-          underline: const SizedBox.shrink(),
-          style: TextStyle(color: c.textPrimary, fontSize: 13),
-          items: [
-            DropdownMenuItem<String?>(
-                value: null, child: Text(context.tr('All projects'))),
-            DropdownMenuItem<String?>(
-                value: kNoProjectFilter, child: Text(context.tr('No project'))),
-            for (final id in ids)
-              if (id != kNoProjectFilter)
-                DropdownMenuItem<String?>(
-                    value: id, child: Text(names[id] ?? id)),
-          ],
-          onChanged: (v) =>
-              ref.read(boardProjectFilterProvider.notifier).state = v,
+          AppTokens.s24, AppTokens.s16, AppTokens.s24, 0),
+      child: ScFilterBar(
+        chips: [
+          ScFilterChip(
+              label: context.tr('All'),
+              count: all.length,
+              selected: filter == null,
+              onTap: () => setFilter(null)),
+          for (final id in ids)
+            ScFilterChip(
+                label: names[id] ?? id,
+                count: all.where((b) => b.projectId == id).length,
+                selected: filter == id,
+                onTap: () => setFilter(id)),
+          if (all.any((b) => b.projectId == null) ||
+              filter == kNoProjectFilter)
+            ScFilterChip(
+                label: context.tr('No project'),
+                count: all.where((b) => b.projectId == null).length,
+                selected: filter == kNoProjectFilter,
+                onTap: () => setFilter(kNoProjectFilter)),
+        ],
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          ScSearchField(
+            controller: _search,
+            width: 220,
+            hint: context.tr('Search boards…'),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(width: AppTokens.s8),
+          ScButton(
+            label: context.tr('AI board'),
+            onPressed: () => showGenerateBoardDialog(context, ref),
+          ),
+          const SizedBox(width: AppTokens.s8),
+          ScButton(
+            label: context.tr('New board'),
+            icon: Icons.add,
+            variant: ScButtonVariant.primary,
+            onPressed: () => showNewBoardDialog(context, ref),
+          ),
+        ]),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        bar,
+        Expanded(
+          child: boards.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(child: Text('$e')),
+            data: (list) {
+              if (list.isEmpty) {
+                return Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.view_kanban_outlined,
+                          size: 48, color: c.textMuted),
+                      const SizedBox(height: AppTokens.s12),
+                      Text(context.tr('No boards yet'),
+                          style:
+                              TextStyle(color: c.textSecondary, fontSize: 15)),
+                      const SizedBox(height: AppTokens.s4),
+                      Text(
+                          context.tr(
+                              'Create a board, or let AI plan one from a goal.'),
+                          style: TextStyle(color: c.textMuted, fontSize: 12)),
+                    ],
+                  ),
+                );
+              }
+              final byProject = switch (filter) {
+                null => list,
+                kNoProjectFilter =>
+                  list.where((b) => b.projectId == null).toList(),
+                final id => list.where((b) => b.projectId == id).toList(),
+              };
+              final q = _search.text.trim().toLowerCase();
+              final shown = q.isEmpty
+                  ? byProject
+                  : byProject
+                      .where((b) => b.title.toLowerCase().contains(q))
+                      .toList();
+              if (shown.isEmpty) {
+                return Center(
+                    child: Text(
+                        context.tr('No board belongs to this project.'),
+                        style: TextStyle(color: c.textMuted)));
+              }
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(AppTokens.s24),
+                child: CardGrid(children: [
+                  for (final b in shown) _BoardCard(board: b),
+                  ScAddCard(
+                    label: '+ ${context.tr('New board from a template')}',
+                    minHeight: 150,
+                    onTap: () => showNewBoardDialog(context, ref),
+                  ),
+                ]),
+              );
+            },
+          ),
         ),
-      ]),
+      ],
     );
   }
+}
+
+Color _columnColor(KanbanColumn col) {
+  final raw = (col.color ?? '').replaceFirst('#', '');
+  if (raw.length == 6) {
+    final v = int.tryParse(raw, radix: 16);
+    if (v != null) return Color(0xFF000000 | v);
+  }
+  return _roleColor(col.role);
 }
 
 class _BoardCard extends ConsumerWidget {
   const _BoardCard({required this.board});
   final KanbanBoard board;
 
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: dctx.colors.surface,
+        title: Text(dctx.tr('Delete board?')),
+        content: Text(dctx.trArgs('Delete “{title}” and all of its cards?',
+            {'title': board.title})),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dctx, false),
+              child: Text(dctx.tr('Cancel'))),
+          TextButton(
+              onPressed: () => Navigator.pop(dctx, true),
+              child: Text(dctx.tr('Delete'),
+                  style: const TextStyle(color: AppTokens.danger))),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await ref.read(kanbanApiProvider).deleteBoard(board.id);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    return Material(
-      color: c.surface,
-      borderRadius: BorderRadius.circular(AppTokens.rLg),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-        onTap: () => ref.read(openBoardProvider.notifier).state = board.id,
-        child: Container(
-          width: 260,
-          padding: const EdgeInsets.all(AppTokens.s16),
-          decoration: BoxDecoration(
-            border: Border.all(color: c.border),
-            borderRadius: BorderRadius.circular(AppTokens.rLg),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                Icon(Icons.view_kanban_outlined, size: 18, color: c.accent),
-                const SizedBox(width: AppTokens.s8),
-                Expanded(
+    final cols = ref.watch(kanbanColumnsProvider(board.id)).valueOrNull;
+    final running = ref
+            .watch(kanbanActivityProvider(board.id))
+            .valueOrNull
+            ?.running
+            .length ??
+        0;
+    final project = board.projectId == null
+        ? null
+        : ref.watch(projectNamesProvider)[board.projectId] ?? board.projectId;
+    return ScCard(
+      onTap: () => ref.read(openBoardProvider.notifier).state = board.id,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Expanded(
+              child: Row(children: [
+                Flexible(
                   child: Text(board.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          color: c.textPrimary, fontWeight: FontWeight.w600)),
+                          color: c.textPrimary,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700)),
                 ),
-                IconButton(
-                  tooltip: context.tr('Delete board'),
-                  icon: Icon(Icons.delete_outline, size: 16, color: c.textMuted),
-                  onPressed: () async {
-                    final ok = await showDialog<bool>(
-                      context: context,
-                      builder: (dctx) => AlertDialog(
-                        backgroundColor: dctx.colors.surface,
-                        title: Text(dctx.tr('Delete board?')),
-                        content: Text(dctx.trArgs(
-                            'Delete “{title}” and all of its cards?',
-                            {'title': board.title})),
-                        actions: [
-                          TextButton(
-                              onPressed: () => Navigator.pop(dctx, false),
-                              child: Text(dctx.tr('Cancel'))),
-                          TextButton(
-                              onPressed: () => Navigator.pop(dctx, true),
-                              child: Text(dctx.tr('Delete'),
-                                  style: const TextStyle(
-                                      color: AppTokens.danger))),
-                        ],
-                      ),
-                    );
-                    if (ok == true) {
-                      await ref.read(kanbanApiProvider).deleteBoard(board.id);
-                    }
-                  },
-                ),
+                if (project != null) ...[
+                  const SizedBox(width: AppTokens.s8),
+                  Flexible(child: ScPill(project, mono: true)),
+                ],
               ]),
-              const SizedBox(height: AppTokens.s8),
-              Text(
-                  context.trArgs('{c} columns · {k} cards',
-                      {'c': board.columnCount, 'k': board.cardCount}),
-                  style: TextStyle(color: c.textMuted, fontSize: 12)),
-              if (board.projectId != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppTokens.s4),
-                  child: Row(children: [
-                    Icon(Icons.folder_special_outlined,
-                        size: 13, color: c.textMuted),
-                    const SizedBox(width: AppTokens.s4),
-                    Expanded(
-                      child: Text(
-                          ref.watch(projectNamesProvider)[board.projectId] ??
-                              board.projectId!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: c.textMuted, fontSize: 12)),
-                    ),
-                  ]),
-                ),
-            ],
-          ),
-        ),
+            ),
+            if (running > 0)
+              ScPill(context.trArgs('{n} workers running', {'n': running}),
+                  tone: ScTone.ok),
+            const SizedBox(width: AppTokens.s4),
+            ScButton.icon(
+              icon: Icons.delete_outline,
+              size: ScButtonSize.sm,
+              variant: ScButtonVariant.ghost,
+              tooltip: context.tr('Delete board'),
+              onPressed: () => _delete(context, ref),
+            ),
+          ]),
+          const SizedBox(height: AppTokens.s12),
+          if (cols == null)
+            Text(
+                context.trArgs('{c} columns · {k} cards',
+                    {'c': board.columnCount, 'k': board.cardCount}),
+                style: TextStyle(color: c.textMuted, fontSize: 12))
+          else
+            _ColumnBars(columns: cols),
+        ],
       ),
+    );
+  }
+}
+
+/// A bar per column, as wide as its cards are many, labelled with the count,
+/// and the share of cards that are done.
+class _ColumnBars extends StatelessWidget {
+  const _ColumnBars({required this.columns});
+  final List<KanbanColumn> columns;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final total = columns.fold<int>(0, (n, col) => n + col.cards.length);
+    final done = columns
+        .where((col) => col.role == 'done')
+        .fold<int>(0, (n, col) => n + col.cards.length);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          for (var i = 0; i < columns.length; i++) ...[
+            if (i > 0) const SizedBox(width: 4),
+            Expanded(
+              flex: columns[i].cards.isEmpty ? 1 : columns[i].cards.length * 4,
+              child: Container(
+                height: 4,
+                decoration: BoxDecoration(
+                    color: _columnColor(columns[i]),
+                    borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+          ],
+        ]),
+        const SizedBox(height: 6),
+        Wrap(spacing: AppTokens.s12, runSpacing: 2, children: [
+          for (final col in columns)
+            Text('${col.title} ${col.cards.length}',
+                style: TextStyle(color: c.textMuted, fontSize: 11.5)),
+        ]),
+        const SizedBox(height: AppTokens.s12),
+        ScProgress(
+          value: total == 0 ? 0 : done / total,
+          tone: ScTone.ok,
+          trailing:
+              context.trArgs('{d}/{t} done', {'d': done, 't': total}),
+        ),
+      ],
     );
   }
 }
@@ -308,6 +384,7 @@ class _BoardView extends ConsumerWidget {
     final board = boards.where((b) => b.id == boardId).firstOrNull;
     final lanes = ref.watch(workerLanesProvider);
     final filter = ref.watch(assigneeFilterProvider);
+    final selected = ref.watch(_selectedCardProvider);
 
     final assignees = <String>{
       for (final col in cols.valueOrNull ?? const <KanbanColumn>[])
@@ -335,9 +412,7 @@ class _BoardView extends ConsumerWidget {
         if (projectName != null && ws.isNotEmpty) const TextSpan(text: ' · '),
         if (ws.isNotEmpty) ...[
           TextSpan(text: '${context.tr('Workspace:')} '),
-          TextSpan(
-              text: ws,
-              style: const TextStyle(fontFamily: AppTokens.fontMono)),
+          TextSpan(text: ws, style: scMono(size: 12, color: c.textMuted)),
         ],
         if (projectName != null || ws.isNotEmpty) const TextSpan(text: ' · '),
         TextSpan(text: context.tr('Ready is picked up by workers')),
@@ -347,75 +422,80 @@ class _BoardView extends ConsumerWidget {
     );
 
     final actions = <Widget>[
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(context.tr('Worker lanes'),
-              style: TextStyle(color: c.textSecondary, fontSize: 12)),
-          const SizedBox(width: AppTokens.s4),
-          Switch(
-              value: lanes,
-              onChanged: (v) =>
-                  ref.read(workerLanesProvider.notifier).state = v),
-        ]),
-        const SizedBox(width: AppTokens.s8),
-        if (assignees.isNotEmpty)
-          DropdownButton<String?>(
-            value: filter,
-            hint: Text(context.tr('All workers'),
-                style: TextStyle(color: c.textMuted, fontSize: 12)),
-            underline: const SizedBox.shrink(),
-            items: [
-              DropdownMenuItem<String?>(
-                  value: null, child: Text(context.tr('All workers'))),
-              for (final a in assignees)
-                DropdownMenuItem<String?>(value: a, child: Text(a)),
-            ],
-            onChanged: (v) =>
-                ref.read(assigneeFilterProvider.notifier).state = v,
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(context.tr('Worker lanes'),
+            style: TextStyle(color: c.textSecondary, fontSize: 12)),
+        SizedBox(
+          height: 26,
+          child: Transform.scale(
+            scale: 0.8,
+            child: Switch(
+                value: lanes,
+                onChanged: (v) =>
+                    ref.read(workerLanesProvider.notifier).state = v),
           ),
-        const SizedBox(width: AppTokens.s8),
-        FilledButton.icon(
-          onPressed: () => _showAiTaskDialog(context, ref, boardId),
-          icon: const Icon(Icons.auto_awesome, size: 16),
-          label: Text(context.tr('AI Task')),
         ),
-        const SizedBox(width: AppTokens.s8),
-        OutlinedButton.icon(
-          onPressed: () => _showAddColumnDialog(context, ref, boardId),
-          icon: const Icon(Icons.add, size: 16),
-          label: Text(context.tr('Add column')),
+      ]),
+      if (assignees.isNotEmpty)
+        DropdownButton<String?>(
+          value: filter,
+          isDense: true,
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(color: c.textPrimary, fontSize: 12.5),
+          hint: Text(context.tr('All workers'),
+              style: TextStyle(color: c.textMuted, fontSize: 12)),
+          underline: const SizedBox.shrink(),
+          items: [
+            DropdownMenuItem<String?>(
+                value: null, child: Text(context.tr('All workers'))),
+            for (final a in assignees)
+              DropdownMenuItem<String?>(value: a, child: Text(a)),
+          ],
+          onChanged: (v) => ref.read(assigneeFilterProvider.notifier).state = v,
         ),
-        const SizedBox(width: AppTokens.s8),
-        IconButton(
-          tooltip: context.tr('Refresh'),
-          onPressed: () => ref.invalidate(kanbanColumnsProvider(boardId)),
-          icon: const Icon(Icons.refresh, size: 18),
-        ),
-        IconButton(
-          tooltip: drawerOpen
-              ? context.tr('Hide activity')
-              : context.tr('Show running tasks'),
-          isSelected: drawerOpen,
-          onPressed: () => ref.read(activityDrawerProvider.notifier).state =
-              !drawerOpen,
-          icon: const Icon(Icons.bolt, size: 18),
-        ),
+      ScButton(
+        label: context.tr('Add column'),
+        icon: Icons.add,
+        onPressed: () => _showAddColumnDialog(context, ref, boardId),
+      ),
+      ScButton.icon(
+        tooltip: context.tr('Refresh'),
+        onPressed: () => ref.invalidate(kanbanColumnsProvider(boardId)),
+        icon: Icons.refresh,
+      ),
+      ScButton.icon(
+        tooltip: drawerOpen
+            ? context.tr('Hide activity')
+            : context.tr('Show running tasks'),
+        onPressed: () =>
+            ref.read(activityDrawerProvider.notifier).state = !drawerOpen,
+        icon: Icons.bolt,
+        variant: drawerOpen ? ScButtonVariant.primary : ScButtonVariant.normal,
+      ),
+      ScButton(
+        label: context.tr('AI Task'),
+        icon: Icons.auto_awesome,
+        variant: ScButtonVariant.primary,
+        onPressed: () => _showAiTaskDialog(context, ref, boardId),
+      ),
     ];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.s24, vertical: AppTokens.s12),
-        decoration: BoxDecoration(
-          color: c.bg,
-          border: Border(bottom: BorderSide(color: c.border)),
-        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppTokens.s24, AppTokens.s16, AppTokens.s24, AppTokens.s8),
         child: Row(children: [
-          IconButton(
+          ScButton.icon(
             tooltip: context.tr('Back to boards'),
-            icon: const Icon(Icons.arrow_back, size: 18),
-            onPressed: () => ref.read(openBoardProvider.notifier).state = null,
+            icon: Icons.arrow_back,
+            onPressed: () {
+              ref.read(_selectedCardProvider.notifier).state = null;
+              ref.read(openBoardProvider.notifier).state = null;
+            },
           ),
-          const SizedBox(width: AppTokens.s8),
+          const SizedBox(width: AppTokens.s12),
           Expanded(
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -428,45 +508,44 @@ class _BoardView extends ConsumerWidget {
                           color: c.textPrimary,
                           fontSize: 20,
                           fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 2),
                   subtitle,
                 ]),
           ),
           if (runningN > 0) ...[
             const SizedBox(width: AppTokens.s12),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppTokens.s12, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppTokens.success.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(AppTokens.rFull),
-              ),
-              child: Text(
-                  context.trArgs('{n} workers running', {'n': runningN}),
-                  style: const TextStyle(
-                      color: AppTokens.success,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600)),
-            ),
+            ScPill(context.trArgs('{n} workers running', {'n': runningN}),
+                tone: ScTone.ok),
           ],
-          const SizedBox(width: AppTokens.s16),
-          ...actions,
+          const SizedBox(width: AppTokens.s12),
+          Flexible(
+            flex: 0,
+            child: Wrap(
+              spacing: AppTokens.s8,
+              runSpacing: AppTokens.s8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.end,
+              children: actions,
+            ),
+          ),
         ]),
       ),
       Expanded(
-        child: Row(children: [
-        Expanded(
-          child: cols.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('$e')),
-            data: (columns) => _ColumnsRow(
-                boardId: boardId,
-                columns: columns,
-                lanes: lanes,
-                filter: filter),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: cols.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text('$e')),
+              data: (columns) => _ColumnsRow(
+                  boardId: boardId,
+                  columns: columns,
+                  lanes: lanes,
+                  filter: filter),
+            ),
           ),
-        ),
-        if (drawerOpen) _ActivityDrawer(boardId: boardId),
+          if (selected != null)
+            _CardPanel(
+                key: ValueKey(selected), boardId: boardId, cardId: selected),
+          if (drawerOpen) _ActivityDrawer(boardId: boardId),
         ]),
       ),
     ]);
@@ -485,11 +564,12 @@ class _ActivityDrawer extends ConsumerWidget {
     final activity = ref.watch(kanbanActivityProvider(boardId));
     return Container(
       width: 320,
-      margin: const EdgeInsets.only(left: AppTokens.s12),
+      margin: const EdgeInsets.only(
+          left: AppTokens.s12, right: AppTokens.s24, bottom: AppTokens.s16),
       decoration: BoxDecoration(
         color: c.surface,
         border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
+        borderRadius: BorderRadius.circular(AppTokens.rXl),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
@@ -504,12 +584,13 @@ class _ActivityDrawer extends ConsumerWidget {
                     fontWeight: FontWeight.w600,
                     fontSize: 13)),
             const Spacer(),
-            IconButton(
+            ScButton.icon(
               tooltip: context.tr('Close'),
-              iconSize: 16,
+              size: ScButtonSize.sm,
+              variant: ScButtonVariant.ghost,
               onPressed: () =>
                   ref.read(activityDrawerProvider.notifier).state = false,
-              icon: const Icon(Icons.close),
+              icon: Icons.close,
             ),
           ]),
         ),
@@ -586,11 +667,8 @@ class _RunningTile extends ConsumerWidget {
           const SizedBox(width: AppTokens.s8),
           Expanded(
             child: InkWell(
-              onTap: () => showDialog(
-                context: context,
-                builder: (_) =>
-                    _CardDetailDialog(boardId: boardId, cardId: card.id),
-              ),
+              onTap: () =>
+                  ref.read(_selectedCardProvider.notifier).state = card.id,
               child: Text(card.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -674,13 +752,13 @@ class _ColumnsRow extends ConsumerWidget {
     // Equal-width columns that fill the room; below a floor they scroll.
     return LayoutBuilder(builder: (context, box) {
       const gap = AppTokens.s12;
-      const pad = AppTokens.s16;
+      const pad = AppTokens.s24;
       final n = columns.isEmpty ? 1 : columns.length;
       final fit = (box.maxWidth - 2 * pad - gap * (n - 1)) / n;
       final width = fit < 260 ? 260.0 : fit;
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.all(pad),
+        padding: const EdgeInsets.fromLTRB(pad, AppTokens.s8, pad, pad),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -742,16 +820,10 @@ class _ColumnView extends ConsumerWidget {
           .moveCard(boardId, d.data.id, column.id),
       builder: (context, candidates, _) {
         final highlight = candidates.isNotEmpty;
-        return Container(
+        return SizedBox(
           width: width,
-          constraints: const BoxConstraints(minHeight: 200),
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(AppTokens.rXl),
-            border: Border.all(
-                color: highlight ? c.accent : c.border,
-                width: highlight ? 2 : 1),
-          ),
+          child: ScCard(
+          selected: highlight,
           padding: const EdgeInsets.all(AppTokens.s8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -765,16 +837,19 @@ class _ColumnView extends ConsumerWidget {
                     width: 9,
                     height: 9,
                     decoration: BoxDecoration(
-                        color: _roleColor(column.role), shape: BoxShape.circle),
+                        color: _columnColor(column), shape: BoxShape.circle),
                   ),
                   const SizedBox(width: AppTokens.s8),
-                  Expanded(
+                  Flexible(
                     child: Text(column.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            color: c.textPrimary, fontWeight: FontWeight.w700)),
+                            color: c.textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700)),
                   ),
+                  const SizedBox(width: AppTokens.s8),
                   Text(
                     '${cards.length}${column.wipLimit != null ? '/${column.wipLimit}' : ''}',
                     style: TextStyle(
@@ -782,6 +857,7 @@ class _ColumnView extends ConsumerWidget {
                         fontWeight: over ? FontWeight.w700 : FontWeight.w400,
                         color: over ? AppTokens.danger : c.textMuted),
                   ),
+                  const Spacer(),
                   PopupMenuButton<String>(
                     tooltip: context.tr('Column'),
                     icon: Icon(Icons.more_horiz, size: 16, color: c.textMuted),
@@ -822,6 +898,7 @@ class _ColumnView extends ConsumerWidget {
               ),
               _AddCardTile(boardId: boardId, columnId: column.id),
             ],
+          ),
           ),
         );
       },
@@ -883,16 +960,8 @@ class _CardChip extends ConsumerWidget {
         childWhenDragging: Opacity(opacity: 0.35, child: chip),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppTokens.rLg),
-          onTap: () async {
-            final sel = ref.read(_selectedCardProvider.notifier);
-            sel.state = card.id;
-            await showDialog(
-              context: context,
-              builder: (_) =>
-                  _CardDetailDialog(boardId: boardId, cardId: card.id),
-            );
-            if (sel.state == card.id) sel.state = null;
-          },
+          onTap: () =>
+              ref.read(_selectedCardProvider.notifier).state = card.id,
           child: chip,
         ),
       ),
@@ -909,40 +978,14 @@ class _CardChipBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final blocked = card.openDeps > 0 && !card.done;
-    return Container(
+    return ScCard(
+      raised: true,
+      selected: selected,
+      borderColor: blocked ? AppTokens.danger.withValues(alpha: 0.6) : null,
       padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-        border: selected
-            ? Border.all(color: c.accent, width: 1.5)
-            : Border(
-                left: BorderSide(
-                    color: blocked ? AppTokens.danger : Colors.transparent,
-                    width: 3),
-                top: BorderSide(color: c.border),
-                right: BorderSide(color: c.border),
-                bottom: BorderSide(color: c.border),
-              ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: AppTokens.s4,
-            runSpacing: AppTokens.s2,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('#${card.id}',
-                  style: TextStyle(fontSize: 10, color: c.textMuted)),
-              if (card.priority != null)
-                _Tag(context.tr(card.priority!).toUpperCase(),
-                    color: _priorityColor(card.priority)),
-              if (card.tenant != null) _Tag(card.tenant!),
-              for (final l in card.labels) _Tag(l),
-            ],
-          ),
-          const SizedBox(height: AppTokens.s4),
           Row(children: [
             if (card.done)
               const Padding(
@@ -955,24 +998,44 @@ class _CardChipBody extends StatelessWidget {
                   style: TextStyle(
                     color: card.done ? c.textMuted : c.textPrimary,
                     fontSize: 13,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                     decoration: card.done ? TextDecoration.lineThrough : null,
                   )),
             ),
           ]),
-          const SizedBox(height: AppTokens.s6),
+          if (card.priority != null ||
+              card.tenant != null ||
+              card.labels.isNotEmpty) ...[
+            const SizedBox(height: AppTokens.s8),
+            Wrap(
+              spacing: AppTokens.s4,
+              runSpacing: AppTokens.s4,
+              children: [
+                if (card.priority != null)
+                  ScPill.colored(context.tr(card.priority!).toUpperCase(),
+                      _priorityColor(card.priority)),
+                if (card.tenant != null) ScPill(card.tenant!),
+                for (final l in card.labels) ScPill(l),
+              ],
+            ),
+          ],
+          if (card.childTotal > 0) ...[
+            const SizedBox(height: AppTokens.s8),
+            ScProgress(
+              value: card.childDone / card.childTotal,
+              trailing: '${card.childDone}/${card.childTotal}',
+            ),
+          ],
+          const SizedBox(height: AppTokens.s8),
           Row(children: [
+            Text('#${card.id}',
+                style: scMono(size: 10.5, color: c.textMuted)),
+            const SizedBox(width: AppTokens.s8),
             if (blocked) ...[
               const Icon(Icons.lock_outline, size: 12, color: AppTokens.danger),
               Text(' ${card.openDeps}',
                   style:
                       const TextStyle(fontSize: 11, color: AppTokens.danger)),
-              const SizedBox(width: AppTokens.s8),
-            ],
-            if (card.childTotal > 0) ...[
-              Icon(Icons.account_tree_outlined, size: 12, color: c.textMuted),
-              Text(' ${card.childDone}/${card.childTotal}',
-                  style: TextStyle(fontSize: 11, color: c.textMuted)),
               const SizedBox(width: AppTokens.s8),
             ],
             if (card.commentCount > 0) ...[
@@ -995,28 +1058,6 @@ class _CardChipBody extends StatelessWidget {
           ]),
         ],
       ),
-    );
-  }
-}
-
-class _Tag extends StatelessWidget {
-  const _Tag(this.text, {this.color});
-  final String text;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final fg = color ?? c.textSecondary;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: fg.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(AppTokens.rSm),
-      ),
-      child: Text(text,
-          style:
-              TextStyle(fontSize: 10, color: fg, fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -1051,13 +1092,16 @@ class _AddCardTileState extends ConsumerState<_AddCardTile> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     if (!_editing) {
-      return TextButton.icon(
-        onPressed: () => setState(() => _editing = true),
-        icon: Icon(Icons.add, size: 14, color: c.textMuted),
-        label: Text(context.tr('Add card'),
-            style: TextStyle(color: c.textMuted, fontSize: 12)),
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: ScButton(
+          size: ScButtonSize.sm,
+          variant: ScButtonVariant.ghost,
+          onPressed: () => setState(() => _editing = true),
+          icon: Icons.add,
+          label: context.tr('Add card'),
+        ),
       );
     }
     return Padding(
@@ -1189,17 +1233,22 @@ Future<void> _showAiTaskDialog(
   }
 }
 
-// ── Card detail dialog ────────────────────────────────────────────────────
-class _CardDetailDialog extends ConsumerStatefulWidget {
-  const _CardDetailDialog({required this.boardId, required this.cardId});
+// ── Card detail panel ─────────────────────────────────────────────────────
+/// The selected card, beside the columns: what the card says, its properties,
+/// the worker's notes, and the actions on it.
+class _CardPanel extends ConsumerStatefulWidget {
+  const _CardPanel(
+      {super.key, required this.boardId, required this.cardId});
   final int boardId;
   final int cardId;
 
   @override
-  ConsumerState<_CardDetailDialog> createState() => _CardDetailDialogState();
+  ConsumerState<_CardPanel> createState() => _CardPanelState();
 }
 
-class _CardDetailDialogState extends ConsumerState<_CardDetailDialog> {
+class _CardPanelState extends ConsumerState<_CardPanel> {
+  void _close() => ref.read(_selectedCardProvider.notifier).state = null;
+
   final _commentCtl = TextEditingController();
 
   @override
@@ -1251,10 +1300,12 @@ class _CardDetailDialogState extends ConsumerState<_CardDetailDialog> {
     final repo =
         (board?.effectiveWorkspaceDir ?? board?.workspaceDir ?? '').trim();
 
-    return Dialog(
-      backgroundColor: c.surface,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
+    return Container(
+      width: 360,
+      margin: const EdgeInsets.only(
+          left: AppTokens.s12, right: AppTokens.s24, bottom: AppTokens.s16),
+      child: ScCard(
+        padding: EdgeInsets.zero,
         child: detail.when(
           loading: () => const SizedBox(
               height: 200, child: Center(child: CircularProgressIndicator())),
@@ -1273,45 +1324,19 @@ class _CardDetailDialogState extends ConsumerState<_CardDetailDialog> {
                   padding: const EdgeInsets.fromLTRB(
                       AppTokens.s16, AppTokens.s16, AppTokens.s8, 0),
                   child: Row(children: [
-                    Text('#${card.id}',
-                        style: TextStyle(color: c.textMuted, fontSize: 12)),
+                    if (col != null)
+                      Flexible(
+                          child: ScPill.colored(col.title, _columnColor(col))),
                     const SizedBox(width: AppTokens.s8),
-                    if (col != null) _Tag(col.title),
+                    Text('#${card.id}',
+                        style: scMono(size: 12, color: c.textMuted)),
                     const Spacer(),
-                    FilledButton.icon(
-                      onPressed: () async {
-                        final s = await _prompt(
-                            context.tr('Complete — summary (optional)'));
-                        if (s == null) return;
-                        await api.completeCard(widget.boardId, card.id, s);
-                      },
-                      icon: const Icon(Icons.check, size: 14),
-                      label: Text(context.tr('Complete')),
-                    ),
-                    const SizedBox(width: AppTokens.s4),
-                    if (isBlockedCol)
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          await api.unblockCard(widget.boardId, card.id);
-                        },
-                        icon: const Icon(Icons.play_arrow, size: 14),
-                        label: Text(context.tr('Unblock')),
-                      )
-                    else
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          final r = await _prompt(context.tr('Block — reason'));
-                          if (r == null) return;
-                          await api.blockCard(widget.boardId, card.id, r);
-                        },
-                        icon: const Icon(Icons.block, size: 14,
-                            color: AppTokens.danger),
-                        label: Text(context.tr('Block'),
-                            style: const TextStyle(color: AppTokens.danger)),
-                      ),
-                    IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close, size: 18)),
+                    ScButton.icon(
+                        size: ScButtonSize.sm,
+                        variant: ScButtonVariant.ghost,
+                        tooltip: context.tr('Close'),
+                        onPressed: _close,
+                        icon: Icons.close),
                   ]),
                 ),
                 Flexible(
@@ -1331,9 +1356,8 @@ class _CardDetailDialogState extends ConsumerState<_CardDetailDialog> {
                           const SizedBox(height: AppTokens.s12),
                         ],
                         // properties
-                        Wrap(
-                          spacing: AppTokens.s16,
-                          runSpacing: AppTokens.s8,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _PropDropdown(
                               label: context.tr('Column'),
@@ -1382,8 +1406,11 @@ class _CardDetailDialogState extends ConsumerState<_CardDetailDialog> {
                           style: TextStyle(color: c.textMuted, fontSize: 11),
                         ),
                         const SizedBox(height: AppTokens.s12),
-                        Row(children: [
-                          OutlinedButton.icon(
+                        Wrap(
+                            spacing: AppTokens.s8,
+                            runSpacing: AppTokens.s8,
+                            children: [
+                          ScButton(
                             onPressed: () async {
                               final messenger = ScaffoldMessenger.of(context);
                               messenger.showSnackBar(SnackBar(
@@ -1398,20 +1425,50 @@ class _CardDetailDialogState extends ConsumerState<_CardDetailDialog> {
                                         .tArgs('AI failed: {e}', {'e': e}))));
                               }
                             },
-                            icon: const Icon(Icons.auto_awesome, size: 14),
-                            label: Text(context.tr('Break down (AI)')),
+                            icon: Icons.auto_awesome,
+                            label: context.tr('Break down (AI)'),
                           ),
-                          const Spacer(),
-                          TextButton.icon(
+                          ScButton(
+                            variant: ScButtonVariant.primary,
+                            icon: Icons.check,
+                            label: context.tr('Complete'),
+                            onPressed: () async {
+                              final s = await _prompt(
+                                  context.tr('Complete — summary (optional)'));
+                              if (s == null) return;
+                              await api.completeCard(
+                                  widget.boardId, card.id, s);
+                            },
+                          ),
+                          if (isBlockedCol)
+                            ScButton(
+                              icon: Icons.play_arrow,
+                              label: context.tr('Unblock'),
+                              onPressed: () async {
+                                await api.unblockCard(widget.boardId, card.id);
+                              },
+                            )
+                          else
+                            ScButton(
+                              variant: ScButtonVariant.danger,
+                              icon: Icons.block,
+                              label: context.tr('Block'),
+                              onPressed: () async {
+                                final r =
+                                    await _prompt(context.tr('Block — reason'));
+                                if (r == null) return;
+                                await api.blockCard(
+                                    widget.boardId, card.id, r);
+                              },
+                            ),
+                          ScButton(
+                            variant: ScButtonVariant.danger,
+                            icon: Icons.delete_outline,
+                            label: context.tr('Delete'),
                             onPressed: () async {
                               await api.deleteCard(widget.boardId, card.id);
-                              if (context.mounted) Navigator.pop(context);
+                              if (mounted) _close();
                             },
-                            icon: const Icon(Icons.delete_outline,
-                                size: 14, color: AppTokens.danger),
-                            label: Text(context.tr('Delete'),
-                                style: const TextStyle(
-                                    color: AppTokens.danger)),
                           ),
                         ]),
                         if (d.links.isNotEmpty) ...[
@@ -1464,9 +1521,10 @@ class _CardDetailDialogState extends ConsumerState<_CardDetailDialog> {
                             ),
                           ),
                           const SizedBox(width: AppTokens.s8),
-                          FilledButton(
+                          ScButton(
+                              variant: ScButtonVariant.primary,
                               onPressed: () => _sendComment(api),
-                              child: Text(context.tr('Send'))),
+                              label: context.tr('Send')),
                         ]),
                       ],
                     ),
@@ -1522,7 +1580,7 @@ class _CommentTile extends StatelessWidget {
                   fontWeight: FontWeight.w700)),
           if (m.kind != 'comment') ...[
             const SizedBox(width: AppTokens.s6),
-            _Tag(context.tr(m.kind)),
+            ScPill(context.tr(m.kind)),
           ],
           const Spacer(),
           Text(when, style: TextStyle(color: c.textMuted, fontSize: 10)),
@@ -1549,13 +1607,18 @@ class _PropDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return SizedBox(
-      width: 240,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTokens.s8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: TextStyle(color: c.textMuted, fontSize: 11)),
         DropdownButton<String>(
           value: items.any((e) => e.key == value) ? value : items.first.key,
           isExpanded: true,
+          isDense: true,
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(color: c.textPrimary, fontSize: 13),
           underline: Divider(color: c.border, height: 1),
           items: [
             for (final e in items)
@@ -1593,12 +1656,13 @@ class _PropTextState extends State<_PropText> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return SizedBox(
-      width: 240,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTokens.s8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(widget.label, style: TextStyle(color: c.textMuted, fontSize: 11)),
         TextField(
           controller: _ctl,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
           decoration: const InputDecoration(isDense: true),
           onSubmitted: widget.onSubmit,
           onTapOutside: (_) {
@@ -1624,8 +1688,8 @@ class _AssigneeField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final profiles = ref.watch(workerProfilesProvider);
-    return SizedBox(
-      width: 240,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTokens.s8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(context.tr('Assignee (worker profile)'),
             style: TextStyle(color: c.textMuted, fontSize: 11)),
@@ -1642,6 +1706,11 @@ class _AssigneeField extends ConsumerWidget {
             return DropdownButton<String>(
               value: options.contains(value) ? value : _defaultKey,
               isExpanded: true,
+              isDense: true,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: c.textPrimary, fontSize: 13),
               underline: Divider(color: c.border, height: 1),
               items: [
                 for (final o in options)

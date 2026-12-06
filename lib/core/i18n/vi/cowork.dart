@@ -3,6 +3,7 @@
 /// other screens ("Save", "Cancel", "Enabled", "Refresh", "Copy"…) live in
 /// their own maps and are not repeated here.
 const Map<String, String> viCowork = {
+  'Team templates': 'Mẫu team',
   'Ask it to work on its own git branch (worktree)':
       'Yêu cầu làm trên nhánh git riêng (worktree)',
   'Assignee':

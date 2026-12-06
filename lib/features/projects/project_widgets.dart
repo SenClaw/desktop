@@ -11,6 +11,7 @@ import '../../core/i18n/l10n.dart';
 import '../../core/transport/api_client.dart';
 import '../../models/project.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import 'projects_provider.dart';
 
 /// The project's name for a label, or its id while the list has not loaded.
@@ -294,10 +295,10 @@ class _ProjectRootFieldState extends ConsumerState<ProjectRootField> {
             ),
           ),
           const SizedBox(width: AppTokens.s8),
-          OutlinedButton.icon(
+          ScButton(
             onPressed: _browse,
-            icon: const Icon(Icons.folder_open, size: 16),
-            label: Text(context.tr('Browse…')),
+            icon: Icons.folder_open,
+            label: context.tr('Browse…'),
           ),
         ]),
         const SizedBox(height: AppTokens.s4),
@@ -430,5 +431,51 @@ class FactsWriteField extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+
+/// Cards laid out in equal-width columns (as many as fit [minWidth]), each row
+/// as tall as its tallest card. The card grids of Projects, Boards and Teams.
+class CardGrid extends StatelessWidget {
+  const CardGrid({
+    super.key,
+    required this.children,
+    this.minWidth = 320,
+    this.spacing = 16,
+  });
+  final List<Widget> children;
+  final double minWidth;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final cols = ((box.maxWidth + spacing) / (minWidth + spacing))
+          .floor()
+          .clamp(1, 6);
+      final w = (box.maxWidth - spacing * (cols - 1)) / cols;
+      final rows = <Widget>[];
+      for (var i = 0; i < children.length; i += cols) {
+        final slice = children.skip(i).take(cols).toList();
+        rows.add(Padding(
+          padding: EdgeInsets.only(top: i == 0 ? 0 : spacing),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var j = 0; j < cols; j++) ...[
+                  if (j > 0) SizedBox(width: spacing),
+                  SizedBox(
+                      width: w,
+                      child: j < slice.length ? slice[j] : const SizedBox()),
+                ],
+              ],
+            ),
+          ),
+        ));
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+    });
   }
 }

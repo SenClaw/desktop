@@ -12,7 +12,7 @@ import '../../core/i18n/l10n.dart';
 import '../../models/project.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/refresh_on_mount.dart';
-import '../../widgets/section_scaffold.dart';
+import '../../widgets/ui/ui.dart';
 import 'project_boards_tab.dart';
 import 'project_chats_tab.dart';
 import 'project_context_tab.dart';
@@ -55,83 +55,117 @@ class _ProjectListView extends ConsumerWidget {
     final c = context.colors;
     final projects = ref.watch(projectsProvider);
     final showArchived = ref.watch(showArchivedProjectsProvider);
-    return SectionScaffold(
-      title: context.tr('Projects'),
-      subtitle: context.tr(
-        'A folder your sessions and boards work in, with a context and facts of its own',
+    final bar = Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppTokens.s24, AppTokens.s16, AppTokens.s24, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              context.tr(
+                'A folder your sessions and boards work in, with a context and facts of its own',
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: c.textSecondary, fontSize: 13),
+            ),
+          ),
+          const SizedBox(width: AppTokens.s12),
+          InkWell(
+            onTap: () => ref.read(showArchivedProjectsProvider.notifier).state =
+                !showArchived,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Transform.scale(
+                    scale: 0.8,
+                    child: Switch(
+                      value: showArchived,
+                      onChanged: (v) => ref
+                          .read(showArchivedProjectsProvider.notifier)
+                          .state = v,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppTokens.s8),
+                Text(
+                  context.tr('Show archived'),
+                  style: TextStyle(color: c.textSecondary, fontSize: 12.5),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppTokens.s8),
+          ScButton.icon(
+            icon: Icons.refresh,
+            tooltip: context.tr('Refresh'),
+            onPressed: () => ref.invalidate(projectsProvider),
+          ),
+          const SizedBox(width: AppTokens.s8),
+          ScButton(
+            label: context.tr('New project'),
+            icon: Icons.add,
+            variant: ScButtonVariant.primary,
+            onPressed: () => _create(context, ref),
+          ),
+        ],
       ),
-      actions: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              context.tr('Show archived'),
-              style: TextStyle(color: c.textSecondary, fontSize: 12),
-            ),
-            const SizedBox(width: AppTokens.s4),
-            Switch(
-              value: showArchived,
-              onChanged: (v) =>
-                  ref.read(showArchivedProjectsProvider.notifier).state = v,
-            ),
-          ],
-        ),
-        const SizedBox(width: AppTokens.s4),
-        IconButton(
-          tooltip: context.tr('Refresh'),
-          icon: const Icon(Icons.refresh, size: 18),
-          onPressed: () => ref.invalidate(projectsProvider),
-        ),
-        const SizedBox(width: AppTokens.s4),
-        FilledButton.icon(
-          onPressed: () => _create(context, ref),
-          icon: const Icon(Icons.add, size: 16),
-          label: Text(context.tr('New project')),
-        ),
-      ],
-      body: projects.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                context.trArgs('Load failed: {error}', {
-                  'error': projectErrorText(context, e),
-                }),
-                style: TextStyle(color: c.textMuted),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        bar,
+        Expanded(
+          child: projects.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    context.trArgs('Load failed: {error}', {
+                      'error': projectErrorText(context, e),
+                    }),
+                    style: TextStyle(color: c.textMuted),
+                  ),
+                  const SizedBox(height: AppTokens.s8),
+                  ScButton(
+                    label: context.tr('Refresh'),
+                    onPressed: () => ref.invalidate(projectsProvider),
+                  ),
+                ],
               ),
-              const SizedBox(height: AppTokens.s8),
-              TextButton(
-                onPressed: () => ref.invalidate(projectsProvider),
-                child: Text(context.tr('Refresh')),
-              ),
-            ],
+            ),
+            data: (all) {
+              final list = showArchived
+                  ? all
+                  : all.where((p) => !p.archived).toList();
+              if (list.isEmpty) {
+                return _Empty(
+                  hasArchived: all.any((p) => p.archived),
+                  onCreate: () => _create(context, ref),
+                );
+              }
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(AppTokens.s24),
+                child: CardGrid(
+                  children: [
+                    for (final p in list) _ProjectTile(project: p),
+                    ScAddCard(
+                      label: '+ ${context.tr('New project from a folder')}',
+                      minHeight: 150,
+                      onTap: () => _create(context, ref),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
-        data: (all) {
-          final list = showArchived
-              ? all
-              : all.where((p) => !p.archived).toList();
-          if (list.isEmpty) {
-            return _Empty(
-              hasArchived: all.any((p) => p.archived),
-              onCreate: () => _create(context, ref),
-            );
-          }
-          return GridView.builder(
-            padding: const EdgeInsets.all(AppTokens.s24),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 360,
-              mainAxisExtent: 148,
-              crossAxisSpacing: AppTokens.s16,
-              mainAxisSpacing: AppTokens.s16,
-            ),
-            itemCount: list.length,
-            itemBuilder: (_, i) => _ProjectTile(project: list[i]),
-          );
-        },
-      ),
+      ],
     );
   }
 }
@@ -167,10 +201,11 @@ class _Empty extends StatelessWidget {
             style: TextStyle(color: c.textMuted, fontSize: 12),
           ),
           const SizedBox(height: AppTokens.s16),
-          FilledButton.icon(
+          ScButton(
+            label: context.tr('New project'),
+            icon: Icons.add,
+            variant: ScButtonVariant.primary,
             onPressed: onCreate,
-            icon: const Icon(Icons.add, size: 16),
-            label: Text(context.tr('New project')),
           ),
         ],
       ),
@@ -186,107 +221,68 @@ class _ProjectTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final p = project;
-    final tint = p.archived ? c.textMuted : c.accent;
-    Widget chip(String text, {Color? color}) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        border: Border.all(
-          color: (color ?? c.textMuted).withValues(alpha: 0.5),
-        ),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(color: color ?? c.textMuted, fontSize: 11),
-      ),
-    );
-    return Material(
-      color: c.surface,
-      borderRadius: BorderRadius.circular(AppTokens.rLg),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-        onTap: () => ref.read(openProjectProvider.notifier).state = p.id,
-        child: Container(
-          padding: const EdgeInsets.all(AppTokens.s16),
-          decoration: BoxDecoration(
-            border: Border.all(color: c.border),
-            borderRadius: BorderRadius.circular(AppTokens.rLg),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return ScCard(
+      onTap: () => ref.read(openProjectProvider.notifier).state = p.id,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: tint.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(AppTokens.rMd),
+              ScLetterIcon(p.name, size: 36),
+              const SizedBox(width: AppTokens.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      p.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: p.archived ? c.textMuted : c.textPrimary,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    child: Icon(
-                      Icons.folder_special_outlined,
-                      size: 20,
-                      color: tint,
+                    Text(
+                      p.root,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: scMono(size: 11.5, color: c.textMuted),
                     ),
-                  ),
-                  const SizedBox(width: AppTokens.s12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          p.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: p.archived ? c.textMuted : c.textPrimary,
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          p.root,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: c.textMuted,
-                            fontSize: 11.5,
-                            fontFamily: AppTokens.fontMono,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (p.description.isNotEmpty) ...[
-                const SizedBox(height: AppTokens.s8),
-                Text(
-                  p.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: c.textSecondary, fontSize: 12.5),
+                  ],
                 ),
-              ],
-              const Spacer(),
-              Wrap(
-                spacing: AppTokens.s4,
-                runSpacing: AppTokens.s4,
-                children: [
-                  if (!p.rootExists)
-                    chip(
-                      context.tr('Folder missing'),
-                      color: AppTokens.warning,
-                    ),
-                  if (p.archived) chip(context.tr('Archived')),
-                  chip(context.trArgs('{n} sessions', {'n': p.chatCount})),
-                ],
               ),
+              if (p.isGit) ...[
+                const SizedBox(width: AppTokens.s8),
+                const ScPill('git', tone: ScTone.cyan),
+              ],
+              if (!p.rootExists) ...[
+                const SizedBox(width: AppTokens.s8),
+                ScPill(context.tr('Folder missing'), tone: ScTone.warning),
+              ],
             ],
           ),
-        ),
+          if (p.description.isNotEmpty) ...[
+            const SizedBox(height: AppTokens.s12),
+            Text(
+              p.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: c.textSecondary, fontSize: 12.5),
+            ),
+          ],
+          const SizedBox(height: AppTokens.s12),
+          Wrap(
+            spacing: AppTokens.s8,
+            runSpacing: AppTokens.s4,
+            children: [
+              if (p.archived) ScPill(context.tr('Archived')),
+              ScPill(context.trArgs('{n} sessions', {'n': p.chatCount})),
+              if (p.hasClaudeMd) const ScPill('CLAUDE.md'),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -336,9 +332,9 @@ class ProjectDetailView extends ConsumerWidget {
                 style: TextStyle(color: c.textMuted),
               ),
               const SizedBox(height: AppTokens.s8),
-              TextButton(
+              ScButton(
                 onPressed: back,
-                child: Text(context.tr('Back to projects')),
+                label: context.tr('Back to projects'),
               ),
             ],
           ),
@@ -365,9 +361,7 @@ class _ProjectHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final p = project;
-    final tint = p != null && p.archived ? c.textMuted : c.accent;
     final name = p?.name ?? context.tr('Project');
-    final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppTokens.s24,
@@ -379,29 +373,13 @@ class _ProjectHeader extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          IconButton(
+          ScButton.icon(
+            icon: Icons.arrow_back,
             tooltip: context.tr('Back to projects'),
-            icon: const Icon(Icons.arrow_back, size: 18),
             onPressed: onBack,
           ),
-          const SizedBox(width: AppTokens.s8),
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: tint.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(AppTokens.rMd),
-            ),
-            child: Text(
-              initial,
-              style: TextStyle(
-                color: tint,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
+          const SizedBox(width: AppTokens.s12),
+          ScLetterIcon(name, size: 40),
           const SizedBox(width: AppTokens.s12),
           Expanded(
             child: Column(
@@ -424,24 +402,7 @@ class _ProjectHeader extends ConsumerWidget {
                     ),
                     if (p != null && p.isGit) ...[
                       const SizedBox(width: AppTokens.s8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.surfaceAlt,
-                          borderRadius: BorderRadius.circular(AppTokens.rSm),
-                        ),
-                        child: Text(
-                          'git',
-                          style: TextStyle(
-                            color: c.textSecondary,
-                            fontSize: 11,
-                            fontFamily: AppTokens.fontMono,
-                          ),
-                        ),
-                      ),
+                      const ScPill('git', tone: ScTone.cyan, mono: true),
                     ],
                   ],
                 ),
@@ -450,28 +411,21 @@ class _ProjectHeader extends ConsumerWidget {
                     p.root,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: c.textMuted,
-                      fontSize: 12,
-                      fontFamily: AppTokens.fontMono,
-                    ),
+                    style: scMono(size: 12, color: c.textMuted),
                   ),
               ],
             ),
           ),
           const SizedBox(width: AppTokens.s16),
-          IconButton(
-            tooltip: context.tr('Refresh'),
-            icon: const Icon(Icons.refresh, size: 18),
-            onPressed: onRefresh,
-          ),
-          const SizedBox(width: AppTokens.s4),
-          FilledButton.icon(
+          ScButton(label: context.tr('Refresh'), onPressed: onRefresh),
+          const SizedBox(width: AppTokens.s8),
+          ScButton(
+            label: context.tr('Session in project'),
+            icon: Icons.add,
+            variant: ScButtonVariant.primary,
             onPressed: p == null || p.archived
                 ? null
                 : () => startSessionInProject(context, ref, p),
-            icon: const Icon(Icons.add, size: 16),
-            label: Text(context.tr('Session in project')),
           ),
         ],
       ),
@@ -532,9 +486,6 @@ class _DetailBodyState extends State<_DetailBody>
           unselectedLabelStyle: const TextStyle(fontSize: 13),
           tabs: [
             Tab(text: context.tr('Overview')),
-            Tab(text: context.tr('Context')),
-            Tab(text: context.tr('Project facts')),
-            Tab(text: context.tr('Boards')),
             Tab(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -548,6 +499,9 @@ class _DetailBodyState extends State<_DetailBody>
                 ],
               ),
             ),
+            Tab(text: context.tr('Boards')),
+            Tab(text: context.tr('Context')),
+            Tab(text: context.tr('Project facts')),
           ],
         ),
         Divider(height: 1, color: c.border),
@@ -561,10 +515,10 @@ class _DetailBodyState extends State<_DetailBody>
                 project: p,
                 onOpenTab: (i) => _tabs.animateTo(i),
               ),
+              ProjectChatsTab(project: p),
+              ProjectBoardsTab(project: p),
               ProjectContextTab(project: p),
               ProjectFactsTab(project: p),
-              ProjectBoardsTab(project: p),
-              ProjectChatsTab(project: p),
             ],
           ),
         ),

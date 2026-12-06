@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/i18n/l10n.dart';
 import '../../models/project.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import '../cognitive/facts_panel.dart' show FactRow, MemoryFact;
 import 'project_widgets.dart';
 import 'projects_provider.dart';
@@ -205,9 +206,9 @@ class _ProjectFactsTabState extends ConsumerState<ProjectFactsTab>
               if (total != null)
                 Text(context.trArgs('{n} facts', {'n': total}),
                     style: TextStyle(color: c.textMuted, fontSize: 12.5)),
-              IconButton(
+              ScButton.icon(
                 tooltip: context.tr('Refresh'),
-                icon: const Icon(Icons.refresh, size: 18),
+                icon: Icons.refresh,
                 onPressed: () => ref.invalidate(projectFactsProvider),
               ),
             ],
@@ -301,15 +302,11 @@ class _ProjectFactsTabState extends ConsumerState<ProjectFactsTab>
               ),
             ),
             const Spacer(),
-            FilledButton.icon(
+            ScButton(
+              variant: ScButtonVariant.primary,
               onPressed: _busy || _len == 0 ? null : _add,
-              icon: _busy
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.add, size: 16),
-              label: Text(context.tr('Add fact')),
+              icon: Icons.add,
+              label: context.tr('Add fact'),
             ),
           ]),
           if (_error != null)

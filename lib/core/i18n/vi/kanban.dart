@@ -5,6 +5,9 @@ const Map<String, String> viKanban = {
   'Task board — agents work the Ready column':
       'Bảng tác vụ — agent nhận việc ở cột Ready',
   'AI board': 'Bảng AI',
+  'Search boards…': 'Tìm bảng…',
+  'New board from a template': 'Bảng mới từ mẫu',
+  '{d}/{t} done': '{d}/{t} xong',
   'New board': 'Bảng mới',
   'No boards yet': 'Chưa có bảng nào',
   'Create a board, or let AI plan one from a goal.':

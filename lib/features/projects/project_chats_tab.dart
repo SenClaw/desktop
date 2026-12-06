@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/i18n/l10n.dart';
 import '../../models/project.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import '../chat/agents_provider.dart' show selectedJidProvider;
 import '../chat/new_chat_dialog.dart' show showNewChatProvider;
 import 'project_widgets.dart';
@@ -35,7 +36,10 @@ class ProjectChatsTab extends ConsumerWidget {
                   style: TextStyle(color: c.textMuted, fontSize: 12.5)),
             ),
             const SizedBox(width: AppTokens.s12),
-            FilledButton.icon(
+            ScButton(
+              variant: ScButtonVariant.primary,
+              icon: Icons.add,
+              label: context.tr('New session here'),
               onPressed: project.archived
                   ? null
                   : () {
@@ -44,8 +48,6 @@ class ProjectChatsTab extends ConsumerWidget {
                       ref.read(showNewChatProvider.notifier).state = true;
                       context.go('/chat');
                     },
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(context.tr('New session here')),
             ),
           ]),
           if (project.archived)

@@ -5,21 +5,9 @@ import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/refresh_on_mount.dart';
 import '../settings/entity_providers.dart' show toolRulesProvider, ToolRule;
-import 'cowork_panel.dart' show CoworkPanel;
-import 'widgets_panel.dart'
-    show
-        WidgetsManagePanel,
-        widgetCatalogProvider,
-        flowDefaultsProvider,
-        installedAppIdsProvider;
 import 'kits_panel.dart' show KitsPanel, kitsProvider;
 import 'patterns_panel.dart' show PatternsPanel, patternsProvider;
 import 'sandbox_panel.dart' show SandboxPanel;
-import '../kanban/kanban_templates_panel.dart' show KanbanTemplatesPanel;
-import '../settings/settings_screen.dart' show SpaceAppsSection;
-import '../cognitive/cognitive_screen.dart' show CognitiveScreen;
-import '../workflow/workflow_panel.dart' show WorkflowPanel;
-import '../space/space_screen.dart' show SchedulesPanel;
 import 'skill_history_dialog.dart' show showSkillHistory, shadowedName;
 
 // ── Models ──────────────────────────────────────────────────────────────────
@@ -384,24 +372,26 @@ const _hookEvents = [
   return (const Color(0xFF6B7280), '');
 }
 
-const _pluginsSections = [
-  ('skills', 'Skills', Icons.bolt_outlined),
-  ('subagents', 'Subagents', Icons.smart_toy_outlined),
-  ('mcp', 'MCP servers', Icons.dns_outlined),
-  ('alias', 'Alias', Icons.sell_outlined),
-  ('hooks', 'Hooks', Icons.webhook_outlined),
-  ('code', 'Code', Icons.code),
-  ('apps', 'Space Apps', Icons.apps_outlined),
-  ('widgets', 'Widget', Icons.widgets_outlined),
-  ('sandbox', 'Sandbox', Icons.science_outlined),
-  ('kanban', 'Kanban', Icons.view_kanban_outlined),
-  ('cowork', 'Cowork', Icons.groups_outlined),
-  ('schedules', 'Schedules', Icons.schedule_outlined),
-  ('workflow', 'Workflow', Icons.account_tree_outlined),
-  ('memory', 'Knowledge', Icons.hub_outlined),
-  ('kits', 'Kits', Icons.card_giftcard_outlined),
-  ('patterns', 'Patterns', Icons.article_outlined),
-  ('marketplace', 'Marketplace', Icons.store_outlined),
+/// Extensions: only what extends what an agent can do. Kanban/Cowork moved to
+/// Projects, Schedules/Workflow to Automations, Knowledge to Space, Space
+/// Apps/Widget to Apps; Code + Sandbox became one "Code execution" section.
+/// Each group is (heading or null, sections).
+const _pluginsGroups = <(String?, List<(String, String, IconData)>)>[
+  (null, [('marketplace', 'Discover', Icons.store_outlined)]),
+  ('Capabilities', [
+    ('skills', 'Skills', Icons.bolt_outlined),
+    ('subagents', 'Subagents', Icons.smart_toy_outlined),
+    ('mcp', 'MCP servers', Icons.dns_outlined),
+    ('code', 'Code execution', Icons.code),
+  ]),
+  ('Customize', [
+    ('hooks', 'Hooks', Icons.webhook_outlined),
+    ('alias', 'Aliases', Icons.sell_outlined),
+    ('patterns', 'Patterns', Icons.article_outlined),
+  ]),
+  ('Bundles', [
+    ('kits', 'Kits', Icons.card_giftcard_outlined),
+  ]),
 ];
 
 /// Public so other screens (e.g. the new-session Workflow tab) can deep-link
@@ -480,20 +470,33 @@ class PluginsScreen extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(AppTokens.s16,
                       AppTokens.s8, AppTokens.s16, AppTokens.s12),
-                  child: Text(context.tr('Plugins'),
+                  child: Text(context.tr('Extensions'),
                       style: TextStyle(
                           color: c.textPrimary,
                           fontSize: 16,
                           fontWeight: FontWeight.w700)),
                 ),
-                for (final (key, label, icon) in _pluginsSections)
-                  _NavItem(
-                    icon: icon,
-                    label: context.tr(label),
-                    active: section == key,
-                    onTap: () =>
-                        ref.read(pluginsSectionProvider.notifier).state = key,
-                  ),
+                for (final (heading, items) in _pluginsGroups) ...[
+                  if (heading != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AppTokens.s16,
+                          AppTokens.s12, AppTokens.s16, AppTokens.s4),
+                      child: Text(context.tr(heading).toUpperCase(),
+                          style: TextStyle(
+                              color: c.textMuted,
+                              fontSize: 10.5,
+                              letterSpacing: 0.6,
+                              fontWeight: FontWeight.w600)),
+                    ),
+                  for (final (key, label, icon) in items)
+                    _NavItem(
+                      icon: icon,
+                      label: context.tr(label),
+                      active: section == key,
+                      onTap: () =>
+                          ref.read(pluginsSectionProvider.notifier).state = key,
+                    ),
+                ],
               ],
             ),
           ),
@@ -519,25 +522,7 @@ class PluginsScreen extends ConsumerWidget {
                 key: const ValueKey('hooks'),
                 providers: [hooksProvider],
                 child: const _HooksTab()),
-            'code' => RefreshOnMount(
-                key: const ValueKey('code'),
-                providers: [codeArtifactsProvider],
-                child: const _CodeTab()),
-            'apps' => const SpaceAppsSection(),
-            'widgets' => RefreshOnMount(
-                key: const ValueKey('widgets'),
-                providers: [
-                  widgetCatalogProvider,
-                  flowDefaultsProvider,
-                  installedAppIdsProvider,
-                ],
-                child: const WidgetsManagePanel()),
-            'sandbox' => const SandboxPanel(key: ValueKey('sandbox')),
-            'kanban' => const KanbanTemplatesPanel(),
-            'cowork' => const CoworkPanel(),
-            'schedules' => const SchedulesPanel(),
-            'workflow' => const WorkflowPanel(),
-            'memory' => const CognitiveScreen(),
+            'code' => const _CodeExecution(),
             'kits' => RefreshOnMount(
                 key: const ValueKey('kits'),
                 providers: [kitsProvider],
@@ -557,6 +542,49 @@ class PluginsScreen extends ConsumerWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+/// Code execution: what the code executor can run (Code) and the sandbox that
+/// confines it (Sandbox), one section with two tabs.
+class _CodeExecution extends StatelessWidget {
+  const _CodeExecution();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            decoration:
+                BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
+            child: TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              tabs: [
+                Tab(text: context.tr('Code')),
+                Tab(text: context.tr('Sandbox')),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                RefreshOnMount(
+                    key: const ValueKey('code'),
+                    providers: [codeArtifactsProvider],
+                    child: const _CodeTab()),
+                const SandboxPanel(key: ValueKey('sandbox')),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

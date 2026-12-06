@@ -12,7 +12,6 @@ import '../../core/i18n/l10n.dart';
 import '../../models/workflow_models.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app_markdown.dart';
-import '../plugins/plugins_screen.dart' show pluginsSectionProvider;
 import 'workflow_providers.dart';
 import 'workflow_run_dialog.dart';
 
@@ -261,11 +260,8 @@ class _WorkflowRunsScreenState extends ConsumerState<WorkflowRunsScreen> {
                       IconButton(
                         tooltip: context.tr('Workflow templates'),
                         icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                        onPressed: () {
-                          ref.read(pluginsSectionProvider.notifier).state =
-                              'workflow';
-                          context.go('/plugins');
-                        },
+                        onPressed: () =>
+                            context.go('/automations?tab=workflows'),
                       ),
                       Text(context.tr('Workflow runs'),
                           style: TextStyle(

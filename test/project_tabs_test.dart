@@ -414,7 +414,7 @@ void main() {
 
       await tester.tap(find.text('Roadmap'));
       await tester.pumpAndSettle();
-      expect(h.location, '/kanban');
+      expect(h.location, '/projects?tab=boards');
     });
 
     testWidgets('a new board from the page is created in the project',
@@ -431,7 +431,7 @@ void main() {
           h.api.calls('POST').firstWhere((c) => c.path == '/api/kanban/boards');
       expect((post.body as Map)['project_id'], 'prj_aaaa0001');
       expect((post.body as Map).containsKey('workspace_dir'), isFalse);
-      expect(h.location, '/kanban');
+      expect(h.location, '/projects?tab=boards');
     });
 
     testWidgets('sessions list the project’s chats and open one',

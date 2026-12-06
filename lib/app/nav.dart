@@ -1,40 +1,45 @@
 import 'package:flutter/material.dart';
 
 /// One entry in the left icon rail. Order here defines the rail order.
+///
+/// The rail has two groups. The top one is where you work: Home, Chat,
+/// Projects, Space, Apps, Automations. The foot holds what you check on or
+/// configure: Extensions, then the Status dot and Settings, which `AppShell`
+/// draws itself.
 class NavSection {
   final String path;
   final String label;
   final IconData icon;
-  const NavSection(this.path, this.label, this.icon);
+
+  /// Other route prefixes that light this item up — screens reached from it
+  /// that keep a route of their own (a cowork team's board, workflow runs).
+  final List<String> alsoActiveOn;
+  const NavSection(this.path, this.label, this.icon,
+      {this.alsoActiveOn = const []});
+
+  bool isActive(String location) =>
+      location.startsWith(path) || alsoActiveOn.any(location.startsWith);
 }
 
 const navSections = <NavSection>[
-  NavSection('/dashboard', 'Dashboard', Icons.dashboard_outlined),
+  NavSection('/dashboard', 'Home', Icons.home_outlined),
   NavSection('/chat', 'Chat', Icons.forum_outlined),
+  // A project's folder, context and facts are what its sessions, boards and
+  // teams share, so all three live under it.
+  NavSection('/projects', 'Projects', Icons.folder_special_outlined,
+      alsoActiveOn: ['/cowork']),
+  NavSection('/space', 'Space', Icons.auto_stories_outlined),
   NavSection('/apps', 'Apps', Icons.apps_outlined),
-  // A project's folder, context and facts are what its sessions and boards share,
-  // so it sits right before the boards.
-  NavSection('/projects', 'Projects', Icons.folder_special_outlined),
-  NavSection('/kanban', 'Kanban', Icons.view_kanban_outlined),
-  NavSection('/notes', 'Notes', Icons.sticky_note_2_outlined),
-  NavSection('/calendar', 'Calendar', Icons.calendar_month_outlined),
-  NavSection('/wiki', 'Wiki', Icons.menu_book_outlined),
-  NavSection('/plugins', 'Plugins', Icons.extension_outlined),
-  // Autonomous work the daemon runs by itself. Sits with Plugins/Settings at the
-  // bottom rather than up with Calendar: it is something you check on, not
-  // something you work in. It is NOT a Settings sub-section — a background task
-  // is live state, not configuration.
-  //
-  // Not a moon: Settings → Appearance already uses `dark_mode_outlined` (moon)
-  // for the Dark theme, and this item sits right next to the Settings gear, so a
-  // moon here reads as a theme toggle. `brightness_auto_outlined` (the "A"
-  // badge) is taken by the System theme for the same reason — avoid that whole
-  // family.
-  NavSection('/background', 'Background', Icons.pending_actions),
-  // Dataset-generation jobs. Also something you check on rather than work in.
-  NavSection('/datagen', 'Datagen', Icons.science_outlined),
-  // Token accounting. Sits with Background/Settings: it is something you
-  // check on (spend), not something you work in.
-  NavSection('/usage', 'Usage', Icons.bar_chart_outlined),
-  NavSection('/settings', 'Settings', Icons.settings_outlined),
+  // Everything the daemon runs by itself. Not a moon or the "A" badge: those
+  // are the Dark / System themes in Settings → Appearance.
+  NavSection('/automations', 'Automations', Icons.pending_actions,
+      alsoActiveOn: ['/workflow-runs']),
 ];
+
+/// The foot of the rail, above the Status dot and Settings.
+const navFooterSections = <NavSection>[
+  NavSection('/extensions', 'Extensions', Icons.extension_outlined),
+];
+
+/// Settings is drawn last, under the Status dot.
+const navSettings = NavSection('/settings', 'Settings', Icons.settings_outlined);

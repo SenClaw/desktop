@@ -54,8 +54,13 @@ class AppShell extends ConsumerWidget {
                     // when active.
                     Consumer(builder: (context, ref, _) {
                       final active = ref.watch(runningAppsProvider).active;
-                      final show =
-                          location.startsWith('/apps') && active != null;
+                      // Only over the Apps launcher, not its Widgets/Manage tabs.
+                      final tab = GoRouterState.of(context)
+                          .uri
+                          .queryParameters['tab'];
+                      final show = location.startsWith('/apps') &&
+                          (tab == null || tab == 'launcher') &&
+                          active != null;
                       return Offstage(
                         offstage: !show,
                         child: const RunningAppsLayer(),
@@ -125,6 +130,14 @@ class _NavRail extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    // Programs an agent left running show on the Automations item.
+    final running = ref.watch(bgRunningCountProvider);
+    Widget item(NavSection s) => _RailItem(
+          section: s,
+          active: s.isActive(location),
+          badge: s.path == '/automations' ? running : 0,
+          onTap: () => context.go(s.path),
+        );
     return Container(
       width: AppTokens.railWidth,
       color: c.sidebar,
@@ -132,28 +145,18 @@ class _NavRail extends ConsumerWidget {
         children: [
           const SizedBox(height: AppTokens.s16),
           _Logo(),
-          const SizedBox(height: AppTokens.s16),
+          const SizedBox(height: AppTokens.s12),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: AppTokens.s8),
-              children: [
-                for (final s in navSections)
-                  _RailItem(
-                    section: s,
-                    active: location.startsWith(s.path),
-                    // Programs an agent left running show on the Background item.
-                    badge: s.path == '/background'
-                        ? ref.watch(bgRunningCountProvider)
-                        : 0,
-                    onTap: () => context.go(s.path),
-                  ),
-              ],
+              padding: const EdgeInsets.symmetric(vertical: AppTokens.s4),
+              children: [for (final s in navSections) item(s)],
             ),
           ),
+          for (final s in navFooterSections) item(s),
           // Global notifications bell — discoverable from every screen.
           const NotificationsBell(),
-          const SizedBox(height: AppTokens.s4),
-          const _ConnectionDot(),
+          _StatusItem(active: location.startsWith('/status')),
+          item(navSettings),
           const SizedBox(height: AppTokens.s4),
           const _VersionLabel(),
           const SizedBox(height: AppTokens.s12),
@@ -240,42 +243,86 @@ class _RailItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Tooltip(
-      message: context.tr(section.label),
-      preferBelow: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s12,
-          vertical: AppTokens.s4,
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppTokens.rMd),
-          onTap: onTap,
-          child: Container(
-            height: 40,
-            decoration: BoxDecoration(
-              color: active ? c.accentSoft : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppTokens.rMd),
-            ),
-            alignment: Alignment.center,
-            child: Badge(
-              isLabelVisible: badge > 0,
-              label: Text('$badge'),
-              child: Icon(
-                section.icon,
-                size: 20,
-                color: active ? c.accent : c.textMuted,
-              ),
-            ),
-          ),
-        ),
+    return _RailButton(
+      label: context.tr(section.label),
+      active: active,
+      onTap: onTap,
+      child: Badge(
+        isLabelVisible: badge > 0,
+        label: Text('$badge'),
+        child: Icon(section.icon,
+            size: 20, color: active ? c.accent : c.textMuted),
       ),
     );
   }
 }
 
-class _ConnectionDot extends ConsumerWidget {
-  const _ConnectionDot();
+/// Icon over a short label — the shape every rail destination shares.
+class _RailButton extends StatelessWidget {
+  const _RailButton({
+    required this.label,
+    required this.active,
+    required this.onTap,
+    required this.child,
+    this.tooltip,
+  });
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+  final Widget child;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final button = Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.s6, vertical: AppTokens.s2),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppTokens.rMd),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: AppTokens.s6),
+          decoration: BoxDecoration(
+            color: active ? c.accentSoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppTokens.rMd),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(height: 22, child: Center(child: child)),
+              const SizedBox(height: 2),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: active ? c.accent : c.textMuted,
+                      fontSize: 10,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return tooltip == null
+        ? button
+        : Tooltip(message: tooltip!, preferBelow: false, child: button);
+  }
+}
+
+/// The daemon connection dot, labelled Status: opens the Status page (daemon,
+/// ports, logs, usage), which works even while the daemon is down.
+class _StatusItem extends ConsumerWidget {
+  const _StatusItem({required this.active});
+  final bool active;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -285,25 +332,21 @@ class _ConnectionDot extends ConsumerWidget {
       WsStatus.connecting => (AppTokens.warning, 'Connecting…'),
       WsStatus.disconnected => (AppTokens.danger, 'Offline'),
     };
-    return Tooltip(
-      message: context.trArgs(
-          'Daemon: {status} · open Diagnostics', {'status': context.tr(label)}),
-      child: InkWell(
-        onTap: () => context.go('/diagnostics'),
-        customBorder: const CircleBorder(),
-        child: Padding(
-          padding: const EdgeInsets.all(AppTokens.s8),
-          child: Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 6),
-              ],
-            ),
-          ),
+    return _RailButton(
+      label: context.tr('Status'),
+      active: active,
+      tooltip: context.trArgs(
+          'Daemon: {status} · open Status', {'status': context.tr(label)}),
+      onTap: () => context.go('/status'),
+      child: Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 6),
+          ],
         ),
       ),
     );

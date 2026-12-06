@@ -321,6 +321,7 @@ class _BoardView extends ConsumerWidget {
         : ref.watch(projectNamesProvider)[board!.projectId] ?? board.projectId;
 
     return SectionScaffold(
+      keepTitleInHub: true,
       title: board?.title ?? context.tr('Board'),
       subtitle: projectName != null
           ? (ws.isEmpty

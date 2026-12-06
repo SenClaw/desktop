@@ -41,7 +41,7 @@ class AppTokens {
   static const double controlHeight = 32;
 
   // ── Layout ─────────────────────────────────────────────────────────────
-  static const double railWidth = 64;
+  static const double railWidth = 72;
   static const double sidebarWidth = 264;
   static const double dockMinWidth = 320;
   static const double titleBarHeight = 38;

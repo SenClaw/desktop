@@ -44,7 +44,7 @@ Future<ProjectsHarness> pumpProjects(
   if (open != null) container.read(openProjectProvider.notifier).state = open;
   final router = GoRouter(routes: [
     GoRoute(path: '/', builder: (_, _) => const Scaffold(body: ProjectsScreen())),
-    GoRoute(path: '/kanban', builder: (_, _) => const Text('kanban page')),
+    GoRoute(path: '/projects', builder: (_, _) => const Text('kanban page')),
     GoRoute(path: '/chat', builder: (_, _) => const Text('chat page')),
   ]);
   await tester.pumpWidget(UncontrolledProviderScope(

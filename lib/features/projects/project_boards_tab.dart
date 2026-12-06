@@ -45,7 +45,7 @@ class ProjectBoardsTab extends ConsumerWidget {
                       if (!context.mounted) return;
                       // The dialog opens the board it made.
                       if (ref.read(openBoardProvider) != before) {
-                        context.go('/kanban');
+                        context.go('/projects?tab=boards');
                       }
                     },
               icon: const Icon(Icons.add, size: 16),
@@ -116,7 +116,7 @@ class _BoardTile extends ConsumerWidget {
           style: TextStyle(color: c.textMuted, fontSize: 12)),
       onTap: () {
         ref.read(openBoardProvider.notifier).state = board.id;
-        context.go('/kanban');
+        context.go('/projects?tab=boards');
       },
     );
   }

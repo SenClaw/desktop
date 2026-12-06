@@ -2,7 +2,22 @@ import 'package:flutter/material.dart';
 import '../core/i18n/l10n.dart';
 import '../theme/tokens.dart';
 
+/// Marks a subtree as hosted inside a hub page's tab (`lib/app/hub_page.dart`).
+/// [SectionScaffold] reads it to drop its own title — the hub's header and the
+/// selected tab already name the page — while keeping its subtitle and actions.
+class HubEmbed extends InheritedWidget {
+  const HubEmbed({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HubEmbed>() != null;
+
+  @override
+  bool updateShouldNotify(HubEmbed oldWidget) => false;
+}
+
 /// Standard page chrome: a header bar with title + optional actions, then body.
+/// Inside a hub tab ([HubEmbed]) the title is left out; the bar keeps the
+/// subtitle and actions, and disappears when it has neither.
 class SectionScaffold extends StatelessWidget {
   const SectionScaffold({
     super.key,
@@ -10,7 +25,12 @@ class SectionScaffold extends StatelessWidget {
     this.subtitle,
     this.actions,
     required this.body,
+    this.keepTitleInHub = false,
   });
+
+  /// Keep the title even inside a hub tab — for a detail page whose title is
+  /// the item's own name (a project, a board), which the tab does not say.
+  final bool keepTitleInHub;
 
   final String title;
   final String? subtitle;
@@ -20,6 +40,41 @@ class SectionScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final embedded = HubEmbed.of(context) && !keepTitleInHub;
+    final hasActions = actions != null && actions!.isNotEmpty;
+    if (embedded) {
+      if (subtitle == null && !hasActions) return body;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: AppTokens.s24),
+            decoration: BoxDecoration(
+              color: c.bg,
+              border: Border(bottom: BorderSide(color: c.border)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    subtitle ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: c.textMuted, fontSize: 12),
+                  ),
+                ),
+                if (hasActions) ...[
+                  const SizedBox(width: AppTokens.s16),
+                  ...actions!,
+                ],
+              ],
+            ),
+          ),
+          Expanded(child: body),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

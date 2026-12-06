@@ -486,7 +486,7 @@ class BgProcessStrip extends ConsumerWidget {
                   ),
                   const SizedBox(width: AppTokens.s6),
                   InkWell(
-                    onTap: () => context.go('/background'),
+                    onTap: () => context.go('/automations?tab=processes'),
                     child: Text(context.tr('Manage'),
                         style: TextStyle(color: c.accent, fontSize: 11)),
                   ),

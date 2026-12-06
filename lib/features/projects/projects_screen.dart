@@ -248,6 +248,7 @@ class ProjectDetailView extends ConsumerWidget {
     void back() => ref.read(openProjectProvider.notifier).state = null;
 
     return SectionScaffold(
+      keepTitleInHub: true,
       title: p?.name ?? context.tr('Project'),
       subtitle: p?.root,
       actions: [

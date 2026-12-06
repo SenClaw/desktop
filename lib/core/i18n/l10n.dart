@@ -24,6 +24,7 @@ import 'vi/settings_screen.dart';
 import 'vi/shell_misc.dart';
 import 'vi/space.dart';
 import 'vi/workflow.dart';
+import 'vi/navigation.dart';
 
 /// App localization. The English string IS the key: `t('Settings')` returns
 /// the Vietnamese translation when the app language is `vi`, and the string
@@ -67,6 +68,7 @@ class L10n {
     ...viCognitiveWiki,
     ...viDockCowork,
     ...viProjects,
+    ...viNavigation,
   };
 
   /// Current language for code that has no BuildContext (tray menu labels,

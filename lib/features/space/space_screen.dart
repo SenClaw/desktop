@@ -1520,12 +1520,15 @@ class _SpaceAppsScreenState extends ConsumerState<SpaceAppsScreen> {
           decoration:
               BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
           child: Row(children: [
-            Text(context.tr('Apps'),
-                style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700)),
-            const SizedBox(width: AppTokens.s12),
+            // Inside the Apps hub its header already says Apps.
+            if (!HubEmbed.of(context)) ...[
+              Text(context.tr('Apps'),
+                  style: TextStyle(
+                      color: c.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700)),
+              const SizedBox(width: AppTokens.s12),
+            ],
             if (run.running.isNotEmpty)
               Container(
                 padding: const EdgeInsets.symmetric(

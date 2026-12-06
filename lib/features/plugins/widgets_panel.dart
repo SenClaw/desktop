@@ -11,6 +11,7 @@ import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
 import '../chat/flow_defaults.dart';
+import '../space/space_providers.dart' show SpaceApp, spaceAppsProvider;
 
 // ── Models ──────────────────────────────────────────────────────────────────
 
@@ -107,6 +108,7 @@ class WidgetsManagePanel extends ConsumerWidget {
                   ref.invalidate(widgetCatalogProvider);
                   ref.invalidate(flowDefaultsProvider);
                   ref.invalidate(installedAppIdsProvider);
+                  ref.invalidate(spaceAppsProvider);
                 },
               ),
             ],
@@ -118,39 +120,27 @@ class WidgetsManagePanel extends ConsumerWidget {
             children: [
               Text(
                 context.tr(
-                    'Widgets render in the chat pane (emit_widget) and on the '
-                    'Dashboard. Space Apps declare them in senclaw-manifest.json '
-                    '→ widgets[]; plugins in widgets/widgets.json.'),
+                    'Widgets from your apps that you can place on Home.'),
                 style: TextStyle(color: c.textMuted, fontSize: 12),
               ),
-              const SizedBox(height: AppTokens.s12),
-              const _DefaultsCard(),
               const SizedBox(height: AppTokens.s16),
-              Text(context.tr('Widget catalog'),
-                  style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700)),
-              const SizedBox(height: AppTokens.s8),
               catalog.when(
                 loading: () => const Padding(
                   padding: EdgeInsets.all(AppTokens.s24),
                   child: Center(child: CircularProgressIndicator()),
                 ),
                 error: (e, _) => _errorBox(context, '$e'),
-                data: (list) => Column(
-                  children: [
-                    for (final w in list) _WidgetRow(info: w),
-                    if (list.isEmpty)
-                      Padding(
+                data: (list) => list.isEmpty
+                    ? Padding(
                         padding: const EdgeInsets.all(AppTokens.s16),
                         child: Text(context.tr('No widgets yet.'),
                             style:
                                 TextStyle(color: c.textMuted, fontSize: 12)),
-                      ),
-                  ],
-                ),
+                      )
+                    : _Sections(list: list),
               ),
+              const SizedBox(height: AppTokens.s16),
+              const _DefaultsCard(),
             ],
           ),
         ),
@@ -182,27 +172,133 @@ class WidgetsManagePanel extends ConsumerWidget {
   }
 }
 
-// ── Catalog row ─────────────────────────────────────────────────────────────
+// ── Sections (one per source) ───────────────────────────────────────────────
 
-({String label, Color color}) _widgetSource(String source) {
-  if (source == 'builtin') return (label: 'Builtin', color: AppTokens.brandAlt);
-  if (source.startsWith('app:')) {
-    return (label: 'App: ${source.substring(4)}', color: AppTokens.cyan);
+class _Sections extends ConsumerWidget {
+  const _Sections({required this.list});
+  final List<WidgetInfo> list;
+
+  /// Apps first (catalog order), then built-in, then plugins and the rest.
+  static int _rank(String source) => source.startsWith('app:')
+      ? 0
+      : source == 'builtin'
+          ? 1
+          : 2;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bySource = <String, List<WidgetInfo>>{};
+    for (final w in list) {
+      bySource.putIfAbsent(w.source, () => []).add(w);
+    }
+    final sources = bySource.keys.toList()
+      ..sort((a, b) => _rank(a).compareTo(_rank(b)));
+    final installed = ref.watch(installedAppIdsProvider).valueOrNull;
+    final apps = ref.watch(spaceAppsProvider).valueOrNull ?? const [];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final s in sources)
+          _SourceSection(
+            source: s,
+            widgets: bySource[s]!,
+            app: s.startsWith('app:')
+                ? apps.where((a) => a.id == s.substring(4)).firstOrNull
+                : null,
+            // Unknown while the app list is loading/failed: no false warning.
+            notInstalled: s.startsWith('app:') &&
+                installed != null &&
+                !installed.contains(s.substring(4)),
+          ),
+      ],
+    );
   }
-  if (source.startsWith('plugin:')) {
-    return (label: 'Plugin: ${source.substring(7)}', color: AppTokens.brand);
-  }
-  return (label: source, color: const Color(0xFF8A8A99));
 }
 
-class _WidgetRow extends ConsumerStatefulWidget {
-  const _WidgetRow({required this.info});
+class _SourceSection extends StatelessWidget {
+  const _SourceSection({
+    required this.source,
+    required this.widgets,
+    required this.app,
+    required this.notInstalled,
+  });
+  final String source;
+  final List<WidgetInfo> widgets;
+  final SpaceApp? app;
+  final bool notInstalled;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final isApp = source.startsWith('app:');
+    final title = isApp
+        ? (app?.name ?? source.substring(4))
+        : source == 'builtin'
+            ? context.tr('Built-in')
+            : source.startsWith('plugin:')
+                ? context.trArgs('Plugin {name}', {'name': source.substring(7)})
+                : source;
+    final icon = (app?.icon ?? '').trim();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTokens.s20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.accentSoft,
+                  borderRadius: BorderRadius.circular(AppTokens.rMd),
+                ),
+                child: icon.isNotEmpty
+                    ? Text(icon, style: const TextStyle(fontSize: 16))
+                    : Icon(isApp ? Icons.apps : Icons.widgets_outlined,
+                        size: 16, color: c.accent),
+              ),
+              const SizedBox(width: AppTokens.s8),
+              Flexible(
+                child: Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700)),
+              ),
+              if (notInstalled) ...[
+                const SizedBox(width: AppTokens.s8),
+                Text(context.tr('App not installed'),
+                    style:
+                        const TextStyle(color: AppTokens.warning, fontSize: 12)),
+              ],
+            ],
+          ),
+          const SizedBox(height: AppTokens.s12),
+          Wrap(
+            spacing: AppTokens.s12,
+            runSpacing: AppTokens.s12,
+            children: [for (final w in widgets) _WidgetCard(info: w)],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Widget card ─────────────────────────────────────────────────────────────
+
+class _WidgetCard extends ConsumerStatefulWidget {
+  const _WidgetCard({required this.info});
   final WidgetInfo info;
   @override
-  ConsumerState<_WidgetRow> createState() => _WidgetRowState();
+  ConsumerState<_WidgetCard> createState() => _WidgetCardState();
 }
 
-class _WidgetRowState extends ConsumerState<_WidgetRow> {
+class _WidgetCardState extends ConsumerState<_WidgetCard> {
   bool _busy = false;
 
   Future<void> _toggle(bool enabled) async {
@@ -227,86 +323,106 @@ class _WidgetRowState extends ConsumerState<_WidgetRow> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final w = widget.info;
-    final src = _widgetSource(w.source);
     return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.s8),
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s12, vertical: AppTokens.s8),
+      width: 280,
+      padding: const EdgeInsets.all(AppTokens.s12),
       decoration: BoxDecoration(
         color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
+        border: Border.all(color: w.enabled ? c.accent : c.border),
+        borderRadius: BorderRadius.circular(10),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
+          Text(w.name.isNotEmpty ? w.name : w.id,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: c.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: AppTokens.s8),
+          // The catalog carries no rendered preview, so the box shows what the
+          // widget is (its kind) at a fixed height.
+          Container(
+            height: 84,
+            width: double.infinity,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.accentSoft,
+              borderRadius: BorderRadius.circular(AppTokens.rMd),
+            ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(w.name.isNotEmpty ? w.name : w.id,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: c.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600)),
-                    ),
-                    const SizedBox(width: AppTokens.s8),
-                    Text(w.id,
-                        style: TextStyle(color: c.textMuted, fontSize: 11)),
-                  ],
-                ),
-                if (w.description.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(w.description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style:
-                            TextStyle(color: c.textSecondary, fontSize: 12)),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.only(top: AppTokens.s6),
-                  child: Wrap(
-                    spacing: AppTokens.s6,
-                    children: [
-                      _chip(src.label, src.color),
-                      for (final s in w.surfaces)
-                        _chip(s, s == 'chat' ? AppTokens.cyan : c.textMuted),
-                    ],
-                  ),
-                ),
+                Icon(
+                    w.kind == 'url'
+                        ? Icons.language
+                        : Icons.dashboard_customize_outlined,
+                    size: 22,
+                    color: c.accent),
+                if (w.kind.isNotEmpty) ...[
+                  const SizedBox(height: AppTokens.s4),
+                  Text(w.kind,
+                      style: TextStyle(color: c.textMuted, fontSize: 11)),
+                ],
               ],
             ),
           ),
-          const SizedBox(width: AppTokens.s12),
-          _busy
-              ? const SizedBox(
-                  width: 32,
-                  height: 20,
-                  child: Center(
-                      child: SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2))))
-              : Switch(
-                  value: w.enabled,
-                  onChanged: (v) => _toggle(v),
-                ),
+          if (w.description.isNotEmpty) ...[
+            const SizedBox(height: AppTokens.s8),
+            Text(w.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: c.textSecondary, fontSize: 12)),
+          ],
+          const SizedBox(height: AppTokens.s8),
+          Wrap(
+            spacing: AppTokens.s6,
+            runSpacing: AppTokens.s4,
+            children: [
+              for (final s in w.surfaces)
+                _pill(s, s == 'chat' ? AppTokens.cyan : c.textMuted),
+            ],
+          ),
+          const SizedBox(height: AppTokens.s8),
+          Row(
+            children: [
+              if (w.enabled)
+                _pill(context.tr('Enabled'), c.accent, bold: true),
+              const Spacer(),
+              _busy
+                  ? const SizedBox(
+                      width: 32,
+                      height: 20,
+                      child: Center(
+                          child: SizedBox(
+                              width: 14,
+                              height: 14,
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2))))
+                  : Switch(
+                      value: w.enabled,
+                      onChanged: (v) => _toggle(v),
+                    ),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _chip(String label, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+  Widget _pill(String label, Color color, {bool bold = false}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(AppTokens.rSm),
+          borderRadius: BorderRadius.circular(AppTokens.rFull),
         ),
-        child: Text(label, style: TextStyle(color: color, fontSize: 10)),
+        child: Text(label,
+            style: TextStyle(
+                color: color,
+                fontSize: 10,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
       );
 }
 

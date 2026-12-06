@@ -368,4 +368,10 @@ const Map<String, String> viPluginsMisc = {
       "Đã import {n}/{found} pattern",
   "Hide this source": "Ẩn nguồn này",
   "Show again": "Hiện lại",
+  // ── widgets_panel.dart — sections ────────────────────────────────────────
+  'Widgets from your apps that you can place on Home.':
+      'Widget từ các ứng dụng của bạn mà bạn có thể đặt lên Trang chủ.',
+  'App not installed': 'Ứng dụng chưa được cài',
+  'Built-in': 'Có sẵn',
+  'Plugin {name}': 'Plugin {name}',
 };

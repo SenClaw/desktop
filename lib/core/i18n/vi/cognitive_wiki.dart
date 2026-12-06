@@ -119,6 +119,11 @@ const Map<String, String> viCognitiveWiki = {
   'Graph truncated': 'Đồ thị đã bị cắt bớt',
   'Drag node = move · Scroll = zoom · Tap node = focus':
       'Kéo nút = di chuyển · Cuộn = thu phóng · Chạm nút = chọn',
+  'Display': 'Hiển thị',
+  'Connected only': 'Chỉ nút có liên kết',
+  'Drag to move · scroll to zoom': 'Kéo để di chuyển · cuộn để thu phóng',
+  'Links · {n}': 'Liên kết · {n}',
+  'Select a node to see its details': 'Chọn một nút để xem chi tiết',
   'Open in data view': 'Mở trong chế độ Dữ liệu',
   '{n} connections': '{n} liên kết',
   'No connections': 'Không có liên kết',

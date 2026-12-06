@@ -576,51 +576,26 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
     }
   }
 
-  ({String heading, String sub}) _greeting(String? agentName) {
+  /// The muted line under the page title: the generic invitation, or what the
+  /// picked kind (or project) needs.
+  String _subtitle() {
     if (_isWorkflow) {
-      return (
-        heading: context.tr('Run a workflow'),
-        sub: context.tr(
-            'Pick a saved routine, or describe a new one and let the agent build it.')
-      );
+      return context.tr(
+          'Pick a saved routine, or describe a new one and let the agent build it.');
     }
     if (_isSchedule) {
-      return (
-        heading: context.tr('Create a schedule'),
-        sub: context.tr('Describe the task and when it should run.')
-      );
+      return context.tr('Describe the task and when it should run.');
     }
     if (_isCowork) {
-      return (
-        heading: context.tr('Start a Cowork team'),
-        sub: context.tr('Pick a template, then describe the goal.')
-      );
+      return context.tr('Pick a template, then describe the goal.');
     }
-    if (_isCode) {
-      final base =
-          _sessionDir?.split('/').where((s) => s.isNotEmpty).lastOrNull;
-      return base != null
-          ? (
-              heading: context
-                  .trArgs('What should we build in {folder}?', {'folder': base}),
-              sub: ''
-            )
-          : (
-              heading: context.tr('Pick a workspace folder to start'),
-              sub: context.tr('Choose your project root below.')
-            );
+    if (_project != null && !_isCode) {
+      return context.trArgs(
+          'In the project “{name}” — it works in the project folder.',
+          {'name': _project!.name});
     }
-    final sub = _project != null
-        ? context.trArgs(
-            'In the project “{name}” — it works in the project folder.',
-            {'name': _project!.name})
-        : context.tr('No workspace needed — just a conversation.');
-    return agentName != null
-        ? (
-            heading: context.trArgs('Chat with {agent}', {'agent': agentName}),
-            sub: sub
-          )
-        : (heading: context.tr('How can I help today?'), sub: sub);
+    return context.tr(
+        'Pick how to work and where, then tell the agent what you need.');
   }
 
   static const _suggestions = [
@@ -684,41 +659,19 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
     );
   }
 
-  /// Compact two-row toolbar for the narrow mini-chat window: profile + model
-  /// get a full-width row of their own (so "Active default" isn't squeezed to a
-  /// wrap), with mode icons + send underneath.
-  Widget _miniChatToolbar(BuildContext context, AppColors c,
-      List<AgentInfo> agents, AsyncValue<LlmConfigData> llm, bool canStart) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(children: [
-          if (_isCode) ...[
-            _FolderPill(
-                workDir: _sessionDir,
-                onTap: _project == null ? _pickFolder : null),
-            Container(
-                width: 1,
-                height: 16,
-                color: c.border,
-                margin: const EdgeInsets.symmetric(horizontal: AppTokens.s4)),
-          ],
-          Expanded(child: _profileDropdownInner(c, agents)),
-          const SizedBox(width: AppTokens.s8),
-          Expanded(child: _modelDropdownInner(c, llm)),
-        ]),
-        const SizedBox(height: AppTokens.s8),
-        Row(children: [
-          _ModeIcons(
-            value: _chatType,
-            onChanged: (t) => setState(() => _chatType = t),
-          ),
-          const Spacer(),
-          ..._micAttachButtons(c),
-          _SendButton(enabled: canStart && !_creating, onTap: _start),
-        ]),
-      ],
-    );
+  /// Compact toolbar for a narrow composer (chat and code): the agent, model
+  /// and folder live in the selector row above, so only the mode icons, the
+  /// attach / mic buttons and send remain.
+  Widget _miniChatToolbar(BuildContext context, AppColors c, bool canStart) {
+    return Row(children: [
+      _ModeIcons(
+        value: _chatType,
+        onChanged: (t) => setState(() => _chatType = t),
+      ),
+      const Spacer(),
+      ..._micAttachButtons(c),
+      _SendButton(enabled: canStart && !_creating, onTap: _start),
+    ]);
   }
 
   /// Compact two-row schedule toolbar for the narrow mini-chat window: profile +
@@ -804,13 +757,6 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
     final c = context.colors;
     final agents = ref.watch(agentsProvider).where((a) => !a.isSchedule).toList();
     final llm = ref.watch(llmConfigsProvider);
-    final agentName = _agentFolder == null
-        ? null
-        : agents
-            .where((a) => a.folder == _agentFolder)
-            .map((a) => a.name)
-            .firstOrNull;
-    final g = _greeting(agentName);
     final projects = ref.watch(activeProjectsProvider);
     // Offered for chat and code only, and only once there is a project to pick.
     final showProject = (_kind == 'chat' || _kind == 'code') &&
@@ -820,67 +766,89 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
     // room); the full New Chat page still shows them.
     final isMini = ref.watch(subWindowIdProvider) != null;
 
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppTokens.s24),
+    // Agent, model and folder are fields of the selector row for chat and code;
+    // cowork and schedule keep theirs in the composer toolbar.
+    final isConversation = _kind == 'chat' || _kind == 'code';
+    final projectLocked = _project != null;
+
+    Widget field(String label, double width, Widget child) =>
+        _LabeledField(label: context.tr(label), width: width, child: child);
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+          AppTokens.s24, isMini ? AppTokens.s24 : 56, AppTokens.s24, AppTokens.s24),
+      child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
+          constraints: const BoxConstraints(maxWidth: 760),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Chat / Code / Cowork kind selector (web top segmented).
-              // FittedBox lets it shrink to fit on narrow windows instead of
-              // overflowing the right edge.
-              Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: _KindSegmented(
-                    kind: _kind,
-                    onChanged: (k) => setState(() {
-                      _kind = k;
-                      if (k != 'code') _workDir = null;
-                      // Only chat and code sessions can be in a project.
-                      if (k != 'chat' && k != 'code') _projectId = null;
-                    }),
-                  ),
-                ),
-              ),
+              Text(context.tr('Start a new session'),
+                  style: TextStyle(
+                      color: c.textPrimary,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700)),
+              const SizedBox(height: AppTokens.s4),
+              Text(_subtitle(),
+                  style: TextStyle(color: c.textMuted, fontSize: 13.5)),
               const SizedBox(height: AppTokens.s20),
-              // Centered greeting.
-              Column(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: c.accent.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.auto_awesome, color: c.accent, size: 26),
-                  ),
-                  const SizedBox(height: AppTokens.s12),
-                  Text(g.heading,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          color: c.textPrimary,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700)),
-                  if (g.sub.isNotEmpty) ...[
-                    const SizedBox(height: AppTokens.s4),
-                    Text(g.sub,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: c.textMuted, fontSize: 13)),
-                  ],
-                ],
+              _KindCards(
+                kind: _kind,
+                onChanged: (k) => setState(() {
+                  _kind = k;
+                  if (k != 'code') _workDir = null;
+                  // Only chat and code sessions can be in a project.
+                  if (k != 'chat' && k != 'code') _projectId = null;
+                }),
               ),
-              if (showProject) ...[
-                const SizedBox(height: AppTokens.s12),
-                _ProjectRow(
-                  projectId: _project?.id,
-                  root: _project?.root,
-                  onChanged: (id) => setState(() => _projectId = id),
+              if (isConversation) ...[
+                const SizedBox(height: AppTokens.s16),
+                Wrap(
+                  spacing: AppTokens.s16,
+                  runSpacing: AppTokens.s8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (showProject)
+                      field(
+                          'Project',
+                          220,
+                          ProjectPicker(
+                              value: _project?.id,
+                              onChanged: (id) =>
+                                  setState(() => _projectId = id))),
+                    field('Agent', 180, _profileDropdownInner(c, agents)),
+                    if (llm.hasValue)
+                      field('Model', 180, _modelDropdownInner(c, llm)),
+                    if (_isCode)
+                      _LabeledField(
+                        label: context.tr('Folder'),
+                        child: _FolderPill(
+                            workDir: _sessionDir,
+                            onTap: projectLocked ? null : _pickFolder),
+                      ),
+                  ],
                 ),
+                if (_project?.root != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppTokens.s8),
+                    child: Tooltip(
+                      message: context.tr('The folder follows the project'),
+                      child: Row(children: [
+                        Icon(Icons.lock_outline, size: 12, color: c.textMuted),
+                        const SizedBox(width: AppTokens.s4),
+                        Flexible(
+                          child: Text(_project!.root,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: c.textMuted,
+                                  fontSize: 11.5,
+                                  fontFamily: AppTokens.fontMono)),
+                        ),
+                      ]),
+                    ),
+                  ),
               ],
               const SizedBox(height: AppTokens.s20),
               // Workflow kind swaps the composer for the quick-start panel
@@ -893,10 +861,10 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                 decoration: BoxDecoration(
                   color: c.surface,
                   borderRadius: BorderRadius.circular(AppTokens.rXl),
-                  border: Border.all(color: c.border),
+                  border: Border.all(color: c.accent),
                   boxShadow: [
                     BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
+                        color: c.accent.withValues(alpha: 0.08),
                         blurRadius: 24,
                         offset: const Offset(0, 8)),
                   ],
@@ -966,8 +934,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                           ? (_isSchedule
                               ? _miniScheduleToolbar(
                                   context, c, agents, llm, canStart)
-                              : _miniChatToolbar(
-                                  context, c, agents, llm, canStart))
+                              : _miniChatToolbar(context, c, canStart))
                           : Row(
                         children: [
                           if (_isCowork) ...[
@@ -1163,30 +1130,11 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                                 ),
                               ),
                           ] else ...[
-                          if (_isCode) ...[
-                            _FolderPill(
-                                workDir: _sessionDir,
-                                onTap: _project == null ? _pickFolder : null),
-                            Container(
-                                width: 1,
-                                height: 16,
-                                color: c.border,
-                                margin: const EdgeInsets.symmetric(
-                                    horizontal: AppTokens.s4)),
-                          ],
-                          // Agent (borderless).
-                          Expanded(
-                              flex: 3,
-                              child: _profileDropdownInner(c, agents)),
-                          const SizedBox(width: AppTokens.s8),
-                          // Model (borderless).
-                          Expanded(
-                              flex: 2, child: _modelDropdownInner(c, llm)),
-                          const SizedBox(width: AppTokens.s8),
                           _ModeIcons(
                             value: _chatType,
                             onChanged: (t) => setState(() => _chatType = t),
                           ),
+                          const Spacer(),
                           ..._micAttachButtons(c),
                           ],
                           const SizedBox(width: AppTokens.s8),
@@ -1199,11 +1147,21 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                   ],
                 ),
               ),
+              if (!isMini) ...[
+                const SizedBox(height: AppTokens.s8),
+                Text(context.tr('Enter to send · Shift+Enter for a new line'),
+                    style: TextStyle(color: c.textMuted, fontSize: 11.5)),
+              ],
               // Suggestion chips — full window only (hidden in the mini chat).
               if (!isMini) ...[
-                const SizedBox(height: AppTokens.s16),
+                const SizedBox(height: AppTokens.s20),
+                Text(context.tr('Suggestions'),
+                    style: TextStyle(
+                        color: c.textMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
+                const SizedBox(height: AppTokens.s8),
                 Wrap(
-                  alignment: WrapAlignment.center,
                   spacing: AppTokens.s8,
                   runSpacing: AppTokens.s8,
                   children: [
@@ -1231,67 +1189,155 @@ const _moreKinds = [
   ('workflow', '🔁 Workflow'),
 ];
 
-/// 💬 Chat / ⌨️ Code, plus More ▾ for Cowork / Schedule / Workflow.
-class _KindSegmented extends StatelessWidget {
-  const _KindSegmented({required this.kind, required this.onChanged});
+/// Chat and Code cards, plus a More card for Cowork / Schedule / Workflow.
+/// Chat and Code are conversations; the rest create something that runs on its
+/// own (a team, a schedule, a workflow), so they sit behind More, which then
+/// shows the picked one as the selected card.
+class _KindCards extends StatelessWidget {
+  const _KindCards({required this.kind, required this.onChanged});
   final String kind;
   final void Function(String) onChanged;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final other = _moreKinds.where((k) => k.$1 == kind).firstOrNull;
-    Widget seg(String label, String value) => GestureDetector(
-          onTap: () => onChanged(value),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppTokens.s16, vertical: AppTokens.s6),
-            decoration: BoxDecoration(
-              color: kind == value ? c.accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppTokens.rXl),
+
+    Widget card({
+      required bool selected,
+      required IconData icon,
+      required Widget title,
+      required Widget sub,
+    }) =>
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.all(AppTokens.s12),
+          decoration: BoxDecoration(
+            color: selected ? c.accent.withValues(alpha: 0.06) : c.surface,
+            borderRadius: BorderRadius.circular(AppTokens.rLg),
+            border: Border.all(color: selected ? c.accent : c.border),
+          ),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: selected
+                    ? c.accent.withValues(alpha: 0.14)
+                    : c.surfaceAlt,
+                borderRadius: BorderRadius.circular(AppTokens.rMd),
+              ),
+              child: Icon(icon,
+                  size: 18, color: selected ? c.accent : c.textSecondary),
             ),
-            child: Text(label,
-                style: TextStyle(
-                    color: kind == value ? Colors.white : c.textSecondary,
-                    fontSize: 13,
-                    fontWeight:
-                        kind == value ? FontWeight.w600 : FontWeight.w400)),
+            const SizedBox(width: AppTokens.s12),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [title, const SizedBox(height: 2), sub]),
+            ),
+          ]),
+        );
+
+    Widget title(String text, bool selected) => Text(text,
+        style: TextStyle(
+            color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.w700));
+    Widget sub(String text) => Text(text,
+        style: TextStyle(color: c.textMuted, fontSize: 12, height: 1.3));
+
+    Widget kindCard(String value, IconData icon, String name, String blurb) =>
+        Expanded(
+          flex: 5,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onChanged(value),
+              child: card(
+                selected: kind == value,
+                icon: icon,
+                title: title(context.tr(name), kind == value),
+                sub: sub(context.tr(blurb)),
+              ),
+            ),
           ),
         );
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: c.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppTokens.rXl),
-        border: Border.all(color: c.border),
-      ),
-      // Chat and Code are conversations; the rest create something that runs
-      // on its own (a team, a schedule, a workflow), so they sit behind More —
-      // where the picked one then shows as the selected segment.
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        seg(context.tr('💬 Chat'), 'chat'),
-        seg(context.tr('⌨️ Code'), 'code'),
-        if (other != null) seg(context.tr(other.$2), other.$1),
-        PopupMenuButton<String>(
-          key: const ValueKey('new-session-more-kinds'),
-          tooltip: context.tr('More session kinds'),
-          onSelected: onChanged,
-          itemBuilder: (_) => [
-            for (final (value, label) in _moreKinds)
-              PopupMenuItem(value: value, child: Text(context.tr(label))),
-          ],
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppTokens.s12, vertical: AppTokens.s6),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(context.tr('More'),
-                  style: TextStyle(color: c.textSecondary, fontSize: 13)),
-              Icon(Icons.arrow_drop_down, size: 18, color: c.textSecondary),
-            ]),
+
+    final moreSelected = other != null;
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        kindCard('chat', Icons.chat_bubble_outline, 'Chat',
+            'Ask, research, write. No folder needed.'),
+        const SizedBox(width: AppTokens.s12),
+        kindCard('code', Icons.code, 'Code',
+            'Read, edit and run code in a folder.'),
+        const SizedBox(width: AppTokens.s12),
+        Expanded(
+          flex: 4,
+          child: PopupMenuButton<String>(
+            key: const ValueKey('new-session-more-kinds'),
+            tooltip: context.tr('More session kinds'),
+            padding: EdgeInsets.zero,
+            onSelected: onChanged,
+            itemBuilder: (_) => [
+              for (final (value, label) in _moreKinds)
+                PopupMenuItem(value: value, child: Text(context.tr(label))),
+            ],
+            child: card(
+              selected: moreSelected,
+              icon: Icons.more_horiz,
+              title: Row(children: [
+                Flexible(
+                  child: title(
+                      context.tr(moreSelected ? other.$2 : 'More'),
+                      moreSelected),
+                ),
+                Icon(Icons.arrow_drop_down, size: 18, color: c.textSecondary),
+              ]),
+              // RichText, not Text: the kind names listed here are not session
+              // labels, so a lookup by label text must only meet the menu items.
+              sub: RichText(
+                textScaler: MediaQuery.textScalerOf(context),
+                text: TextSpan(
+                    text: context.tr('Cowork · Schedule · Workflow'),
+                    style: TextStyle(
+                        color: c.textMuted, fontSize: 12, height: 1.3)),
+              ),
+            ),
           ),
         ),
       ]),
     );
+  }
+}
+
+/// A muted label before an outlined field. [width] fixes the field's width
+/// (needed by dropdowns); without it the field hugs its child.
+class _LabeledField extends StatelessWidget {
+  const _LabeledField({required this.label, required this.child, this.width});
+  final String label;
+  final double? width;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Text(label, style: TextStyle(color: c.textMuted, fontSize: 12.5)),
+      const SizedBox(width: AppTokens.s8),
+      Container(
+        width: width,
+        padding:
+            const EdgeInsets.symmetric(horizontal: AppTokens.s8, vertical: 5),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(AppTokens.rMd),
+          border: Border.all(color: c.border),
+        ),
+        child: child,
+      ),
+    ]);
   }
 }
 
@@ -1411,54 +1457,6 @@ class _FolderPill extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// The project a chat or code session is created in, and the folder that
-/// follows from it. Both are fixed once the session exists.
-class _ProjectRow extends StatelessWidget {
-  const _ProjectRow(
-      {required this.projectId, required this.root, required this.onChanged});
-  final String? projectId;
-  final String? root;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(Icons.folder_special_outlined, size: 16, color: c.textMuted),
-        const SizedBox(width: AppTokens.s8),
-        Text(context.tr('Project'),
-            style: TextStyle(color: c.textMuted, fontSize: 13)),
-        const SizedBox(width: AppTokens.s8),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 240, minWidth: 160),
-          child: ProjectPicker(value: projectId, onChanged: onChanged),
-        ),
-      ]),
-      if (root != null)
-        Padding(
-          padding: const EdgeInsets.only(top: AppTokens.s4),
-          child: Tooltip(
-            message: context.tr('The folder follows the project'),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(Icons.lock_outline, size: 12, color: c.textMuted),
-              const SizedBox(width: AppTokens.s4),
-              Flexible(
-                child: Text(root!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: c.textMuted,
-                        fontSize: 11.5,
-                        fontFamily: AppTokens.fontMono)),
-              ),
-            ]),
-          ),
-        ),
-    ]);
   }
 }
 

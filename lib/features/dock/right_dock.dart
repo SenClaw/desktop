@@ -224,7 +224,13 @@ class _FilesAndChanges extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    Widget seg(String label, bool on, int tab) => InkWell(
+    // Count of recorded steps, known only once the Changes view has loaded
+    // them (the provider is not started from the Files view).
+    final cp = changes ? ref.watch(checkpointsProvider(jid)) : null;
+    final changeCount = cp == null || cp.loading
+        ? null
+        : cp.items.where((i) => !i.isBaseline).length;
+    Widget seg(String label, bool on, int tab, {int? count}) => InkWell(
           onTap: () => ref.read(dockTabProvider.notifier).state = tab,
           borderRadius: BorderRadius.circular(AppTokens.rSm),
           child: Container(
@@ -234,7 +240,10 @@ class _FilesAndChanges extends ConsumerWidget {
               color: on ? c.accentSoft : Colors.transparent,
               borderRadius: BorderRadius.circular(AppTokens.rSm),
             ),
-            child: Text(context.tr(label),
+            child: Text(
+                count == null
+                    ? context.tr(label)
+                    : '${context.tr(label)} · $count',
                 style: TextStyle(
                     color: on ? c.accent : c.textSecondary,
                     fontSize: 12,
@@ -250,7 +259,7 @@ class _FilesAndChanges extends ConsumerWidget {
           child: Row(children: [
             seg('Files', !changes, 2),
             const SizedBox(width: AppTokens.s4),
-            seg('Changes', changes, 5),
+            seg('Changes', changes, 5, count: changeCount),
           ]),
         ),
         Expanded(
@@ -726,29 +735,38 @@ class _FilesTabState extends ConsumerState<_FilesTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Toolbar: current dir + change/reload.
+        // Path bar: workspace folder (mono, muted, cut from the left) plus
+        // open-folder / reload.
         Padding(
           padding: const EdgeInsets.fromLTRB(
-              AppTokens.s12, AppTokens.s8, AppTokens.s4, AppTokens.s8),
+              AppTokens.s12, AppTokens.s4, AppTokens.s4, AppTokens.s4),
           child: Row(children: [
             Icon(Icons.folder_outlined, size: 14, color: c.textMuted),
             const SizedBox(width: AppTokens.s6),
             Expanded(
-              child: Text(_root!.split('/').where((s) => s.isNotEmpty).last,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600)),
+              child: Tooltip(
+                message: _root!,
+                child: Text('\u200E$_root',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
+                    style: TextStyle(
+                        color: c.textMuted,
+                        fontSize: 11,
+                        fontFamily: AppTokens.fontMono)),
+              ),
             ),
             IconButton(
               tooltip: context.tr('Open folder'),
+              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.drive_folder_upload_outlined, size: 16),
               onPressed: _pickRoot,
             ),
             IconButton(
               tooltip: context.tr('Reload'),
+              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.refresh, size: 16),
               onPressed: () => _list(_root!),
             ),
@@ -772,25 +790,22 @@ class _FilesTabState extends ConsumerState<_FilesTab> {
       padding: const EdgeInsets.symmetric(vertical: AppTokens.s4),
       children: [
         if (_parent != null)
-          ListTile(
-            dense: true,
-            leading: Icon(Icons.arrow_upward, size: 16, color: c.textMuted),
-            title: const Text('..', style: TextStyle(fontSize: 13)),
+          _FileRow(
+            icon: Icons.arrow_upward,
+            iconColor: c.textMuted,
+            name: '..',
             onTap: () => _list(_parent!),
           ),
         for (final e in _entries)
-          ListTile(
-            dense: true,
-            leading: Icon(
-                e['is_dir'] == true
-                    ? Icons.folder_outlined
-                    : Icons.insert_drive_file_outlined,
-                size: 16,
-                color: e['is_dir'] == true ? c.accent : c.textMuted),
-            title: Text('${e['name']}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: c.textPrimary, fontSize: 13)),
+          _FileRow(
+            icon: e['is_dir'] == true
+                ? Icons.folder_outlined
+                : _fileIcon('${e['name']}'),
+            iconColor: e['is_dir'] == true
+                ? c.accent
+                : _fileTint(c, '${e['name']}'),
+            name: '${e['name']}',
+            isDir: e['is_dir'] == true,
             onTap: () => e['is_dir'] == true
                 ? _list('${e['path']}')
                 : _open('${e['path']}'),
@@ -845,6 +860,79 @@ class _FilesTabState extends ConsumerState<_FilesTab> {
                 style: TextStyle(color: c.textMuted, fontSize: 11)),
           ),
       ],
+    );
+  }
+}
+
+String _ext(String name) {
+  final i = name.lastIndexOf('.');
+  return i <= 0 ? '' : name.substring(i + 1).toLowerCase();
+}
+
+IconData _fileIcon(String name) => switch (_ext(name)) {
+      'md' || 'txt' || 'rst' => Icons.description_outlined,
+      'png' || 'jpg' || 'jpeg' || 'gif' || 'webp' || 'svg' =>
+        Icons.image_outlined,
+      'json' || 'yaml' || 'yml' || 'toml' || 'lock' =>
+        Icons.data_object_outlined,
+      _ => Icons.insert_drive_file_outlined,
+    };
+
+/// Tint by file kind: code, markup/docs, data, images; others stay muted.
+Color _fileTint(AppColors c, String name) => switch (_ext(name)) {
+      'dart' || 'rs' || 'ts' || 'tsx' || 'js' || 'jsx' || 'py' || 'go' ||
+      'swift' || 'kt' || 'java' || 'c' || 'cc' || 'cpp' || 'h' || 'sh' =>
+        AppTokens.brand,
+      'md' || 'txt' || 'rst' || 'html' || 'css' => AppTokens.cyan,
+      'json' || 'yaml' || 'yml' || 'toml' || 'lock' => AppTokens.warning,
+      'png' || 'jpg' || 'jpeg' || 'gif' || 'webp' || 'svg' =>
+        AppTokens.brandAlt,
+      _ => c.textMuted,
+    };
+
+/// One 28px row of the Files tab: chevron for folders, kind-tinted icon, name.
+class _FileRow extends StatelessWidget {
+  const _FileRow({
+    required this.icon,
+    required this.iconColor,
+    required this.name,
+    required this.onTap,
+    this.isDir = false,
+  });
+  final IconData icon;
+  final Color iconColor;
+  final String name;
+  final bool isDir;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return InkWell(
+      onTap: onTap,
+      hoverColor: c.surfaceAlt,
+      child: SizedBox(
+        height: 28,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppTokens.s8),
+          child: Row(children: [
+            SizedBox(
+              width: 16,
+              child: isDir
+                  ? Icon(Icons.chevron_right, size: 16, color: c.textMuted)
+                  : null,
+            ),
+            Icon(icon, size: 15, color: iconColor),
+            const SizedBox(width: AppTokens.s8),
+            Expanded(
+              child: Text(name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: c.textPrimary, fontSize: 12.5)),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }

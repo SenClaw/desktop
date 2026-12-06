@@ -80,6 +80,41 @@ class CheckpointDiff {
   );
 }
 
+/// Added / removed line counts of one file's section of a unified diff.
+class DiffCounts {
+  final int added;
+  final int removed;
+  const DiffCounts(this.added, this.removed);
+}
+
+/// Per-file +/- counts read from the `diff --git a/x b/x` sections of [diff],
+/// keyed by the new path. Files with no section (truncated diff, binary)
+/// simply have no entry, so nothing is shown for them.
+Map<String, DiffCounts> diffCountsByFile(String diff) {
+  final out = <String, DiffCounts>{};
+  String? path;
+  var add = 0, del = 0;
+  void flush() {
+    final p = path;
+    if (p != null) out[p] = DiffCounts(add, del);
+    add = 0;
+    del = 0;
+  }
+
+  for (final l in diff.split('\n')) {
+    if (l.startsWith('diff --git ')) {
+      flush();
+      final i = l.lastIndexOf(' b/');
+      path = i < 0 ? null : l.substring(i + 3);
+    } else if (path != null) {
+      if (l.startsWith('+') && !l.startsWith('+++')) add++;
+      if (l.startsWith('-') && !l.startsWith('---')) del++;
+    }
+  }
+  flush();
+  return out;
+}
+
 // ── Provider ─────────────────────────────────────────────────────────────
 
 class ChangesState {
@@ -245,25 +280,27 @@ class _ChangesTabState extends ConsumerState<ChangesTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppTokens.s12,
+            AppTokens.s4,
             AppTokens.s8,
-            AppTokens.s8,
-            AppTokens.s8,
+            AppTokens.s4,
           ),
           child: Row(
             children: [
-              Icon(Icons.history_rounded, size: 16, color: c.accent),
-              const SizedBox(width: AppTokens.s8),
+              Icon(Icons.history_rounded, size: 14, color: c.textMuted),
+              const SizedBox(width: AppTokens.s6),
               Expanded(
                 child: Text(
                   context.tr('Checkpoints'),
                   style: TextStyle(
-                    color: c.textPrimary,
-                    fontWeight: FontWeight.w700,
+                    color: c.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               IconButton(
                 tooltip: context.tr('Reload'),
+                visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.refresh, size: 16),
                 onPressed: notifier.refresh,
               ),
@@ -511,10 +548,18 @@ class _CheckpointRowState extends ConsumerState<_CheckpointRow> {
                         style: TextStyle(color: c.textPrimary, fontSize: 13),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        '${_relativeTime(context, cp.createdAt)} · ${context.trArgs('{n} files', {'n': cp.filesChanged})}',
-                        style: TextStyle(color: c.textMuted, fontSize: 11),
-                      ),
+                      Row(children: [
+                        Flexible(
+                          child: Text(
+                            '${_relativeTime(context, cp.createdAt)} · ${context.trArgs('{n} files', {'n': cp.filesChanged})}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                TextStyle(color: c.textMuted, fontSize: 11),
+                          ),
+                        ),
+                        if (_diff != null) ..._totals(_diff!),
+                      ]),
                     ],
                   ),
                 ),
@@ -601,44 +646,7 @@ class _CheckpointRowState extends ConsumerState<_CheckpointRow> {
             )
           else if (_diff != null) ...[
             for (final f in _diff!.files)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 16,
-                      child: Text(
-                        f.status,
-                        style: TextStyle(
-                          color: _statusColor(f.status),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        f.path,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: c.textSecondary, fontSize: 12),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => _restoreFile(f.path),
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(0, 0),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Text(
-                        context.tr('Restore'),
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              _fileRow(context, f, diffCountsByFile(_diff!.diff)[f.path]),
             const SizedBox(height: AppTokens.s6),
             Container(
               width: double.infinity,
@@ -684,12 +692,95 @@ class _CheckpointRowState extends ConsumerState<_CheckpointRow> {
     );
   }
 
+  /// Status colour: M amber, A green, D red, R accent.
   Color _statusColor(String status) => switch (status) {
     'A' => AppTokens.success,
     'D' => AppTokens.danger,
-    'R' => AppTokens.warning,
-    _ => AppTokens.brand,
+    'M' => AppTokens.warning,
+    _ => context.colors.accent,
   };
+
+  List<Widget> _totals(CheckpointDiff d) {
+    final counts = diffCountsByFile(d.diff).values;
+    if (counts.isEmpty) return const [];
+    final add = counts.fold<int>(0, (n, c) => n + c.added);
+    final del = counts.fold<int>(0, (n, c) => n + c.removed);
+    return [
+      const SizedBox(width: AppTokens.s6),
+      _countText('+$add', AppTokens.success),
+      const SizedBox(width: AppTokens.s4),
+      _countText('\u2212$del', AppTokens.danger),
+    ];
+  }
+
+  Widget _countText(String t, Color color) => Text(t,
+      style: TextStyle(
+          color: color, fontSize: 11, fontFamily: AppTokens.fontMono));
+
+  /// One changed file: status badge, directory muted + file name bold, +n -m.
+  Widget _fileRow(BuildContext context, DiffFileEntry f, DiffCounts? n) {
+    final c = context.colors;
+    final i = f.path.lastIndexOf('/');
+    final dir = i < 0 ? '' : f.path.substring(0, i + 1);
+    final name = i < 0 ? f.path : f.path.substring(i + 1);
+    final color = _statusColor(f.status);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Container(
+            width: 18,
+            height: 18,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(AppTokens.rSm),
+            ),
+            child: Text(f.status,
+                style: TextStyle(
+                    color: color, fontWeight: FontWeight.w700, fontSize: 11)),
+          ),
+          const SizedBox(width: AppTokens.s8),
+          Expanded(
+            child: Tooltip(
+              message: f.path,
+              child: Text.rich(
+                TextSpan(children: [
+                  if (dir.isNotEmpty)
+                    TextSpan(
+                        text: dir,
+                        style: TextStyle(color: c.textMuted)),
+                  TextSpan(
+                      text: name,
+                      style: TextStyle(
+                          color: c.textPrimary, fontWeight: FontWeight.w700)),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ),
+          if (n != null) ...[
+            const SizedBox(width: AppTokens.s6),
+            _countText('+${n.added}', AppTokens.success),
+            const SizedBox(width: AppTokens.s4),
+            _countText('\u2212${n.removed}', AppTokens.danger),
+          ],
+          TextButton(
+            onPressed: () => _restoreFile(f.path),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.only(left: AppTokens.s8),
+              minimumSize: const Size(0, 0),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(context.tr('Restore'),
+                style: const TextStyle(fontSize: 11)),
+          ),
+        ],
+      ),
+    );
+  }
 
   Color _diffLineColor(AppColors c, String l) {
     if (l.startsWith('+') && !l.startsWith('+++')) return AppTokens.success;

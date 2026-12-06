@@ -1,12 +1,11 @@
 @Tags(['screenshot'])
 library;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/kanban/kanban_providers.dart';
 import 'package:senclaw_desktop/features/kanban/kanban_screen.dart';
-import 'package:senclaw_desktop/features/projects/projects_provider.dart';
 
 import '../support/design_shot.dart';
 import '../support/fake_ws.dart';
@@ -62,7 +61,7 @@ FixtureApi _api() => FixtureApi({
     });
 
 void main() {
-  final ov = (FixtureApi api) => [
+  List<Override> ov(FixtureApi api) => [
         apiClientProvider.overrideWithValue(api),
         wsClientProvider.overrideWithValue(FakeWs()),
       ];

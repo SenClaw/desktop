@@ -17,6 +17,7 @@ import '../chat/groups_provider.dart';
 import '../space/space_providers.dart';
 import 'changes_tab.dart';
 import 'dispatch_provider.dart';
+import '../../widgets/ui/ui.dart';
 import 'todo_group.dart';
 import 'todos_provider.dart';
 import '../browser/browser_tab.dart';
@@ -135,8 +136,8 @@ class RightDock extends ConsumerWidget {
         children: [
           // Tab bar
           Container(
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: AppTokens.s12),
+            height: 45,
+            padding: const EdgeInsets.symmetric(horizontal: AppTokens.s8),
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: c.border)),
             ),
@@ -157,27 +158,22 @@ class RightDock extends ConsumerWidget {
                         // still where "open Changes" lands; it shows as Files).
                         _Tab(label: context.tr('Files'), active: tab == 2 || tab == 5, onTap: () =>
                             ref.read(dockTabProvider.notifier).state = 2),
-                        const SizedBox(width: AppTokens.s8),
                         _Tab(label: context.tr('Terminal'), active: tab == 4, onTap: () =>
                             ref.read(dockTabProvider.notifier).state = 4),
-                        const SizedBox(width: AppTokens.s8),
                         _Tab(label: context.tr('Browser'), active: tab == 1, onTap: () =>
                             ref.read(dockTabProvider.notifier).state = 1),
-                        const SizedBox(width: AppTokens.s8),
                         _Tab(label: context.tr('Apps'), active: tab == 3, onTap: () =>
                             ref.read(dockTabProvider.notifier).state = 3),
                       ],
                     ),
                   ),
                 ),
-                IconButton(
+                ScButton.icon(
+                  variant: ScButtonVariant.ghost,
+                  size: ScButtonSize.sm,
                   tooltip:
                       isWide ? context.tr('Shrink') : context.tr('Expand (70%)'),
-                  icon: Icon(
-                      isWide
-                          ? Icons.close_fullscreen
-                          : Icons.open_in_full,
-                      size: 15),
+                  icon: isWide ? Icons.close_fullscreen : Icons.open_in_full,
                   onPressed: () {
                     final next = isWide ? AppTokens.dockMinWidth : maxW;
                     ref.read(dockWidthProvider.notifier).state = next;
@@ -185,9 +181,11 @@ class RightDock extends ConsumerWidget {
                         'chat:dockWidth', next.toStringAsFixed(0));
                   },
                 ),
-                IconButton(
+                ScButton.icon(
+                  variant: ScButtonVariant.ghost,
+                  size: ScButtonSize.sm,
                   tooltip: context.tr('Close'),
-                  icon: const Icon(Icons.close, size: 16),
+                  icon: Icons.close,
                   onPressed: () =>
                       ref.read(dockVisibleProvider.notifier).state = false,
                 ),
@@ -223,44 +221,33 @@ class _FilesAndChanges extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     // Count of recorded steps, known only once the Changes view has loaded
     // them (the provider is not started from the Files view).
     final cp = changes ? ref.watch(checkpointsProvider(jid)) : null;
     final changeCount = cp == null || cp.loading
         ? null
         : cp.items.where((i) => !i.isBaseline).length;
-    Widget seg(String label, bool on, int tab, {int? count}) => InkWell(
-          onTap: () => ref.read(dockTabProvider.notifier).state = tab,
-          borderRadius: BorderRadius.circular(AppTokens.rSm),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppTokens.s12, vertical: AppTokens.s4),
-            decoration: BoxDecoration(
-              color: on ? c.accentSoft : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppTokens.rSm),
-            ),
-            child: Text(
-                count == null
-                    ? context.tr(label)
-                    : '${context.tr(label)} · $count',
-                style: TextStyle(
-                    color: on ? c.accent : c.textSecondary,
-                    fontSize: 12,
-                    fontWeight: on ? FontWeight.w600 : FontWeight.w400)),
-          ),
-        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
               AppTokens.s12, AppTokens.s8, AppTokens.s12, AppTokens.s4),
-          child: Row(children: [
-            seg('Files', !changes, 2),
-            const SizedBox(width: AppTokens.s4),
-            seg('Changes', changes, 5, count: changeCount),
-          ]),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ScSegmented<int>(
+              segments: [
+                ScSegment(2, context.tr('Files')),
+                ScSegment(
+                    5,
+                    changeCount == null
+                        ? context.tr('Changes')
+                        : '${context.tr('Changes')} · $changeCount'),
+              ],
+              value: changes ? 5 : 2,
+              onChanged: (t) => ref.read(dockTabProvider.notifier).state = t,
+            ),
+          ),
         ),
         Expanded(
           child: changes
@@ -281,20 +268,23 @@ class _Tab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.s12, vertical: AppTokens.s6),
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: AppTokens.s12),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? c.accentSoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppTokens.rMd),
+          border: Border(
+              bottom: BorderSide(
+                  color: active ? c.accent : Colors.transparent, width: 2)),
         ),
         child: Text(label,
+            maxLines: 1,
             style: TextStyle(
-              color: active ? c.accent : c.textMuted,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
+              color: active ? c.accent : c.textSecondary,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+              fontSize: 13,
             )),
       ),
     );
@@ -724,10 +714,10 @@ class _FilesTabState extends ConsumerState<_FilesTab> {
           Text(context.tr('No workspace for this chat'),
               style: TextStyle(color: c.textMuted, fontSize: 12)),
           const SizedBox(height: AppTokens.s8),
-          OutlinedButton.icon(
+          ScButton(
             onPressed: _pickRoot,
-            icon: const Icon(Icons.folder_open, size: 16),
-            label: Text(context.tr('Open folder')),
+            icon: Icons.folder_open,
+            label: context.tr('Open folder'),
           ),
         ]),
       );
@@ -758,16 +748,17 @@ class _FilesTabState extends ConsumerState<_FilesTab> {
                         fontFamily: AppTokens.fontMono)),
               ),
             ),
-            IconButton(
+            ScButton.icon(
               tooltip: context.tr('Open folder'),
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.drive_folder_upload_outlined, size: 16),
+              size: ScButtonSize.sm,
+              icon: Icons.drive_folder_upload_outlined,
               onPressed: _pickRoot,
             ),
-            IconButton(
+            const SizedBox(width: AppTokens.s4),
+            ScButton.icon(
               tooltip: context.tr('Reload'),
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.refresh, size: 16),
+              size: ScButtonSize.sm,
+              icon: Icons.refresh,
               onPressed: () => _list(_root!),
             ),
           ]),
@@ -1109,37 +1100,19 @@ class _TerminalTabState extends ConsumerState<_TerminalTab> {
               border: Border(bottom: BorderSide(color: c.border))),
           child: Row(children: [
             Flexible(
-              child: Container(
-                height: 20,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c.accentSoft,
-                  borderRadius: BorderRadius.circular(AppTokens.rFull),
-                ),
-                child: Text(
-                  folder == null
-                      ? context.tr('Shell')
-                      : '${context.tr('Shell')} · $folder',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: c.accent,
-                      fontSize: 11,
-                      fontFamily: AppTokens.fontMono),
-                ),
+              child: ScPill(
+                folder == null
+                    ? context.tr('Shell')
+                    : '${context.tr('Shell')} · $folder',
+                tone: ScTone.accent,
+                mono: true,
               ),
             ),
             const Spacer(),
-            OutlinedButton(
+            ScButton(
+              size: ScButtonSize.sm,
               onPressed: () => _terminal.write('\x1b[2J\x1b[3J\x1b[H'),
-              style: OutlinedButton.styleFrom(
-                textStyle: const TextStyle(fontSize: 12),
-                minimumSize: const Size(0, 26),
-                padding: const EdgeInsets.symmetric(horizontal: 9),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: Text(context.tr('Clear')),
+              label: context.tr('Clear'),
             ),
           ]),
         ),
@@ -1170,28 +1143,13 @@ class _AppRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final name = app.name;
-    final letter = name.isEmpty ? '?' : name.characters.first.toUpperCase();
-    final pill = running ? AppTokens.success : c.textMuted;
     return InkWell(
       borderRadius: BorderRadius.circular(AppTokens.rMd),
       onTap: onOpen,
       child: SizedBox(
-        height: 30,
+        height: 34,
         child: Row(children: [
-          Container(
-            width: 22,
-            height: 22,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: c.accentSoft,
-              borderRadius: BorderRadius.circular(AppTokens.rMd),
-            ),
-            child: Text(letter,
-                style: TextStyle(
-                    color: c.accent,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700)),
-          ),
+          ScLetterIcon(name, size: 22),
           const SizedBox(width: AppTokens.s8),
           Expanded(
             child: Text(name,
@@ -1199,28 +1157,15 @@ class _AppRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: c.textPrimary, fontSize: 13)),
           ),
-          Container(
-            height: 20,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: pill.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(AppTokens.rFull),
-            ),
-            child: Text(
-                running ? context.tr('Running') : context.tr('Stopped'),
-                style: TextStyle(color: pill, fontSize: 11)),
+          ScPill(
+            running ? context.tr('Running') : context.tr('Stopped'),
+            tone: running ? ScTone.ok : ScTone.neutral,
           ),
           const SizedBox(width: AppTokens.s8),
-          OutlinedButton(
+          ScButton(
+            size: ScButtonSize.sm,
             onPressed: onOpen,
-            style: OutlinedButton.styleFrom(
-              textStyle: const TextStyle(fontSize: 12),
-              minimumSize: const Size(0, 26),
-              padding: const EdgeInsets.symmetric(horizontal: 9),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(running ? context.tr('Open') : context.tr('Run')),
+            label: running ? context.tr('Open') : context.tr('Run'),
           ),
         ]),
       ),

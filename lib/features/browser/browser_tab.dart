@@ -9,6 +9,7 @@ import '../background/bg_processes.dart';
 import '../dock/workbench_provider.dart';
 import 'artifact_panel.dart';
 import 'browser_provider.dart';
+import '../../widgets/ui/ui.dart';
 
 /// The right-dock **Browser** pane — a real address-bar browser that replaces
 /// the old Workbench tab. It opens typed URLs, running dev servers (from
@@ -291,12 +292,10 @@ class _AddressBar extends StatelessWidget {
 
   Widget _navButton(BuildContext context,
       {required IconData icon, required String tip, VoidCallback? onTap}) {
-    return IconButton(
+    return ScButton.icon(
       tooltip: tip,
-      icon: Icon(icon, size: 15),
-      visualDensity: VisualDensity.compact,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 26, height: 26),
+      icon: icon,
+      size: ScButtonSize.sm,
       onPressed: onTap,
     );
   }
@@ -353,22 +352,10 @@ class _BrowserEmptyState extends ConsumerWidget {
                 for (final port in p.ports)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppTokens.s6),
-                    child: OutlinedButton.icon(
+                    child: ScButton(
                       onPressed: () => onOpen('http://127.0.0.1:$port/'),
-                      icon: const Icon(Icons.play_circle_outline, size: 16),
-                      label: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          ':$port · ${p.title}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(220, 34),
-                        alignment: Alignment.centerLeft,
-                      ),
+                      icon: Icons.play_circle_outline,
+                      label: ':$port · ${p.title}',
                     ),
                   ),
             ],

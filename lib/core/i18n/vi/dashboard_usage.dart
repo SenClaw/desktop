@@ -153,4 +153,5 @@ const Map<String, String> viDashboardUsage = {
   'Last 7 days': '7 ngày qua',
   'Model pricing': 'Bảng giá model',
   '{n} calls': '{n} lượt gọi',
+  'Mark read': 'Đã đọc',
 };

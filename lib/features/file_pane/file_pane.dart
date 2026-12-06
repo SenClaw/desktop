@@ -12,6 +12,7 @@ import 'file_source_view.dart';
 import '../../widgets/browser_web_view.dart';
 import 'file_view_controller.dart';
 import 'markdown_outline.dart';
+import '../../widgets/ui/ui.dart';
 
 /// The files a chat opened, beside the conversation: a tab per file, the path
 /// as a breadcrumb, and the file itself — rendered when it is Markdown, as text
@@ -348,12 +349,11 @@ class _ToolButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return IconButton(
+    return ScButton.icon(
       tooltip: tooltip,
-      visualDensity: VisualDensity.compact,
-      icon: Icon(icon,
-          size: iconSize, color: selected ? c.accent : c.textSecondary),
+      size: ScButtonSize.sm,
+      variant: selected ? ScButtonVariant.normal : ScButtonVariant.ghost,
+      icon: icon,
       onPressed: onPressed,
     );
   }
@@ -598,8 +598,7 @@ class _Problem extends StatelessWidget {
                     fontFamily: AppTokens.fontMono)),
             if (onRetry != null) ...[
               const SizedBox(height: AppTokens.s12),
-              OutlinedButton(
-                  onPressed: onRetry, child: Text(context.tr('Retry'))),
+              ScButton(onPressed: onRetry, label: context.tr('Retry')),
             ],
           ],
         ),

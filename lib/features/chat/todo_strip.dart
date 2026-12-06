@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/l10n.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import '../dock/right_dock.dart' show dockTabProvider, dockVisibleProvider;
 import '../dock/todo_group.dart' show TodoPhase, todoPhase;
 import '../dock/todos_provider.dart';
@@ -101,15 +102,7 @@ class _ChatTodoStripState extends ConsumerState<ChatTodoStrip> {
                   ),
                   SizedBox(
                     width: 64,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
-                      child: LinearProgressIndicator(
-                        value: done / todos.length,
-                        minHeight: 4,
-                        backgroundColor: c.border,
-                        color: c.accent,
-                      ),
-                    ),
+                    child: ScProgress(value: done / todos.length),
                   ),
                   const SizedBox(width: AppTokens.s8),
                   Icon(
@@ -139,7 +132,10 @@ class _ChatTodoStripState extends ConsumerState<ChatTodoStrip> {
                   if (ref.watch(subWindowIdProvider) == null)
                     Align(
                       alignment: Alignment.centerRight,
-                      child: TextButton(
+                      child: ScButton(
+                        variant: ScButtonVariant.ghost,
+                        size: ScButtonSize.sm,
+                        label: context.tr('Open in Activity'),
                         onPressed: () {
                           // An open file takes the dock's place; close it so
                           // the dock shows, as the dock toggle does.
@@ -149,7 +145,6 @@ class _ChatTodoStripState extends ConsumerState<ChatTodoStrip> {
                           ref.read(dockTabProvider.notifier).state = 0;
                           ref.read(dockVisibleProvider.notifier).state = true;
                         },
-                        child: Text(context.tr('Open in Activity')),
                       ),
                     ),
                 ],
@@ -215,32 +210,21 @@ class LiveTodoChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final jid = ref.watch(selectedJidProvider);
     final todos = jid == null
         ? const <AgentTodo>[]
         : ref.watch(agentTodosProvider)[jid] ?? const [];
     final cur = currentTodo(todos);
     if (cur == null) return const SizedBox.shrink();
-    return Container(
+    return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 280),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.s8,
-        vertical: 1,
-      ),
-      decoration: BoxDecoration(
-        color: c.accentSoft,
-        borderRadius: BorderRadius.circular(AppTokens.rFull),
-      ),
-      child: Text(
+      child: ScPill(
         context.trArgs('Todo {n}/{total} · {item}', {
           'n': cur.$1,
           'total': todos.length,
           'item': _label(cur.$2),
         }),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: c.accent, fontSize: 11.5),
+        tone: ScTone.accent,
       ),
     );
   }
@@ -255,7 +239,6 @@ class ChatTodoChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final todos = ref.watch(agentTodosProvider)[jid] ?? const <AgentTodo>[];
     if (todos.isEmpty || ref.watch(subWindowIdProvider) != null) {
       return const SizedBox.shrink();
@@ -271,19 +254,10 @@ class ChatTodoChip extends ConsumerWidget {
           ref.read(dockTabProvider.notifier).state = 0;
           ref.read(dockVisibleProvider.notifier).state = true;
         },
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.s8, vertical: 2),
-          decoration: BoxDecoration(
-            color: c.accentSoft,
-            borderRadius: BorderRadius.circular(AppTokens.rFull),
-          ),
-          child: Text(
-            context.trArgs('Todo {done}/{total}',
-                {'done': done, 'total': todos.length}),
-            style: TextStyle(
-                color: c.accent, fontSize: 11.5, fontWeight: FontWeight.w600),
-          ),
+        child: ScPill(
+          context.trArgs('Todo {done}/{total}',
+              {'done': done, 'total': todos.length}),
+          tone: ScTone.accent,
         ),
       ),
     );

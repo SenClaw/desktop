@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/i18n/l10n.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import 'todos_provider.dart';
 
 /// Where a todo stands, from the daemon's `status` (`completed` |
@@ -48,8 +49,7 @@ class TodoGroup extends StatelessWidget {
                       fontSize: 12,
                       fontWeight: FontWeight.w700)),
             ),
-            Text('$done/${todos.length}',
-                style: TextStyle(color: c.textMuted, fontSize: 11)),
+            ScPill('$done/${todos.length}', tone: ScTone.accent),
             if (onRemove != null)
               InkWell(
                 onTap: onRemove,
@@ -62,14 +62,9 @@ class TodoGroup extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppTokens.s6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppTokens.rSm),
-          child: LinearProgressIndicator(
-            value: todos.isEmpty ? 0 : done / todos.length,
-            minHeight: 3,
-            backgroundColor: c.surfaceAlt,
-            color: running > 0 ? c.accent : AppTokens.success,
-          ),
+        ScProgress(
+          value: todos.isEmpty ? 0 : done / todos.length,
+          tone: running > 0 ? ScTone.accent : ScTone.ok,
         ),
         const SizedBox(height: AppTokens.s8),
         Wrap(

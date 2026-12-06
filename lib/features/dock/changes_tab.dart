@@ -8,6 +8,7 @@ import '../../core/transport/api_client.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app_markdown.dart';
+import '../../widgets/ui/ui.dart';
 
 // ── Models ───────────────────────────────────────────────────────────────
 
@@ -298,10 +299,11 @@ class _ChangesTabState extends ConsumerState<ChangesTab> {
                   ),
                 ),
               ),
-              IconButton(
+              ScButton.icon(
                 tooltip: context.tr('Reload'),
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.refresh, size: 16),
+                size: ScButtonSize.sm,
+                variant: ScButtonVariant.ghost,
+                icon: Icons.refresh,
                 onPressed: notifier.refresh,
               ),
               Switch(
@@ -570,9 +572,10 @@ class _CheckpointRowState extends ConsumerState<_CheckpointRow> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 else
-                  TextButton(
+                  ScButton(
                     onPressed: _restoreAll,
-                    child: Text(context.tr('Restore all')),
+                    size: ScButtonSize.sm,
+                    label: context.tr('Restore all'),
                   ),
                 if (!cp.isBaseline)
                   Icon(
@@ -606,24 +609,24 @@ class _CheckpointRowState extends ConsumerState<_CheckpointRow> {
           Row(
             children: [
               const Spacer(),
-              TextButton.icon(
+              ScButton(
                 onPressed: _explain,
-                icon: const Icon(Icons.auto_awesome_outlined, size: 14),
-                label: Text(context.tr('Explain')),
+                icon: Icons.auto_awesome_outlined,
+                size: ScButtonSize.sm,
+                variant: ScButtonVariant.ghost,
+                label: context.tr('Explain'),
               ),
               Tooltip(
                 message: context.tr(
                     'Ghi thành một trang .md trong docs/changes của dự án. Không commit.'),
-                child: TextButton.icon(
+                child: ScButton(
                   onPressed: _documenting ? null : _document,
                   icon: _documenting
-                      ? const SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.description_outlined, size: 14),
-                  label: Text(context.tr('Ghi tài liệu')),
+                      ? Icons.hourglass_empty
+                      : Icons.description_outlined,
+                  size: ScButtonSize.sm,
+                  variant: ScButtonVariant.ghost,
+                  label: context.tr('Ghi tài liệu'),
                 ),
               ),
             ],
@@ -767,15 +770,11 @@ class _CheckpointRowState extends ConsumerState<_CheckpointRow> {
             const SizedBox(width: AppTokens.s4),
             _countText('\u2212${n.removed}', AppTokens.danger),
           ],
-          TextButton(
+          const SizedBox(width: AppTokens.s8),
+          ScButton(
             onPressed: () => _restoreFile(f.path),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.only(left: AppTokens.s8),
-              minimumSize: const Size(0, 0),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(context.tr('Restore'),
-                style: const TextStyle(fontSize: 11)),
+            size: ScButtonSize.sm,
+            label: context.tr('Restore'),
           ),
         ],
       ),

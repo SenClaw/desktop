@@ -108,7 +108,7 @@ void main() {
       final h = await _pumpNewChat(tester);
       await _chooseProject(tester, 'Alpha');
       await _send(tester, 'Fix the invoice total');
-      await tester.tap(find.byIcon(Icons.arrow_upward).last);
+      await tester.tap(find.text('Start').last);
       await tester.pump();
 
       final reg = h.ws.sentOf('register:group').single;
@@ -131,7 +131,7 @@ void main() {
           reason: 'the folder chooser must not open for a project session');
 
       await _send(tester, 'Refactor the api');
-      await tester.tap(find.byIcon(Icons.arrow_upward).last);
+      await tester.tap(find.text('Start').last);
       await tester.pump();
       final reg = h.ws.sentOf('register:group').single;
       expect(reg['projectId'], 'prj_aaaa0002');
@@ -143,7 +143,7 @@ void main() {
         (tester) async {
       final h = await _pumpNewChat(tester);
       await _send(tester, 'Hello there');
-      await tester.tap(find.byIcon(Icons.arrow_upward).last);
+      await tester.tap(find.text('Start').last);
       await tester.pump();
       expect(h.ws.sentOf('register:group').single.containsKey('projectId'),
           isFalse);
@@ -156,7 +156,7 @@ void main() {
       await _chooseProject(tester, 'Beta');
       await _chooseProject(tester, 'No project');
       await _send(tester, 'Refactor the api');
-      await tester.tap(find.byIcon(Icons.arrow_upward).last);
+      await tester.tap(find.text('Start').last);
       await tester.pump();
       final reg = h.ws.sentOf('register:group').single;
       expect(reg.containsKey('projectId'), isFalse);
@@ -183,7 +183,7 @@ void main() {
         (tester) async {
       final h = await _pumpNewChat(tester, preselect: 'prj_aaaa0003');
       await _send(tester, 'Hello there');
-      await tester.tap(find.byIcon(Icons.arrow_upward).last);
+      await tester.tap(find.text('Start').last);
       await tester.pump();
       expect(h.ws.sentOf('register:group').single.containsKey('projectId'),
           isFalse);

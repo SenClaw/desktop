@@ -74,24 +74,7 @@ class ChatScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppTokens.s16,
-                  AppTokens.s20,
-                  AppTokens.s8,
-                  AppTokens.s4,
-                ),
-                child: Text(
-                  context.tr('Sessions'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+              const SizedBox(height: AppTokens.s8),
               Expanded(
                 child: SessionList(
                   onNewChat: openNewChat,

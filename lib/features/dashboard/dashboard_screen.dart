@@ -7,6 +7,9 @@ import '../../core/i18n/l10n.dart';
 import '../../models/group.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/section_scaffold.dart';
+import '../../widgets/ui/ui.dart';
+import '../../core/transport/api_client.dart';
+import '../../core/transport/connection.dart' show apiClientProvider;
 import '../chat/agent_states_provider.dart';
 import '../chat/agents_provider.dart';
 import '../chat/groups_provider.dart';
@@ -15,8 +18,8 @@ import '../chat/voice_chat_overlay.dart';
 import '../dock/dispatch_provider.dart';
 import '../background/background_providers.dart'
     show bgStatsProvider, bgSelectedTaskProvider;
-import '../settings/browser_section.dart' show BrowserApprovalsCard;
-import '../settings/browser_models.dart' show browserApprovalsProvider;
+import '../settings/browser_models.dart'
+    show browserApprovalsProvider, PendingBrowserApproval, answerBrowserApproval;
 import '../projects/projects_provider.dart'
     show projectsProvider, openProjectProvider;
 import '../../models/project.dart' show Project;
@@ -88,31 +91,36 @@ class DashboardScreen extends ConsumerWidget {
       actions: [
         Tooltip(
           message: '⌘K / Ctrl+K',
-          child: OutlinedButton.icon(
+          child: ScButton(
+            label: context.tr('Search'),
+            icon: Icons.search,
             onPressed: () => showCommandPalette(context),
-            icon: const Icon(Icons.search, size: 16),
-            label: Text(context.tr('Search')),
           ),
         ),
-        FilledButton.icon(
-          onPressed: () => context.go('/chat'),
-          icon: const Icon(Icons.add_comment_outlined, size: 16),
-          label: Text(context.tr('New chat')),
-        ),
-        OutlinedButton.icon(
-          onPressed: () => showCreateNoteDialog(context),
-          icon: const Icon(Icons.note_add_outlined, size: 16),
-          label: Text(context.tr('New note')),
-        ),
-        OutlinedButton.icon(
+        const SizedBox(width: AppTokens.s8),
+        ScButton(
+          label: context.tr('Voice chat'),
+          icon: Icons.mic_none,
           onPressed: () => showDefaultVoiceChat(context, ref),
-          icon: const Icon(Icons.graphic_eq, size: 16),
-          label: Text(context.tr('Voice chat')),
         ),
-        IconButton(
+        const SizedBox(width: AppTokens.s8),
+        ScButton(
+          label: context.tr('New note'),
+          icon: Icons.note_add_outlined,
+          onPressed: () => showCreateNoteDialog(context),
+        ),
+        const SizedBox(width: AppTokens.s8),
+        ScButton.icon(
           tooltip: context.tr('Refresh'),
+          icon: Icons.refresh,
           onPressed: refreshAll,
-          icon: const Icon(Icons.refresh, size: 18),
+        ),
+        const SizedBox(width: AppTokens.s8),
+        ScButton(
+          label: context.tr('New chat'),
+          icon: Icons.add,
+          variant: ScButtonVariant.primary,
+          onPressed: () => context.go('/chat'),
         ),
       ],
       // Re-read the failing background tasks each time Home opens: nothing
@@ -129,317 +137,69 @@ class DashboardScreen extends ConsumerWidget {
             const SizedBox(height: AppTokens.s16),
             LayoutBuilder(
               builder: (context, cns) {
-                // Left: today, then what to pick up again.
-                final left = Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _TodayPanel(),
-                    const SizedBox(height: AppTokens.s16),
-                    const _ContinueProjects(),
-                    const SizedBox(height: AppTokens.s16),
-                    _RecentChats(groups: groups),
-                  ],
+                final today = const _TodayPanel();
+                final running = _ActivityPanel(
+                  agentStates: agentStates,
+                  groups: groups,
+                  dispatch: dispatch,
+                  runningDispatch: runningDispatch,
                 );
-                // Right: what is running, then the apps and widgets you placed.
-                final right = Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _ActivityPanel(
-                      agentStates: agentStates,
-                      groups: groups,
-                      dispatch: dispatch,
-                      runningDispatch: runningDispatch,
+                final cont = _ContinuePanel(groups: groups);
+                // Apps and widgets you placed, then the month.
+                final lower = <Widget>[
+                  if (pinnedApps.isNotEmpty) _PinnedApps(apps: pinnedApps),
+                  if (dashWidgets.isNotEmpty || appsWithWidgets.isNotEmpty)
+                    _DashboardWidgets(
+                      placed: dashWidgets,
+                      allApps: allApps,
+                      appsWithWidgets: appsWithWidgets,
                     ),
-                    const SizedBox(height: AppTokens.s16),
-                    if (pinnedApps.isNotEmpty) ...[
-                      _PinnedApps(apps: pinnedApps),
-                      const SizedBox(height: AppTokens.s16),
-                    ],
-                    if (dashWidgets.isNotEmpty ||
-                        appsWithWidgets.isNotEmpty) ...[
-                      _DashboardWidgets(
-                        placed: dashWidgets,
-                        allApps: allApps,
-                        appsWithWidgets: appsWithWidgets,
-                      ),
-                      const SizedBox(height: AppTokens.s16),
-                    ],
-                    const _MiniCalendar(),
-                  ],
-                );
+                  const _MiniCalendar(),
+                ];
+                const gap = AppTokens.s16;
                 if (cns.maxWidth < 820) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      left,
-                      const SizedBox(height: AppTokens.s16),
-                      right,
+                      for (final w in [today, running, cont, ...lower]) ...[
+                        w,
+                        const SizedBox(height: gap),
+                      ],
                     ],
                   );
                 }
-                return Row(
+                Widget cols(List<Widget> ws) => Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 3, child: left),
-                    const SizedBox(width: AppTokens.s16),
-                    Expanded(flex: 2, child: right),
+                    for (var i = 0; i < 3; i++) ...[
+                      if (i > 0) const SizedBox(width: gap),
+                      Expanded(
+                        child: i < ws.length ? ws[i] : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: today),
+                          const SizedBox(width: gap),
+                          Expanded(child: running),
+                          const SizedBox(width: gap),
+                          Expanded(child: cont),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: gap),
+                    cols(lower),
                   ],
                 );
               },
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Background tasks that keep failing — the same list Automations → Background
-/// leads with, so a broken task is seen without opening that page.
-class _BgAttention extends ConsumerWidget {
-  const _BgAttention();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    final items =
-        ref.watch(bgStatsProvider).valueOrNull?.attention ??
-        const <BackgroundAttention>[];
-    if (items.isEmpty) return const SizedBox.shrink();
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.s16),
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: AppTokens.danger.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-        border: Border.all(color: AppTokens.danger.withValues(alpha: 0.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.warning_amber_rounded,
-                size: 16,
-                color: AppTokens.danger,
-              ),
-              const SizedBox(width: AppTokens.s8),
-              Expanded(
-                child: Text(
-                  context.trArgs('Needs attention ({n})', {'n': items.length}),
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () => context.go('/automations?tab=background'),
-                child: Text(context.tr('Open Automations')),
-              ),
-            ],
-          ),
-          for (final a in items.take(5))
-            InkWell(
-              onTap: () {
-                ref.read(bgSelectedTaskProvider.notifier).state = a.taskId;
-                context.go('/automations?tab=background');
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppTokens.s4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        a.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: c.textPrimary, fontSize: 12.5),
-                      ),
-                    ),
-                    Text(
-                      context.trArgs('{n}× failed', {
-                        'n': a.consecutiveFailures,
-                      }),
-                      style: TextStyle(color: c.textMuted, fontSize: 11.5),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PulseDot extends StatelessWidget {
-  const _PulseDot({required this.color});
-  final Color color;
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color,
-        boxShadow: [
-          BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 6),
-        ],
-      ),
-    );
-  }
-}
-
-class _NotificationsAlert extends ConsumerWidget {
-  const _NotificationsAlert({required this.notifs, required this.unreadChats});
-  final List<AppNotification> notifs;
-  final int unreadChats;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    const accent = AppTokens.warning;
-    final total = notifs.length + (unreadChats > 0 ? 1 : 0);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
-        border: Border.all(color: accent.withValues(alpha: 0.45)),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTokens.s20,
-              AppTokens.s12,
-              AppTokens.s12,
-              AppTokens.s12,
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.notifications_active_outlined,
-                  size: 16,
-                  color: accent,
-                ),
-                const SizedBox(width: AppTokens.s8),
-                Text(
-                  context.trPlural(
-                    total,
-                    '{n} unread notification',
-                    '{n} unread notifications',
-                  ),
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                if (notifs.isNotEmpty)
-                  TextButton(
-                    onPressed: () =>
-                        ref.read(notificationsProvider.notifier).clearAll(),
-                    child: Text(context.tr('Mark all read')),
-                  ),
-              ],
-            ),
-          ),
-          if (unreadChats > 0)
-            _AlertRow(
-              icon: Icons.forum_outlined,
-              title: context.trPlural(
-                unreadChats,
-                '{n} unread chat message',
-                '{n} unread chat messages',
-              ),
-              detail: context.tr('Across your conversations'),
-              onTap: () => context.go('/chat'),
-            ),
-          for (final n in notifs.take(5))
-            _AlertRow(
-              icon: Icons.circle_notifications_outlined,
-              title: n.title,
-              detail: n.detail,
-              onTap: () =>
-                  ref.read(notificationsProvider.notifier).markRead(n.id),
-            ),
-          if (notifs.length > 5)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppTokens.s20,
-                0,
-                AppTokens.s20,
-                AppTokens.s12,
-              ),
-              child: Text(
-                context.trArgs('+{n} more', {'n': notifs.length - 5}),
-                style: TextStyle(color: c.textMuted, fontSize: 12),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AlertRow extends StatelessWidget {
-  const _AlertRow({
-    required this.icon,
-    required this.title,
-    required this.detail,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String title;
-  final String detail;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s20,
-          vertical: AppTokens.s8,
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 15, color: c.textSecondary),
-            const SizedBox(width: AppTokens.s12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (detail.isNotEmpty)
-                    Text(
-                      detail,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: c.textMuted, fontSize: 12),
-                    ),
-                ],
-              ),
-            ),
-            Icon(Icons.close, size: 14, color: c.textMuted),
           ],
         ),
       ),
@@ -450,46 +210,39 @@ class _AlertRow extends StatelessWidget {
 // ── Stats grid ───────────────────────────────────────────────────────────
 
 class _Panel extends StatelessWidget {
-  const _Panel({required this.title, required this.icon, required this.child});
+  const _Panel({
+    required this.title,
+    this.trailing,
+    required this.child,
+  });
   final String title;
-  final IconData icon;
+  final Widget? trailing;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-      ),
+    return ScCard(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTokens.s20,
-              AppTokens.s16,
-              AppTokens.s20,
-              AppTokens.s12,
-            ),
-            child: Row(
-              children: [
-                Icon(icon, size: 16, color: c.textSecondary),
-                const SizedBox(width: AppTokens.s8),
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+          Row(
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
                 ),
-              ],
-            ),
+              ),
+              const Spacer(),
+              ?trailing,
+            ],
           ),
-          Divider(height: 1, color: c.border),
+          const SizedBox(height: AppTokens.s8),
           child,
         ],
       ),
@@ -504,9 +257,30 @@ class _EmptyHint extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.all(AppTokens.s24),
-      child: Center(
-        child: Text(text, style: TextStyle(color: c.textMuted, fontSize: 12)),
+      padding: const EdgeInsets.symmetric(vertical: AppTokens.s12),
+      child: Text(text, style: TextStyle(color: c.textMuted, fontSize: 12.5)),
+    );
+  }
+}
+
+/// A link-styled text action at a panel's edge ("Open calendar").
+class _PanelLink extends StatelessWidget {
+  const _PanelLink(this.label, this.onTap);
+  final String label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return InkWell(
+      onTap: onTap,
+      child: Text(
+        label,
+        style: TextStyle(
+          color: c.accent,
+          fontSize: 12.5,
+          decoration: TextDecoration.underline,
+          decorationColor: c.accent,
+        ),
       ),
     );
   }
@@ -522,7 +296,6 @@ class _PinnedApps extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return _Panel(
       title: context.tr('Pinned apps'),
-      icon: Icons.push_pin_outlined,
       child: apps.isEmpty
           ? _EmptyHint(
               context.tr('No pinned apps — right-click an app to pin it.'),
@@ -604,94 +377,51 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
 
     Widget body;
     if (placed.isEmpty) {
-      body = _EmptyHint(
-        context.tr('No widgets yet — press "Add" to place one.'),
+      body = ScEmpty(
+        message: context.tr('No widgets yet — press "Add" to place one.'),
       );
     } else {
       // ONE grid for both view + edit. In edit mode each tile gains in-place
       // remove/resize controls and becomes drag-to-reorder.
-      body = Padding(
-        padding: const EdgeInsets.all(AppTokens.s16),
-        child: LayoutBuilder(
-          builder: (context, cns) {
-            const gap = AppTokens.s12;
-            final colWidth = (cns.maxWidth - gap) / 2;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (var i = 0; i < placed.length; i++)
-                  _gridTile(placed[i], i, colWidth, gap, theme, c),
-              ],
-            );
-          },
-        ),
+      body = LayoutBuilder(
+        builder: (context, cns) {
+          const gap = AppTokens.s12;
+          final colWidth = (cns.maxWidth - gap) / 2;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (var i = 0; i < placed.length; i++)
+                _gridTile(placed[i], i, colWidth, gap, theme, c),
+            ],
+          );
+        },
       );
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return _Panel(
+      title: context.tr('Widgets'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Header with title + edit toggle + add.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTokens.s20,
-              AppTokens.s8,
-              AppTokens.s8,
-              AppTokens.s8,
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.widgets_outlined, size: 16, color: c.textSecondary),
-                const SizedBox(width: AppTokens.s8),
-                Text(
-                  context.tr('Widgets'),
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                TextButton.icon(
-                  onPressed: () => _showAddWidgetDialog(context),
-                  icon: const Icon(Icons.add, size: 15),
-                  label: Text(context.tr('Add')),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTokens.s8,
-                      vertical: 2,
-                    ),
-                    minimumSize: const Size(0, 30),
-                  ),
-                ),
-                if (placed.isNotEmpty)
-                  TextButton.icon(
-                    onPressed: () => setState(() => _edit = !_edit),
-                    icon: Icon(_edit ? Icons.check : Icons.tune, size: 15),
-                    label: Text(context.tr(_edit ? 'Done' : 'Edit')),
-                    style: TextButton.styleFrom(
-                      foregroundColor: _edit ? AppTokens.brand : null,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppTokens.s8,
-                        vertical: 2,
-                      ),
-                      minimumSize: const Size(0, 30),
-                    ),
-                  ),
-              ],
-            ),
+          ScButton(
+            label: context.tr('Add'),
+            icon: Icons.add,
+            size: ScButtonSize.sm,
+            variant: ScButtonVariant.ghost,
+            onPressed: () => _showAddWidgetDialog(context),
           ),
-          Divider(height: 1, color: c.border),
-          body,
+          if (placed.isNotEmpty)
+            ScButton(
+              label: context.tr(_edit ? 'Done' : 'Edit'),
+              icon: _edit ? Icons.check : Icons.tune,
+              size: ScButtonSize.sm,
+              variant: ScButtonVariant.ghost,
+              onPressed: () => setState(() => _edit = !_edit),
+            ),
         ],
       ),
+      child: body,
     );
   }
 
@@ -1050,7 +780,6 @@ class _MiniCalendar extends ConsumerWidget {
 
     return _Panel(
       title: DateFormat('MMMM yyyy').format(now),
-      icon: Icons.calendar_today_outlined,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppTokens.s16,
@@ -1183,56 +912,28 @@ class _PinnedAppChip extends StatelessWidget {
     final c = context.colors;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppTokens.rXl),
+      borderRadius: BorderRadius.circular(AppTokens.rLg),
       child: Container(
-        width: 100,
-        height: 100,
+        width: 88,
+        height: 76,
         padding: const EdgeInsets.all(AppTokens.s8),
         decoration: BoxDecoration(
-          color: c.bg,
-          border: Border.all(
-            color: running ? c.accent : c.border,
-            width: running ? 1.5 : 1,
-          ),
-          borderRadius: BorderRadius.circular(AppTokens.rXl),
+          color: c.surfaceRaised,
+          border: Border.all(color: running ? c.success : c.border),
+          borderRadius: BorderRadius.circular(AppTokens.rLg),
         ),
-        child: Stack(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(app.icon, style: const TextStyle(fontSize: 30)),
-                  const SizedBox(height: AppTokens.s6),
-                  Text(
-                    app.name,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
+            ScLetterIcon(app.name, size: 32),
+            const SizedBox(height: AppTokens.s6),
+            Text(
+              app.name,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: c.textPrimary, fontSize: 12.5),
             ),
-            if (running)
-              const Positioned(
-                top: 0,
-                right: 0,
-                child: SizedBox(
-                  width: 8,
-                  height: 8,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: AppTokens.success,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
       ),
@@ -1255,131 +956,6 @@ DateTime? _parseTs(String? s) {
 }
 
 // ── Recent chats ───────────────────────────────────────────────────────────
-
-class _RecentChats extends ConsumerWidget {
-  const _RecentChats({required this.groups});
-  final List<GroupInfo> groups;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    final recent = [...groups]
-      ..sort((a, b) => (b.lastActivity ?? 0).compareTo(a.lastActivity ?? 0));
-    final top = recent.take(6).toList();
-
-    return _Panel(
-      title: context.tr('Recent chats'),
-      icon: Icons.forum_outlined,
-      child: top.isEmpty
-          ? _EmptyHint(
-              context.tr('No chats yet — start one from the Chat tab.'),
-            )
-          : Column(
-              children: [
-                for (var i = 0; i < top.length; i++) ...[
-                  if (i > 0) Divider(height: 1, color: c.border),
-                  _ChatRow(
-                    group: top[i],
-                    onTap: () {
-                      ref.read(selectedJidProvider.notifier).state = top[i].jid;
-                      context.go('/chat');
-                    },
-                  ),
-                ],
-              ],
-            ),
-    );
-  }
-}
-
-class _ChatRow extends StatelessWidget {
-  const _ChatRow({required this.group, required this.onTap});
-  final GroupInfo group;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final isCode = group.groupType == 'code';
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s20,
-          vertical: AppTokens.s12,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: (isCode ? AppTokens.brandAlt : AppTokens.brand)
-                    .withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(AppTokens.rMd),
-              ),
-              child: Icon(
-                isCode ? Icons.terminal : Icons.chat_bubble_outline,
-                size: 16,
-                color: isCode ? AppTokens.brandAlt : AppTokens.brand,
-              ),
-            ),
-            const SizedBox(width: AppTokens.s12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    group.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if ((group.lastMessage ?? '').isNotEmpty)
-                    Text(
-                      group.lastMessage!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: c.textMuted, fontSize: 12),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppTokens.s8),
-            if (group.unread > 0)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTokens.s6,
-                  vertical: 1,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTokens.brand,
-                  borderRadius: BorderRadius.circular(AppTokens.rFull),
-                ),
-                child: Text(
-                  '${group.unread}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              )
-            else
-              Text(
-                _relativeTime(context, group.lastActivity),
-                style: TextStyle(color: c.textMuted, fontSize: 11),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 String _relativeTime(BuildContext context, int? ms) {
   if (ms == null || ms == 0) return '';
@@ -1416,43 +992,42 @@ class _ActivityPanel extends StatelessWidget {
           orElse: () => GroupInfo(jid: jid, name: jid),
         )
         .name;
-
+    final rows = <Widget>[
+      for (final e in active.take(6))
+        _ActivityRow(
+          tone: ScTone.ok,
+          label: nameFor(e.key),
+          state: context.tr(_prettyState(e.value)),
+        ),
+      if (runningDispatch > 0)
+        _ActivityRow(
+          tone: ScTone.accent,
+          label: context.trPlural(
+            runningDispatch,
+            '{n} dispatch run in progress',
+            '{n} dispatch runs in progress',
+          ),
+          state: context.tr('running'),
+        ),
+    ];
     return _Panel(
       title: context.tr('Live activity'),
-      icon: Icons.bolt_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (active.isEmpty && runningDispatch == 0)
+          if (rows.isEmpty)
             _EmptyHint(context.tr('All agents idle.'))
-          else ...[
-            for (final e in active.take(6))
-              _ActivityRow(
-                color: AppTokens.success,
-                label: nameFor(e.key),
-                state: context.tr(_prettyState(e.value)),
-              ),
-            if (runningDispatch > 0)
-              _ActivityRow(
-                color: AppTokens.brandAlt,
-                label: context.trPlural(
-                  runningDispatch,
-                  '{n} dispatch run in progress',
-                  '{n} dispatch runs in progress',
-                ),
-                state: context.tr('running'),
-              ),
-          ],
-          Divider(height: 1, color: c.border),
-          Padding(
-            padding: const EdgeInsets.all(AppTokens.s12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => context.go('/cowork'),
-                icon: const Icon(Icons.dashboard_customize_outlined, size: 14),
-                label: Text(context.tr('Open agent console')),
-              ),
+          else
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: c.border),
+              rows[i],
+            ],
+          const SizedBox(height: AppTokens.s8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _PanelLink(
+              context.tr('Open agent console'),
+              () => context.go('/cowork'),
             ),
           ),
         ],
@@ -1463,11 +1038,11 @@ class _ActivityPanel extends StatelessWidget {
 
 class _ActivityRow extends StatelessWidget {
   const _ActivityRow({
-    required this.color,
+    required this.tone,
     required this.label,
     required this.state,
   });
-  final Color color;
+  final ScTone tone;
   final String label;
   final String state;
 
@@ -1475,23 +1050,20 @@ class _ActivityRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.s20,
-        vertical: AppTokens.s12,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
         children: [
-          _PulseDot(color: color),
+          ScStatusDot(tone: tone),
           const SizedBox(width: AppTokens.s12),
           Expanded(
             child: Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: c.textPrimary, fontSize: 13),
+              style: TextStyle(color: c.textPrimary, fontSize: 13.5),
             ),
           ),
-          Text(state, style: TextStyle(color: color, fontSize: 11)),
+          ScPill(state, tone: tone),
         ],
       ),
     );

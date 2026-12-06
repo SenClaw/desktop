@@ -9,6 +9,7 @@ import '../projects/project_widgets.dart' show projectLabel;
 import '../projects/projects_provider.dart'
     show projectNamesProvider, projectsFocusRefreshProvider;
 import '../workflow/workflow_session_pane.dart' show WorkflowSessionSection;
+import '../../widgets/ui/ui.dart';
 import 'agent_states_provider.dart';
 import 'agents_provider.dart';
 import 'groups_provider.dart';
@@ -189,27 +190,18 @@ class _SessionListState extends ConsumerState<SessionList> {
           child: Row(
             children: [
               Expanded(
-                child: FilledButton.icon(
+                child: ScButton(
                   onPressed: widget.onNewChat,
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: Text(context.tr('New Session')),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: c.accent,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(
-                        vertical: AppTokens.s12),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppTokens.rXl)),
-                    textStyle: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
+                  icon: Icons.add,
+                  label: context.tr('New Session'),
+                  variant: ScButtonVariant.primary,
                 ),
               ),
               const SizedBox(width: AppTokens.s8),
-              IconButton(
+              ScButton.icon(
                 tooltip: context.tr('Reload chats'),
-                icon: const Icon(Icons.refresh, size: 18),
+                icon: Icons.refresh,
+                variant: ScButtonVariant.ghost,
                 onPressed: () => ref.read(groupsProvider.notifier).refresh(),
               ),
             ],

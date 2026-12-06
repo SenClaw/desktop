@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/i18n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../dock/workbench_provider.dart';
+import '../../widgets/ui/ui.dart';
 
 /// The agent's current artifact above the Browser pane, with its Close.
 class ArtifactHeader extends StatelessWidget {
@@ -39,10 +40,16 @@ class ArtifactHeader extends StatelessWidget {
           ),
           Text(artifact.mode, style: TextStyle(color: c.textMuted, fontSize: 12)),
           if (onOpen != null)
-            TextButton(onPressed: onOpen, child: Text(context.tr('Open'))),
-          IconButton(
+            ScButton(
+                onPressed: onOpen,
+                size: ScButtonSize.sm,
+                variant: ScButtonVariant.ghost,
+                label: context.tr('Open')),
+          ScButton.icon(
             tooltip: context.tr('Close artifact'),
-            icon: const Icon(Icons.close, size: 16),
+            icon: Icons.close,
+            size: ScButtonSize.sm,
+            variant: ScButtonVariant.ghost,
             onPressed: onClose,
           ),
         ],
@@ -96,13 +103,15 @@ class _ArtifactFilesState extends State<ArtifactFiles> {
               horizontal: AppTokens.s12, vertical: AppTokens.s4),
           child: Row(
             children: [
-              TextButton.icon(
+              ScButton(
                 onPressed: () => setState(() {
                   _openFile = null;
                   _content = null;
                 }),
-                icon: const Icon(Icons.arrow_back, size: 14),
-                label: Text(context.tr('Files')),
+                icon: Icons.arrow_back,
+                size: ScButtonSize.sm,
+                variant: ScButtonVariant.ghost,
+                label: context.tr('Files'),
               ),
               const SizedBox(width: AppTokens.s8),
               Expanded(

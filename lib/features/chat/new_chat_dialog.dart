@@ -21,6 +21,7 @@ import 'agents_provider.dart';
 import 'audio_service.dart';
 import 'conversation_provider.dart';
 import 'groups_provider.dart';
+import '../../widgets/ui/ui.dart';
 import 'image_attachment.dart';
 import 'mini_chat_screen.dart' show subWindowIdProvider;
 import 'widgets/slash_mention_input.dart';
@@ -787,7 +788,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
               Text(context.tr('Start a new session'),
                   style: TextStyle(
                       color: c.textPrimary,
-                      fontSize: 24,
+                      fontSize: 26,
                       fontWeight: FontWeight.w700)),
               const SizedBox(height: AppTokens.s4),
               Text(_subtitle(),
@@ -887,6 +888,9 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                           hintText: context.tr(
                               'Ask anything, or describe a task…   / # skill · @ file'),
                           border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
                           isCollapsed: true,
                         ),
                       ),
@@ -1209,22 +1213,16 @@ class _KindCards extends StatelessWidget {
       required Widget title,
       required Widget sub,
     }) =>
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
+        ScCard(
+          selected: selected,
+          raised: !selected,
           padding: const EdgeInsets.all(AppTokens.s12),
-          decoration: BoxDecoration(
-            color: selected ? c.accent.withValues(alpha: 0.06) : c.surface,
-            borderRadius: BorderRadius.circular(AppTokens.rLg),
-            border: Border.all(color: selected ? c.accent : c.border),
-          ),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Container(
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: selected
-                    ? c.accent.withValues(alpha: 0.14)
-                    : c.surfaceAlt,
+                color: selected ? c.accentSoft : c.surfaceAlt,
                 borderRadius: BorderRadius.circular(AppTokens.rMd),
               ),
               child: Icon(icon,
@@ -1341,75 +1339,42 @@ class _LabeledField extends StatelessWidget {
   }
 }
 
-/// Agent / Plan / Dag icon segmented (web ⚡/💡/🔀).
+/// Agent / Plan / DAG mode switch.
 class _ModeIcons extends StatelessWidget {
   const _ModeIcons({required this.value, required this.onChanged});
   final String value;
   final void Function(String) onChanged;
   static const _opts = [
-    ('Agent', Icons.bolt, 'Agent — full tool access'),
-    ('Plan', Icons.lightbulb_outline, 'Plan — research then propose'),
-    ('Dag', Icons.account_tree_outlined, 'DAG — multi-agent dispatch'),
+    ('Agent', 'Agent', 'Agent — full tool access'),
+    ('Plan', 'Plan', 'Plan — research then propose'),
+    ('Dag', 'DAG', 'DAG — multi-agent dispatch'),
   ];
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: c.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        for (final (val, icon, tip) in _opts)
-          Tooltip(
-            message: context.tr(tip),
-            child: GestureDetector(
-              onTap: () => onChanged(val),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppTokens.s8, vertical: AppTokens.s4),
-                decoration: BoxDecoration(
-                  color: value == val ? c.accent : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppTokens.rMd),
-                ),
-                child: Icon(icon,
-                    size: 16,
-                    color: value == val ? Colors.white : c.textSecondary),
-              ),
-            ),
-          ),
-      ]),
-    );
-  }
+  Widget build(BuildContext context) => Tooltip(
+        message: context.tr(_opts.firstWhere((o) => o.$1 == value).$3),
+        child: ScSegmented<String>(
+          segments: [
+            for (final (val, label, _) in _opts)
+              ScSegment(val, val == 'Dag' ? label : context.tr(label)),
+          ],
+          value: value,
+          onChanged: onChanged,
+        ),
+      );
 }
 
-/// Round send button (web Start arrow).
+/// Start button (web Start arrow).
 class _SendButton extends StatelessWidget {
   const _SendButton({required this.enabled, required this.onTap});
   final bool enabled;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Tooltip(
-      message: context.tr('Start (Enter)'),
-      child: GestureDetector(
-        onTap: enabled ? onTap : null,
-        child: Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: enabled ? c.accent : c.surfaceAlt,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(Icons.arrow_upward,
-              size: 16, color: enabled ? Colors.white : c.textMuted),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ScButton(
+        tooltip: context.tr('Start (Enter)'),
+        label: context.tr('Start'),
+        variant: ScButtonVariant.primary,
+        onPressed: enabled ? onTap : null,
+      );
 }
 
 /// Folder pill (Code chats) — picks a workspace folder.
@@ -1466,20 +1431,6 @@ class _SuggestionChip extends StatelessWidget {
   final String text;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: AppTokens.s12, vertical: 6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppTokens.rXl),
-          border: Border.all(color: c.border),
-        ),
-        child: Text(text,
-            style: TextStyle(color: c.textSecondary, fontSize: 12)),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      ScFilterChip(label: text, onTap: onTap);
 }

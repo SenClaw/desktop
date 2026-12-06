@@ -19,7 +19,6 @@ import 'package:senclaw_desktop/theme/app_theme.dart';
 import 'package:senclaw_desktop/widgets/core_mismatch_banner.dart';
 
 import 'support/i18n_keys.dart';
-import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 /// A supervisor frozen in one phase; nothing is spawned or probed.
 class _Supervisor extends DaemonSupervisor {

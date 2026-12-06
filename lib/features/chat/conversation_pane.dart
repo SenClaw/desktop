@@ -37,6 +37,7 @@ import 'widgets/message_widgets.dart';
 import 'widgets/slash_mention_input.dart';
 import 'watch_strip.dart';
 import '../background/bg_processes.dart';
+import '../../widgets/ui/ui.dart';
 
 /// Parse a daemon timestamp to epoch ms — ISO 8601, or "YYYY-MM-DD HH:MM:SS"
 /// (space separator, which `DateTime.parse` rejects). Null if unparseable.
@@ -295,8 +296,8 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> {
       children: [
         // Header
         Container(
-          height: 56,
-          padding: const EdgeInsets.symmetric(horizontal: AppTokens.s24),
+          height: 60,
+          padding: const EdgeInsets.symmetric(horizontal: AppTokens.s20),
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: c.border)),
           ),
@@ -347,15 +348,17 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> {
               ),
               ChatTodoChip(jid: widget.jid),
               _ContextUsageMeter(jid: widget.jid),
-              IconButton(
+              ScButton.icon(
+                variant: ScButtonVariant.ghost,
                 tooltip: context.tr('Voice chat'),
-                icon: const Icon(Icons.graphic_eq, size: 18),
+                icon: Icons.graphic_eq,
                 onPressed: () =>
                     showVoiceChat(context, widget.jid, widget.title),
               ),
-              IconButton(
+              ScButton.icon(
+                variant: ScButtonVariant.ghost,
                 tooltip: context.tr('Chat info'),
-                icon: const Icon(Icons.info_outline, size: 18),
+                icon: Icons.info_outline,
                 onPressed: () => showDialog(
                   context: context,
                   builder: (_) =>
@@ -363,18 +366,20 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> {
                 ),
               ),
               if (widget.jid.startsWith('cowork:')) ...[
-                IconButton(
+                ScButton.icon(
+                  variant: ScButtonVariant.ghost,
                   tooltip: context.tr('Team tasks'),
-                  icon: const Icon(Icons.view_kanban_outlined, size: 18),
+                  icon: Icons.view_kanban_outlined,
                   onPressed: () => showDialog(
                     context: context,
                     builder: (_) => _CoworkTasksDialog(
                         teamId: widget.jid.substring('cowork:'.length)),
                   ),
                 ),
-                IconButton(
+                ScButton.icon(
+                  variant: ScButtonVariant.ghost,
                   tooltip: context.tr('Open Cowork board'),
-                  icon: const Icon(Icons.dashboard_outlined, size: 18),
+                  icon: Icons.dashboard_outlined,
                   onPressed: () {
                     ref.read(openTeamProvider.notifier).state =
                         widget.jid.substring('cowork:'.length);
@@ -383,9 +388,10 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> {
                 ),
               ],
               if (kind == 'schedule')
-                IconButton(
+                ScButton.icon(
+                  variant: ScButtonVariant.ghost,
                   tooltip: context.tr('Schedule'),
-                  icon: const Icon(Icons.event_repeat_outlined, size: 18),
+                  icon: Icons.event_repeat_outlined,
                   onPressed: () => showDialog(
                     context: context,
                     builder: (_) => _ScheduleInfoDialog(
@@ -394,9 +400,10 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> {
                   ),
                 )
               else if (kind != 'cowork')
-                IconButton(
+                ScButton.icon(
+                  variant: ScButtonVariant.ghost,
                   tooltip: context.tr('Plan history'),
-                  icon: const Icon(Icons.history_edu_outlined, size: 18),
+                  icon: Icons.history_edu_outlined,
                   onPressed: () => showDialog(
                       context: context,
                       builder: (_) => PlanHistoryDialog(jid: widget.jid)),
@@ -417,9 +424,10 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> {
                       ? AppTokens.success
                       : (info ? context.colors.accent : null);
                   return Stack(clipBehavior: Clip.none, children: [
-                    IconButton(
+                    ScButton.icon(
+                      variant: ScButtonVariant.ghost,
                       tooltip: context.tr('Toggle console / workbench'),
-                      icon: const Icon(Icons.view_sidebar_outlined, size: 18),
+                      icon: Icons.view_sidebar_outlined,
                       onPressed: _toggleDock,
                     ),
                     if (dot != null)
@@ -447,10 +455,11 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 const SizedBox(width: AppTokens.s8),
-                TextButton.icon(
+                ScButton(
                   onPressed: notifier.stop,
-                  icon: const Icon(Icons.stop_circle_outlined, size: 16),
-                  label: Text(context.tr('Stop')),
+                  icon: Icons.stop_circle_outlined,
+                  variant: ScButtonVariant.danger,
+                  label: context.tr('Stop'),
                 ),
               ],
             ],
@@ -633,45 +642,14 @@ class _ModeToggle extends StatelessWidget {
   final List<String> modes;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppTokens.rFull),
-        border: Border.all(color: c.border),
-      ),
-      padding: const EdgeInsets.all(2),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+  Widget build(BuildContext context) => ScSegmented<String>(
+        segments: [
           for (final m in (locked ? [mode] : modes))
-            GestureDetector(
-              onTap: locked ? null : () => onChanged(m),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTokens.s12,
-                  vertical: AppTokens.s6,
-                ),
-                decoration: BoxDecoration(
-                  color: m == mode ? c.accent : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppTokens.rFull),
-                ),
-                child: Text(
-                  context.tr(m),
-                  style: TextStyle(
-                    color: m == mode ? Colors.white : c.textMuted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
+            ScSegment(m, context.tr(m)),
         ],
-      ),
-    );
-  }
+        value: mode,
+        onChanged: locked ? (_) {} : onChanged,
+      );
 }
 
 class _Composer extends ConsumerWidget {
@@ -715,13 +693,12 @@ class _Composer extends ConsumerWidget {
     final modelLabel =
         selected?.label ?? (modelId ?? context.tr('Default model'));
 
-    return Container(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(
-          AppTokens.s16, AppTokens.s12, AppTokens.s16, AppTokens.s16),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: c.border)),
-      ),
-      child: Column(
+          AppTokens.s24, AppTokens.s8, AppTokens.s24, AppTokens.s16),
+      child: ScCard(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (attachments.isNotEmpty)
@@ -761,28 +738,13 @@ class _Composer extends ConsumerWidget {
             decoration: InputDecoration(
               hintText: context.tr('Message the agent…   / # skill · @ file'),
               hintStyle: TextStyle(color: c.textMuted, fontSize: 14),
-              filled: true,
-              fillColor: c.surfaceAlt,
+              filled: false,
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppTokens.s16, vertical: AppTokens.s12),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppTokens.rXl),
-                borderSide: BorderSide(color: c.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppTokens.rXl),
-                borderSide: BorderSide(color: c.accent, width: 1.5),
-              ),
-              suffixIcon: Padding(
-                padding: const EdgeInsets.only(right: AppTokens.s4),
-                child: IconButton(
-                  tooltip: context.tr('Send (Enter)'),
-                  icon: Icon(Icons.keyboard_return,
-                      size: 18, color: c.textMuted),
-                  onPressed: onSend,
-                ),
-              ),
+                  horizontal: AppTokens.s4, vertical: AppTokens.s8),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
             ),
           ),
           const SizedBox(height: AppTokens.s8),
@@ -805,32 +767,28 @@ class _Composer extends ConsumerWidget {
               configs: configs,
               shrinks: compact,
             );
-            final attachBtn = IconButton(
+            final attachBtn = ScButton.icon(
               tooltip: context.tr('Attach images'),
-              icon: const Icon(Icons.attach_file, size: 18),
+              icon: Icons.attach_file,
               onPressed: onAttach,
             );
-            final micBtn = IconButton(
+            final micBtn = ScButton.icon(
               tooltip: recording
                   ? context.tr('Stop & transcribe')
                   : context.tr('Voice input'),
               icon: transcribing
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : Icon(recording ? Icons.stop : Icons.mic_none,
-                      size: 18, color: recording ? AppTokens.danger : null),
+                  ? Icons.hourglass_empty
+                  : (recording ? Icons.stop : Icons.mic_none),
+              variant: recording
+                  ? ScButtonVariant.danger
+                  : ScButtonVariant.normal,
               onPressed: transcribing ? null : onMic,
             );
-            final sendBtn = FilledButton(
+            final sendBtn = ScButton.icon(
+              tooltip: context.tr('Send (Enter)'),
+              icon: Icons.arrow_forward,
+              variant: ScButtonVariant.primary,
               onPressed: onSend,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(40, 36),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: AppTokens.s12),
-              ),
-              child: const Icon(Icons.arrow_upward, size: 18),
             );
 
             if (compact) {
@@ -840,23 +798,26 @@ class _Composer extends ConsumerWidget {
                 modeToggle,
                 const SizedBox(width: AppTokens.s8),
                 Flexible(child: modelChip),
-                const SizedBox(width: AppTokens.s4),
+                const SizedBox(width: AppTokens.s8),
                 attachBtn,
+                const SizedBox(width: AppTokens.s4),
                 micBtn,
               ]);
             }
             return Row(children: [
+              attachBtn,
+              const SizedBox(width: AppTokens.s8),
               modeToggle,
               const SizedBox(width: AppTokens.s8),
               modelChip,
               const Spacer(),
-              attachBtn,
               micBtn,
               const SizedBox(width: AppTokens.s8),
               sendBtn,
             ]);
           }),
         ],
+      ),
       ),
     );
   }
@@ -902,10 +863,10 @@ class _ModelPickerChip extends ConsumerWidget {
         ],
         child: Container(
           padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.s12, vertical: AppTokens.s6),
+              horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            border: Border.all(color: c.border),
-            borderRadius: BorderRadius.circular(AppTokens.rXl),
+            border: Border.all(color: c.borderStrong),
+            borderRadius: BorderRadius.circular(AppTokens.rMd),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1706,20 +1667,7 @@ class _KindBadge extends StatelessWidget {
       'schedule' => (context.tr('Schedule'), AppTokens.warning, Icons.schedule),
       _ => (context.tr('Code'), AppTokens.cyan, Icons.code),
     };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(AppTokens.rSm),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 12, color: color),
-        const SizedBox(width: 4),
-        Text(label,
-            style: TextStyle(
-                color: color, fontSize: 11, fontWeight: FontWeight.w600)),
-      ]),
-    );
+    return ScPill.colored(label, color);
   }
 }
 

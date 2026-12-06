@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 
 /// One in-flight watch, as `/api/watches` reports it.
 class WatchInfo {
@@ -160,18 +161,12 @@ class _WatchStripState extends ConsumerState<WatchStrip> {
                       child: Icon(Icons.warning_amber_rounded,
                           size: 14, color: AppTokens.warning),
                     ),
-                  TextButton(
+                  ScButton(
                     onPressed:
                         _stopping == w.id ? null : () => _stop(w),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTokens.danger,
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: AppTokens.s8),
-                      minimumSize: const Size(0, 28),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: Text(context.tr('Stop'),
-                        style: const TextStyle(fontSize: 12)),
+                    size: ScButtonSize.sm,
+                    variant: ScButtonVariant.danger,
+                    label: context.tr('Stop'),
                   ),
                 ],
               ),

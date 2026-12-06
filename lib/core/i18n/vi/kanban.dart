@@ -109,6 +109,10 @@ const Map<String, String> viKanban = {
   // ── Templates panel (Plugins → Kanban) ──────────────────────────────────
   'Kanban templates': 'Mẫu Kanban',
   'Reusable column workflows for new boards': 'Bộ cột dùng lại cho bảng mới',
+  'Reusable column sets for new boards': 'Bộ cột dùng lại khi tạo bảng mới',
+  'Yours': 'Của bạn',
+  'Export JSON': 'Xuất JSON',
+  '{n} columns': '{n} cột',
   'New template': 'Mẫu mới',
   'Edit template': 'Sửa mẫu',
   'builtin': 'có sẵn',

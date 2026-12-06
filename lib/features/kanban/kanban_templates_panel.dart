@@ -9,14 +9,24 @@ import '../../models/kanban_models.dart';
 import '../../theme/tokens.dart';
 import 'kanban_providers.dart';
 
-/// Plugins → Kanban: manage the reusable column templates used when creating
-/// boards. Builtins are read-only; custom templates can be created, edited,
-/// imported (paste exported JSON) and exported (copy to clipboard).
-class KanbanTemplatesPanel extends ConsumerWidget {
+enum _TplFilter { all, builtin, custom }
+
+/// Projects → Board templates: manage the reusable column templates used when
+/// creating boards. Builtins are read-only; custom templates can be created,
+/// edited, imported (paste exported JSON) and exported (copy to clipboard).
+class KanbanTemplatesPanel extends ConsumerStatefulWidget {
   const KanbanTemplatesPanel({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<KanbanTemplatesPanel> createState() =>
+      _KanbanTemplatesPanelState();
+}
+
+class _KanbanTemplatesPanelState extends ConsumerState<KanbanTemplatesPanel> {
+  _TplFilter _filter = _TplFilter.all;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final templates = ref.watch(kanbanTemplatesProvider);
     return Column(children: [
@@ -24,16 +34,18 @@ class KanbanTemplatesPanel extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(
             AppTokens.s24, AppTokens.s16, AppTokens.s24, AppTokens.s12),
         child: Row(children: [
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(context.tr('Kanban templates'),
-                style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700)),
-            Text(context.tr('Reusable column workflows for new boards'),
-                style: TextStyle(color: c.textMuted, fontSize: 12)),
-          ]),
-          const Spacer(),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(context.tr('Board templates'),
+                  style: TextStyle(
+                      color: c.textPrimary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700)),
+              Text(context.tr('Reusable column sets for new boards'),
+                  style: TextStyle(color: c.textMuted, fontSize: 12)),
+            ]),
+          ),
           IconButton(
             tooltip: context.tr('Reload'),
             icon: const Icon(Icons.refresh, size: 18),
@@ -58,16 +70,89 @@ class KanbanTemplatesPanel extends ConsumerWidget {
         child: templates.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text('$e')),
-          data: (list) => ListView(
-            padding: const EdgeInsets.all(AppTokens.s24),
-            children: [
-              for (final t in list)
-                _TemplateCard(template: t),
-            ],
-          ),
+          data: (list) => _body(context, list),
         ),
       ),
     ]);
+  }
+
+  Widget _body(BuildContext context, List<KanbanTemplate> list) {
+    final builtinN = list.where((t) => t.builtin).length;
+    final counts = {
+      _TplFilter.all: list.length,
+      _TplFilter.builtin: builtinN,
+      _TplFilter.custom: list.length - builtinN,
+    };
+    final labels = {
+      _TplFilter.all: context.tr('All'),
+      _TplFilter.builtin: context.tr('Built-in'),
+      _TplFilter.custom: context.tr('Yours'),
+    };
+    final shown = [
+      for (final t in list)
+        if (_filter == _TplFilter.all ||
+            (_filter == _TplFilter.builtin) == t.builtin)
+          t,
+    ];
+    return ListView(
+      padding: const EdgeInsets.all(AppTokens.s24),
+      children: [
+        Wrap(spacing: AppTokens.s8, runSpacing: AppTokens.s8, children: [
+          for (final f in _TplFilter.values)
+            _FilterChip(
+              label: '${labels[f]} ${counts[f]}',
+              selected: _filter == f,
+              onTap: () => setState(() => _filter = f),
+            ),
+        ]),
+        const SizedBox(height: AppTokens.s16),
+        LayoutBuilder(builder: (context, box) {
+          const gap = AppTokens.s16;
+          final cols = (box.maxWidth / (380 + gap)).floor().clamp(1, 6);
+          final w = (box.maxWidth - gap * (cols - 1)) / cols;
+          return Wrap(spacing: gap, runSpacing: gap, children: [
+            for (final t in shown)
+              SizedBox(width: w, child: _TemplateCard(template: t)),
+            SizedBox(width: w, child: const _NewTemplateCard()),
+          ]);
+        }),
+      ],
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip(
+      {required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final color = selected ? c.accent : c.textSecondary;
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        height: 28,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? c.accent.withValues(alpha: 0.16) : null,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+              color:
+                  selected ? c.accent.withValues(alpha: 0.4) : c.borderStrong),
+        ),
+        child: Text(label,
+            style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
+      ),
+    );
   }
 }
 
@@ -78,76 +163,164 @@ class _TemplateCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    final cols = template.columns;
     return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.s12),
       padding: const EdgeInsets.all(AppTokens.s16),
       decoration: BoxDecoration(
         color: c.surface,
         border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           // Builtin names/descriptions are authored English from the daemon;
           // custom ones are user data and stay verbatim.
-          Text(template.builtin ? context.tr(template.name) : template.name,
-              style: TextStyle(
-                  color: c.textPrimary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600)),
+          Flexible(
+            child: Text(
+                template.builtin ? context.tr(template.name) : template.name,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: c.textPrimary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700)),
+          ),
           const SizedBox(width: AppTokens.s8),
           if (template.builtin)
             _pill(context, context.tr('builtin'), c.textMuted)
           else
             _pill(context, context.tr('custom'), AppTokens.brand),
           const Spacer(),
-          IconButton(
-            tooltip: context.tr('Export (copy JSON)'),
-            iconSize: 16,
-            onPressed: () => _export(context, template),
-            icon: const Icon(Icons.file_upload_outlined),
-          ),
-          if (!template.builtin) ...[
-            IconButton(
-              tooltip: context.tr('Edit'),
-              iconSize: 16,
-              onPressed: () => _showEditor(context, ref, template),
-              icon: const Icon(Icons.edit_outlined),
-            ),
-            IconButton(
-              tooltip: context.tr('Delete'),
-              iconSize: 16,
-              onPressed: () => _confirmDelete(context, ref, template),
-              icon: const Icon(Icons.delete_outline),
-            ),
-          ] else
-            IconButton(
-              tooltip: context.tr('Duplicate as custom'),
-              iconSize: 16,
-              onPressed: () => _showEditor(context, ref, template, clone: true),
-              icon: const Icon(Icons.copy_outlined),
-            ),
+          Text(context.trArgs('{n} columns', {'n': cols.length}),
+              style: TextStyle(
+                  color: c.textMuted, fontSize: 11, fontFamily: 'monospace')),
         ]),
         if (template.description.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.only(top: 6),
             child: Text(
                 template.builtin
                     ? context.tr(template.description)
                     : template.description,
-                style: TextStyle(color: c.textMuted, fontSize: 12)),
+                style: TextStyle(color: c.textMuted, fontSize: 12.5)),
           ),
         const SizedBox(height: AppTokens.s12),
         Wrap(
-          spacing: AppTokens.s8,
-          runSpacing: AppTokens.s8,
+          spacing: 4,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            for (final col in template.columns) _ColumnPill(column: col),
+            for (int i = 0; i < cols.length; i++) ...[
+              if (i > 0)
+                Text('→', style: TextStyle(color: c.textMuted, fontSize: 12)),
+              _ColumnPill(column: cols[i]),
+            ],
           ],
         ),
+        const SizedBox(height: AppTokens.s12),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          _SmallButton(
+              label: context.tr('Export JSON'),
+              onPressed: () => _export(context, template)),
+          if (template.builtin)
+            _SmallButton(
+                label: context.tr('Duplicate'),
+                onPressed: () =>
+                    _showEditor(context, ref, template, clone: true))
+          else ...[
+            _SmallButton(
+                label: context.tr('Edit'),
+                onPressed: () => _showEditor(context, ref, template)),
+            _SmallButton(
+                label: context.tr('Duplicate'),
+                onPressed: () =>
+                    _showEditor(context, ref, template, clone: true)),
+            _SmallButton(
+                label: context.tr('Delete'),
+                color: AppTokens.danger,
+                onPressed: () => _confirmDelete(context, ref, template)),
+          ],
+        ]),
       ]),
     );
   }
+}
+
+class _SmallButton extends StatelessWidget {
+  const _SmallButton(
+      {required this.label, required this.onPressed, this.color});
+  final String label;
+  final VoidCallback onPressed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 26),
+        padding: const EdgeInsets.symmetric(horizontal: 9),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        foregroundColor: color ?? c.textPrimary,
+        side: BorderSide(color: c.borderStrong),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        textStyle: const TextStyle(fontSize: 12),
+      ),
+      child: Text(label),
+    );
+  }
+}
+
+/// Last grid cell: dashed card that opens the same editor as the header
+/// button.
+class _NewTemplateCard extends ConsumerWidget {
+  const _NewTemplateCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => _showEditor(context, ref, null),
+      child: CustomPaint(
+        painter: _DashedBorder(c.borderStrong),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 120),
+          alignment: Alignment.center,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.add, size: 16, color: c.textSecondary),
+            const SizedBox(width: 6),
+            Text(context.tr('New template'),
+                style: TextStyle(color: c.textSecondary, fontSize: 13)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBorder extends CustomPainter {
+  _DashedBorder(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          Offset.zero & size, const Radius.circular(12)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (final m in path.computeMetrics()) {
+      for (double d = 0; d < m.length; d += 9) {
+        canvas.drawPath(m.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorder old) => old.color != color;
 }
 
 class _ColumnPill extends StatelessWidget {
@@ -159,29 +332,22 @@ class _ColumnPill extends StatelessWidget {
     final c = context.colors;
     final color = _parseColor(column.color) ?? c.textMuted;
     return Container(
-      padding:
-          const EdgeInsets.symmetric(horizontal: AppTokens.s12, vertical: 6),
+      height: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 9),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
+        color: c.textPrimary.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: c.border),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Container(
             width: 8,
             height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+            decoration: BoxDecoration(
+                color: color, borderRadius: BorderRadius.circular(2))),
         const SizedBox(width: 6),
         Text(column.title,
-            style: TextStyle(
-                color: c.textPrimary,
-                fontSize: 12,
-                fontWeight: FontWeight.w500)),
-        if (column.role != 'custom') ...[
-          const SizedBox(width: 6),
-          Text(column.role,
-              style: TextStyle(color: c.textMuted, fontSize: 10)),
-        ],
+            style: TextStyle(color: c.textPrimary, fontSize: 12)),
         if (column.wipLimit != null) ...[
           const SizedBox(width: 6),
           Text('WIP ${column.wipLimit}',

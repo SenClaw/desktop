@@ -295,7 +295,7 @@ void main() {
       addTearDown(() => L10n.global = const L10n('en'));
       await pump(tester, state: LaunchAtLoginState.needsApproval, lang: 'vi');
 
-      expect(find.text('Khởi động'), findsOneWidget);
+      expect(find.text('KHỞI ĐỘNG'), findsOneWidget);
       expect(find.text('Khởi động cùng hệ thống'), findsOneWidget);
       expect(
         find.textContaining('Tự mở SenClaw khi bạn đăng nhập'),

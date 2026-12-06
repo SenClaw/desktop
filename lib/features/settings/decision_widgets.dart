@@ -4,43 +4,26 @@ import 'package:flutter/material.dart';
 
 import '../../core/i18n/l10n.dart';
 import '../../theme/tokens.dart';
+import 'settings_layout.dart';
 
-/// A titled card, the same shape as the other settings sections' cards.
+/// A titled group card, the same shape as the other settings sections' cards.
 Widget decisionCard(
   BuildContext context, {
   required String title,
   required Widget child,
   Widget? trailing,
   IconData? icon,
-}) {
-  final c = context.colors;
-  return Container(
-    margin: const EdgeInsets.only(bottom: AppTokens.s16),
-    padding: const EdgeInsets.all(AppTokens.s12),
-    decoration: BoxDecoration(
-      color: c.surface,
-      border: Border.all(color: c.border),
-      borderRadius: BorderRadius.circular(AppTokens.rMd),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+}) =>
+    SettingsGroupCard(
+      title: title,
+      icon: icon,
+      trailing: trailing,
+      divided: false,
       children: [
-        Row(children: [
-          if (icon != null) ...[
-            Icon(icon, size: 16, color: c.textSecondary),
-            const SizedBox(width: AppTokens.s8),
-          ],
-          Expanded(
-            child: Text(title, style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.w600)),
-          ),
-          ?trailing,
-        ]),
-        const SizedBox(height: AppTokens.s12),
+        const SizedBox(height: AppTokens.s8),
         child,
       ],
-    ),
-  );
-}
+    );
 
 /// A tinted notice box — warning, error or plain information.
 Widget decisionNotice(BuildContext context, String text, {Color? tone, String? title}) {

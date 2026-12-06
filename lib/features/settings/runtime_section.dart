@@ -139,6 +139,7 @@ class _RuntimeSectionState extends ConsumerState<RuntimeSection> {
     final async = ref.watch(runtimesProvider);
     return SettingsBody(
       title: context.tr('Runtime'),
+      subtitle: context.tr('Engines that run models, speech and the browser'),
       onRefresh: _refreshAll,
       children: [
         async.when(

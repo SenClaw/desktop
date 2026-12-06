@@ -1,39 +1,23 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/tokens.dart';
+import 'settings_layout.dart';
 
 // Building blocks for Settings → SLink, in the same visual language as the
 // other settings sections.
 
-/// A titled settings card.
+/// A titled settings group card.
 Widget coworkCard(BuildContext context,
-    {required String title, required Widget child, Widget? trailing}) {
-  final c = context.colors;
-  return Container(
-    margin: const EdgeInsets.only(bottom: AppTokens.s16),
-    padding: const EdgeInsets.all(AppTokens.s12),
-    decoration: BoxDecoration(
-      color: c.surface,
-      border: Border.all(color: c.border),
-      borderRadius: BorderRadius.circular(AppTokens.rMd),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+        {required String title, required Widget child, Widget? trailing}) =>
+    SettingsGroupCard(
+      title: title,
+      trailing: trailing,
+      divided: false,
       children: [
-        Row(children: [
-          Expanded(
-            child: Text(title,
-                style: TextStyle(
-                    color: c.textPrimary, fontWeight: FontWeight.w600)),
-          ),
-          ?trailing,
-        ]),
         const SizedBox(height: AppTokens.s8),
         child,
       ],
-    ),
-  );
-}
+    );
 
 /// A tinted notice box (success / warning / danger / info accent).
 Widget coworkNotice(BuildContext context, String text, {Color? color}) {

@@ -23,6 +23,7 @@ import 'decision_playground.dart';
 import 'decision_run_settings.dart';
 import 'decision_skills.dart';
 import 'decision_widgets.dart';
+import 'settings_layout.dart';
 import 'settings_screen.dart' show SettingsBody;
 
 final decisionModelsProvider = FutureProvider<LayaModelList>((ref) async {
@@ -160,8 +161,13 @@ class _DecisionSectionState extends ConsumerState<DecisionSection> {
     final async = ref.watch(decisionModelsProvider);
     return SettingsBody(
       title: context.tr('Decision (Laya)'),
+      subtitle: context.tr('Small local model that answers typed questions with probabilities'),
       onRefresh: _refreshAll,
       children: [
+        SettingsGroupCard(
+          title: context.tr('About Laya'),
+          divided: false,
+          children: [
         Text(
           context.tr(
               'Laya is an open "System One" model, compatible with Jev: it does not write text, it answers typed questions — choice (pick a label), score (place on a rubric), noul (how likely a statement holds) — with probabilities. It runs inside the daemon on ONNX Runtime (CPU); a loaded model holds about its own size in RAM. For Vietnamese, use the Multilingual model: the English one reads Vietnamese wrong and still sounds sure.'),
@@ -173,7 +179,8 @@ class _DecisionSectionState extends ConsumerState<DecisionSection> {
               'jevos (Jev’s open model, English only) is in the list too: pick the version to download. Its engine and weights come from the feder-cr/jev release, are checked against a pinned sha256, and run as a separate jev process.'),
           style: TextStyle(color: c.textMuted, fontSize: 12),
         ),
-        const SizedBox(height: AppTokens.s16),
+          ],
+        ),
         // A failed poll keeps showing the last list: switching to the error
         // branch would unmount the settings card and lose unsaved edits.
         async.when(

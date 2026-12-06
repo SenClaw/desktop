@@ -222,19 +222,19 @@ void main() {
     await _pump(tester);
     expect(tester.takeException(), isNull);
 
-    expect(find.text('Browser engine'), findsOneWidget);
+    expect(find.text('BROWSER ENGINE'), findsOneWidget);
     expect(find.text('Engine in use: '), findsOneWidget);
     expect(find.text('Legacy (extension scripts)'), findsOneWidget);
     expect(find.text('The Browser runtime is not installed.'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Open Runtime settings'), findsOneWidget);
 
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('SETTINGS'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).onPressed, isNull,
         reason: 'nothing edited yet: nothing to save');
 
-    expect(find.text('Chrome extension'), findsOneWidget);
+    expect(find.text('CHROME EXTENSION'), findsOneWidget);
     expect(find.text('Not connected'), findsOneWidget);
-    expect(find.text('Activity'), findsOneWidget);
+    expect(find.text('ACTIVITY'), findsOneWidget);
   });
 
   testWidgets('a pending pairing code renders with an Approve button that connects it', (tester) async {
@@ -445,7 +445,7 @@ void main() {
   testWidgets('a pending approval lists its action, operation, goal, url, chat and waiting time', (tester) async {
     await _pump(tester, api: _FakeApi(approvals: [_approvalJson()]));
 
-    expect(find.text('Waiting for your approval'), findsOneWidget);
+    expect(find.text('WAITING FOR YOUR APPROVAL'), findsOneWidget);
     expect(find.text('Place order'), findsOneWidget);
     expect(find.text('Click'), findsOneWidget); // CLICK's friendly operation label
     expect(find.text('Goal: '), findsOneWidget);

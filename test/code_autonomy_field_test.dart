@@ -251,7 +251,7 @@ void main() {
         'memoryRecall': false,
         'afterProcess': false,
       });
-      expect(find.text('Agent behavior'), findsOneWidget);
+      expect(find.text('AGENT BEHAVIOR'), findsOneWidget);
       expect(find.byKey(const ValueKey('code-autonomy')), findsNothing);
     });
   });

@@ -53,6 +53,7 @@ import '../plugins/space_app_runtime_panel.dart';
 import '../plugins/space_app_sandbox_dialog.dart';
 import 'entity_providers.dart';
 import 'provider_signin_section.dart';
+import 'settings_layout.dart';
 import 'settings_providers.dart';
 import 'settings_nav.dart';
 import 'user_profile_section.dart';
@@ -315,16 +316,21 @@ class _SectionItem extends StatelessWidget {
   }
 }
 
-/// Common scrollable section body with a title.
+/// Common scrollable section body: a title (20px bold) with one muted purpose
+/// line, then the section's group cards, at most [kSettingsMaxWidth] wide.
 class SettingsBody extends StatefulWidget {
   const SettingsBody({
     super.key,
     required this.title,
     required this.children,
+    this.subtitle,
     this.onRefresh,
   });
   final String title;
   final List<Widget> children;
+
+  /// What this section is for, one short line under the title.
+  final String? subtitle;
 
   /// Re-fetches this section's API data. Called automatically every time the
   /// user navigates to the section, and exposed as a reload button beside the
@@ -350,31 +356,58 @@ class _SettingsBodyState extends State<SettingsBody> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return ListView(
-      padding: const EdgeInsets.all(AppTokens.s24),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.s32, vertical: AppTokens.s24),
       children: [
-        Row(
-          children: [
-            Text(widget.title,
-                style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700)),
-            const Spacer(),
-            if (widget.onRefresh != null)
-              IconButton(
-                tooltip: context.tr('Reload'),
-                icon: Icon(Icons.refresh, size: 18, color: c.textSecondary),
-                onPressed: widget.onRefresh,
-              ),
-          ],
+        Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kSettingsMaxWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(widget.title,
+                              style: TextStyle(
+                                  color: c.textPrimary,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700)),
+                          if (widget.subtitle != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(widget.subtitle!,
+                                  style: TextStyle(
+                                      color: c.textMuted, fontSize: 13)),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (widget.onRefresh != null)
+                      IconButton(
+                        tooltip: context.tr('Reload'),
+                        icon: Icon(Icons.refresh,
+                            size: 18, color: c.textSecondary),
+                        onPressed: widget.onRefresh,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppTokens.s16),
+                ...widget.children,
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: AppTokens.s16),
-        ...widget.children,
       ],
     );
   }
 }
 
+/// A switch row inside a [SettingsGroupCard].
 class _ToggleRow extends StatelessWidget {
   const _ToggleRow({
     required this.label,
@@ -388,36 +421,8 @@ class _ToggleRow extends StatelessWidget {
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.s8),
-      padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label,
-                    style: TextStyle(
-                        color: c.textPrimary, fontWeight: FontWeight.w600)),
-                if (desc.isNotEmpty)
-                  Text(desc,
-                      style: TextStyle(color: c.textMuted, fontSize: 12)),
-              ],
-            ),
-          ),
-          Switch(value: value, onChanged: onChanged),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SettingsSwitchRow(
+      label: label, description: desc, value: value, onChanged: onChanged);
 }
 
 /// Settings → General → Startup: start SenClaw when the user signs in to the
@@ -456,7 +461,6 @@ class _LaunchAtLoginFieldState extends ConsumerState<LaunchAtLoginField> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final state = ref.watch(launchAtLoginStateProvider);
     final current = state.valueOrNull;
     if (current == null && !state.hasError) return const SizedBox.shrink();
@@ -469,13 +473,9 @@ class _LaunchAtLoginFieldState extends ConsumerState<LaunchAtLoginField> {
             ? context.trArgs('Could not read this setting: {e}',
                 {'e': '${state.error}'})
             : null);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return SettingsGroupCard(
+      title: context.tr('Startup'),
       children: [
-        Text(context.tr('Startup'),
-            style: TextStyle(
-                color: c.textSecondary, fontWeight: FontWeight.w700)),
-        const SizedBox(height: AppTokens.s8),
         if (current != null)
           _ToggleRow(
             label: context.tr('Launch at login'),
@@ -486,7 +486,7 @@ class _LaunchAtLoginFieldState extends ConsumerState<LaunchAtLoginField> {
           ),
         if (needsApproval)
           Padding(
-            padding: const EdgeInsets.only(bottom: AppTokens.s8),
+            padding: const EdgeInsets.only(bottom: AppTokens.s12),
             child: _NoticeBox(
               tone: _NoticeTone.warning,
               child: Column(
@@ -506,14 +506,13 @@ class _LaunchAtLoginFieldState extends ConsumerState<LaunchAtLoginField> {
           ),
         if (error != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: AppTokens.s8),
+            padding: const EdgeInsets.only(bottom: AppTokens.s12),
             child: Text(
               context.trArgs('Could not change launch at login: {e}',
                   {'e': error}),
               style: const TextStyle(color: AppTokens.danger, fontSize: 12),
             ),
           ),
-        const SizedBox(height: AppTokens.s16),
       ],
     );
   }
@@ -537,15 +536,13 @@ class UpdatesSection extends ConsumerWidget {
 
     return SettingsBody(
       title: context.tr('Updates'),
+      subtitle: context.tr('Check for, download and install new versions'),
       children: [
-        Container(
-          padding: const EdgeInsets.all(AppTokens.s16),
-          decoration: BoxDecoration(
-            color: c.surface,
-            border: Border.all(color: c.border),
-            borderRadius: BorderRadius.circular(AppTokens.rMd),
-          ),
-          child: Column(
+        SettingsGroupCard(
+          title: context.tr('Desktop app'),
+          divided: false,
+          children: [
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -628,11 +625,10 @@ class UpdatesSection extends ConsumerWidget {
               ],
             ],
           ),
+          ],
         ),
-        const SizedBox(height: AppTokens.s16),
         const CoreVersionCard(),
         const SizedBox(height: AppTokens.s16),
-
         if (!canUpdate)
           Text(
             kIsWeb
@@ -645,6 +641,7 @@ class UpdatesSection extends ConsumerWidget {
             style: TextStyle(color: c.textMuted, fontSize: 12),
           )
         else ...[
+          SettingsGroupCard(title: context.tr('Preferences'), children: [
           _ToggleRow(
             label: context.tr('Check for updates automatically'),
             desc: context.tr(
@@ -657,52 +654,53 @@ class UpdatesSection extends ConsumerWidget {
           // The only place the user can undo "Skip this version" / "Remind me
           // later" — otherwise the popup they silenced is gone for good with no
           // trace of why.
-          if (s.announcementSilenced) ...[
-            const SizedBox(height: AppTokens.s8),
-            Row(
-              children: [
-                Icon(Icons.notifications_off_outlined,
-                    size: 16, color: c.textMuted),
-                const SizedBox(width: AppTokens.s8),
-                Expanded(
-                  child: Text(
-                    s.skippedVersion == '${s.manifest?.version}'
-                        ? context.trArgs(
-                            'You asked not to be notified about {v}.',
-                            {'v': s.manifest!.version})
-                        : context.trArgs(
-                            'Reminders about {v} are paused until {when}.', {
-                            'v': s.manifest!.version,
-                            'when': _snoozeLabel(context, s.snoozeUntil),
-                          }),
-                    style: TextStyle(color: c.textMuted, fontSize: 12),
+          if (s.announcementSilenced)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppTokens.s8),
+              child: Row(
+                children: [
+                  Icon(Icons.notifications_off_outlined,
+                      size: 16, color: c.textMuted),
+                  const SizedBox(width: AppTokens.s8),
+                  Expanded(
+                    child: Text(
+                      s.skippedVersion == '${s.manifest?.version}'
+                          ? context.trArgs(
+                              'You asked not to be notified about {v}.',
+                              {'v': s.manifest!.version})
+                          : context.trArgs(
+                              'Reminders about {v} are paused until {when}.', {
+                              'v': s.manifest!.version,
+                              'when': _snoozeLabel(context, s.snoozeUntil),
+                            }),
+                      style: TextStyle(color: c.textMuted, fontSize: 12),
+                    ),
                   ),
+                  TextButton(
+                    onPressed: n.resumeAnnouncements,
+                    child: Text(context.tr('Notify me again')),
+                  ),
+                ],
+              ),
+            ),
+          ]),
+          if (s.manifest != null &&
+              s.hasUpdate &&
+              (s.manifest!.notes?.isNotEmpty ?? false))
+            SettingsGroupCard(
+              divided: false,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppTokens.s8),
+                  child: Text(
+                      context.trArgs(
+                          "What's new in {v}", {'v': s.manifest!.version}),
+                      style: TextStyle(
+                          color: c.textPrimary, fontWeight: FontWeight.w600)),
                 ),
-                TextButton(
-                  onPressed: n.resumeAnnouncements,
-                  child: Text(context.tr('Notify me again')),
-                ),
+                AppMarkdown(s.manifest!.notes!),
               ],
             ),
-          ],
-          if (s.manifest != null && s.hasUpdate && (s.manifest!.notes?.isNotEmpty ?? false)) ...[
-            const SizedBox(height: AppTokens.s8),
-            Text(
-                context.trArgs(
-                    "What's new in {v}", {'v': s.manifest!.version}),
-                style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.w600)),
-            const SizedBox(height: AppTokens.s8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppTokens.s16),
-              decoration: BoxDecoration(
-                color: c.surface,
-                border: Border.all(color: c.border),
-                borderRadius: BorderRadius.circular(AppTokens.rMd),
-              ),
-              child: AppMarkdown(s.manifest!.notes!),
-            ),
-          ],
         ],
       ],
     );
@@ -816,7 +814,6 @@ class _AppearanceSection extends ConsumerWidget {
   const _AppearanceSection();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final mode = ref.watch(themeModeProvider);
     final lang = ref.watch(appLanguageProvider);
     const opts = [
@@ -833,55 +830,57 @@ class _AppearanceSection extends ConsumerWidget {
     ];
     return SettingsBody(
       title: context.tr('Appearance'),
+      subtitle: context.tr('Theme and language of the app'),
       children: [
-        Text(context.tr('Theme'),
-            style: TextStyle(
-                color: c.textSecondary, fontWeight: FontWeight.w700)),
-        const SizedBox(height: AppTokens.s12),
-        Row(
+        SettingsGroupCard(
+          title: context.tr('Theme'),
           children: [
-            for (final (m, label, icon) in opts)
-              Padding(
-                padding: const EdgeInsets.only(right: AppTokens.s12),
-                child: _ThemeCard(
-                  icon: icon,
-                  label: context.tr(label),
-                  selected: mode == m,
-                  onTap: () => ref.read(themeModeProvider.notifier).set(m),
-                ),
+            SettingsRow(
+              label: context.tr('Color mode'),
+              description: context.tr(
+                  'System follows your OS appearance setting and switches automatically.'),
+              stacked: true,
+              control: Wrap(
+                spacing: AppTokens.s12,
+                runSpacing: AppTokens.s12,
+                children: [
+                  for (final (m, label, icon) in opts)
+                    _ThemeCard(
+                      icon: icon,
+                      label: context.tr(label),
+                      selected: mode == m,
+                      onTap: () => ref.read(themeModeProvider.notifier).set(m),
+                    ),
+                ],
               ),
+            ),
           ],
         ),
-        const SizedBox(height: AppTokens.s12),
-        Text(
-          context.tr(
-              'System follows your OS appearance setting and switches automatically.'),
-          style: TextStyle(color: c.textMuted, fontSize: 12),
-        ),
-        const SizedBox(height: AppTokens.s24),
-        Text(context.tr('Language'),
-            style: TextStyle(
-                color: c.textSecondary, fontWeight: FontWeight.w700)),
-        const SizedBox(height: AppTokens.s12),
-        Row(
+        SettingsGroupCard(
+          title: context.tr('Language'),
           children: [
-            for (final (l, label, icon) in langOpts)
-              Padding(
-                padding: const EdgeInsets.only(right: AppTokens.s12),
-                child: _ThemeCard(
-                  icon: icon,
-                  label: l == AppLanguage.system ? context.tr(label) : label,
-                  selected: lang == l,
-                  onTap: () => ref.read(appLanguageProvider.notifier).set(l),
-                ),
+            SettingsRow(
+              label: context.tr('Interface language'),
+              description: context.tr(
+                  'Applies everywhere immediately. System follows your OS language (Vietnamese → Tiếng Việt, otherwise English).'),
+              stacked: true,
+              control: Wrap(
+                spacing: AppTokens.s12,
+                runSpacing: AppTokens.s12,
+                children: [
+                  for (final (l, label, icon) in langOpts)
+                    _ThemeCard(
+                      icon: icon,
+                      label:
+                          l == AppLanguage.system ? context.tr(label) : label,
+                      selected: lang == l,
+                      onTap: () =>
+                          ref.read(appLanguageProvider.notifier).set(l),
+                    ),
+                ],
               ),
+            ),
           ],
-        ),
-        const SizedBox(height: AppTokens.s12),
-        Text(
-          context.tr(
-              'Applies everywhere immediately. System follows your OS language (Vietnamese → Tiếng Việt, otherwise English).'),
-          style: TextStyle(color: c.textMuted, fontSize: 12),
         ),
       ],
     );
@@ -1592,163 +1591,173 @@ class _GeneralSection extends ConsumerWidget {
     final behavior = ref.watch(agentBehaviorProvider);
     final api = ref.read(settingsApiProvider);
 
+    final c = context.colors;
     return SettingsBody(
       title: context.tr('General'),
+      subtitle:
+          context.tr('Startup, network access and how agents behave'),
       children: [
         const LaunchAtLoginField(),
-        Text(context.tr('Network access'),
-            style: TextStyle(
-                color: context.colors.textSecondary,
-                fontWeight: FontWeight.w700)),
-        const SizedBox(height: AppTokens.s8),
-        const NetworkBindField(),
-        const SizedBox(height: AppTokens.s16),
-        const ApiAuthModeField(),
-        const SizedBox(height: AppTokens.s24),
-        Text(context.tr('Connection'),
-            style: TextStyle(
-                color: context.colors.textSecondary,
-                fontWeight: FontWeight.w700)),
-        const SizedBox(height: AppTokens.s8),
-        const _ApiTokenField(),
-        const SizedBox(height: AppTokens.s16),
-        Text(context.tr('Permissions'),
-            style: TextStyle(
-                color: context.colors.textSecondary,
-                fontWeight: FontWeight.w700)),
-        const SizedBox(height: AppTokens.s8),
-        perms.when(
-          loading: () => const LinearProgressIndicator(),
-          error: (e, _) => Text('$e'),
-          data: (p) => Column(children: [
-            _ToggleRow(
-              label: context.tr('Skip all-agent permissions'),
-              desc: context.tr('Auto-accept tool calls for every agent.'),
-              value: p['skipAllAgentsPermissions'] == true,
-              onChanged: (v) => api.post(
-                  '/api/admin-permissions',
-                  {...p, 'skipAllAgentsPermissions': v},
-                  adminPermsProvider),
-            ),
-            _ToggleRow(
-              label: context.tr('Skip main-agent permissions'),
-              desc:
-                  context.tr('Auto-accept tool calls for the main agent only.'),
-              value: p['skipMainAgentPermissions'] == true,
-              onChanged: (v) => api.post(
-                  '/api/admin-permissions',
-                  {...p, 'skipMainAgentPermissions': v},
-                  adminPermsProvider),
-            ),
-          ]),
+        SettingsGroupCard(
+          title: context.tr('Network access'),
+          divided: false,
+          children: [
+            const NetworkBindField(),
+            const SizedBox(height: AppTokens.s16),
+            Divider(height: 1, color: c.border),
+            const SizedBox(height: AppTokens.s16),
+            const ApiAuthModeField(),
+          ],
         ),
-        const SizedBox(height: AppTokens.s16),
-        Text(context.tr('Agent behavior'),
-            style: TextStyle(
-                color: context.colors.textSecondary,
-                fontWeight: FontWeight.w700)),
-        const SizedBox(height: AppTokens.s8),
-        behavior.when(
-          loading: () => const LinearProgressIndicator(),
-          error: (e, _) => Text('$e'),
-          data: (b) => Column(children: [
-            _ToggleRow(
-              label: context.tr('After-process hook'),
-              desc: context.tr('Run the post-processing step after each turn.'),
-              value: b['afterProcess'] == true,
-              onChanged: (v) => api.post('/api/agent-behavior',
-                  {...b, 'afterProcess': v}, agentBehaviorProvider),
-            ),
-            _ToggleRow(
-              label: context.tr('Pre-cognitive recall'),
-              desc: context.tr('Inject relevant memories before processing.'),
-              value: b['preCognitive'] == true,
-              onChanged: (v) => api.post('/api/agent-behavior',
-                  {...b, 'preCognitive': v}, agentBehaviorProvider),
-            ),
-            _ToggleRow(
-              label: context.tr('Memory recall'),
-              desc: context.tr(
-                  'Consolidate dropped history into memory files and '
-                  'inject relevant saved memories into each request.'),
-              value: b['memoryRecall'] == true,
-              onChanged: (v) => api.post('/api/agent-behavior',
-                  {...b, 'memoryRecall': v}, agentBehaviorProvider),
-            ),
-            _ToggleRow(
-              label: context.tr('Pre-trigger skill'),
-              desc: context.tr('Evaluate trigger skills before the main turn.'),
-              value: b['preTriggerSkill'] == true,
-              onChanged: (v) => api.post('/api/agent-behavior',
-                  {...b, 'preTriggerSkill': v}, agentBehaviorProvider),
-            ),
-            _ToggleRow(
-              label: context.tr('Context compression'),
-              desc: context.tr(
-                  'Shrink long tool results (a JSON list, a build log) once, '
-                  'where they are created, instead of re-sending all of it '
-                  'with every later message. The full result is saved to a '
-                  'file the agent can read back. On by default.'),
-              value: b['contextCompression'] == true,
-              onChanged: (v) => api.post('/api/agent-behavior',
-                  {...b, 'contextCompression': v}, agentBehaviorProvider),
-            ),
-            // Absent from a daemon that predates code autonomy: no control then.
-            if (b['codeAutonomy'] is String)
-              CodeAutonomyField(
-                level: b['codeAutonomy'] as String,
-                onChanged: (v) async {
-                  await api.post('/api/agent-behavior',
-                      {...b, 'codeAutonomy': v}, agentBehaviorProvider);
-                  // Not done until the reload shows the saved level, so the
-                  // control never flashes the old one in between.
-                  await ref.read(agentBehaviorProvider.future);
-                },
-              ),
-            // Absent from a daemon that predates the spec flow: no control then.
-            if (b['specFlow'] is String)
-              SpecFlowField(
-                mode: b['specFlow'] as String,
-                onChanged: (v) async {
-                  // Only the changed key: the daemon merges a partial body.
-                  await api.post('/api/agent-behavior', {'specFlow': v},
-                      agentBehaviorProvider);
-                  // Not done until the reload shows the saved mode (same as
-                  // the approval level above).
-                  await ref.read(agentBehaviorProvider.future);
-                },
-              ),
-          ]),
+        SettingsGroupCard(
+          title: context.tr('Connection'),
+          divided: false,
+          children: const [_ApiTokenField()],
         ),
-        const SizedBox(height: AppTokens.s16),
-        Text(context.tr('Autonomous tasks'),
-            style: TextStyle(
-                color: context.colors.textSecondary,
-                fontWeight: FontWeight.w700)),
-        const SizedBox(height: AppTokens.s8),
-        ref.watch(dispatchConfigProvider).when(
+        SettingsGroupCard(
+          title: context.tr('Permissions'),
+          children: [
+            perms.when(
               loading: () => const LinearProgressIndicator(),
               error: (e, _) => Text('$e'),
-              data: (d) => _ToggleRow(
-                label: context.tr('Auto-run Kanban tasks (dispatcher)'),
-                desc: context.tr(
-                    'Automatically assign a worker agent to each task in a '
-                    'Kanban board\'s Ready column, run it, and complete or block '
-                    'it. Agents act unattended — leave OFF unless you want that.'),
-                value: d['enabled'] == true,
-                onChanged: (v) => api.post(
-                    '/api/dispatch-config', {'enabled': v}, dispatchConfigProvider),
-              ),
+              data: (p) => Column(children: [
+                _ToggleRow(
+                  label: context.tr('Skip all-agent permissions'),
+                  desc: context.tr('Auto-accept tool calls for every agent.'),
+                  value: p['skipAllAgentsPermissions'] == true,
+                  onChanged: (v) => api.post(
+                      '/api/admin-permissions',
+                      {...p, 'skipAllAgentsPermissions': v},
+                      adminPermsProvider),
+                ),
+                Divider(height: 1, color: c.border),
+                _ToggleRow(
+                  label: context.tr('Skip main-agent permissions'),
+                  desc: context
+                      .tr('Auto-accept tool calls for the main agent only.'),
+                  value: p['skipMainAgentPermissions'] == true,
+                  onChanged: (v) => api.post(
+                      '/api/admin-permissions',
+                      {...p, 'skipMainAgentPermissions': v},
+                      adminPermsProvider),
+                ),
+              ]),
             ),
-        if (isCaptureSupported) ...[
-          const SizedBox(height: AppTokens.s16),
-          Text(context.tr('Screen capture'),
-              style: TextStyle(
-                  color: context.colors.textSecondary,
-                  fontWeight: FontWeight.w700)),
-          const SizedBox(height: AppTokens.s8),
-          const _CaptureHotkeyRow(),
-        ],
+          ],
+        ),
+        SettingsGroupCard(
+          title: context.tr('Agent behavior'),
+          children: [
+            behavior.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (e, _) => Text('$e'),
+              data: (b) {
+                final rows = <Widget>[
+                  _ToggleRow(
+                    label: context.tr('After-process hook'),
+                    desc: context
+                        .tr('Run the post-processing step after each turn.'),
+                    value: b['afterProcess'] == true,
+                    onChanged: (v) => api.post('/api/agent-behavior',
+                        {...b, 'afterProcess': v}, agentBehaviorProvider),
+                  ),
+                  _ToggleRow(
+                    label: context.tr('Pre-cognitive recall'),
+                    desc: context
+                        .tr('Inject relevant memories before processing.'),
+                    value: b['preCognitive'] == true,
+                    onChanged: (v) => api.post('/api/agent-behavior',
+                        {...b, 'preCognitive': v}, agentBehaviorProvider),
+                  ),
+                  _ToggleRow(
+                    label: context.tr('Memory recall'),
+                    desc: context.tr(
+                        'Consolidate dropped history into memory files and '
+                        'inject relevant saved memories into each request.'),
+                    value: b['memoryRecall'] == true,
+                    onChanged: (v) => api.post('/api/agent-behavior',
+                        {...b, 'memoryRecall': v}, agentBehaviorProvider),
+                  ),
+                  _ToggleRow(
+                    label: context.tr('Pre-trigger skill'),
+                    desc: context
+                        .tr('Evaluate trigger skills before the main turn.'),
+                    value: b['preTriggerSkill'] == true,
+                    onChanged: (v) => api.post('/api/agent-behavior',
+                        {...b, 'preTriggerSkill': v}, agentBehaviorProvider),
+                  ),
+                  _ToggleRow(
+                    label: context.tr('Context compression'),
+                    desc: context.tr(
+                        'Shrink long tool results (a JSON list, a build log) once, '
+                        'where they are created, instead of re-sending all of it '
+                        'with every later message. The full result is saved to a '
+                        'file the agent can read back. On by default.'),
+                    value: b['contextCompression'] == true,
+                    onChanged: (v) => api.post('/api/agent-behavior',
+                        {...b, 'contextCompression': v}, agentBehaviorProvider),
+                  ),
+                  // Absent from a daemon that predates code autonomy: no control then.
+                  if (b['codeAutonomy'] is String)
+                    CodeAutonomyField(
+                      level: b['codeAutonomy'] as String,
+                      onChanged: (v) async {
+                        await api.post('/api/agent-behavior',
+                            {...b, 'codeAutonomy': v}, agentBehaviorProvider);
+                        // Not done until the reload shows the saved level, so the
+                        // control never flashes the old one in between.
+                        await ref.read(agentBehaviorProvider.future);
+                      },
+                    ),
+                  // Absent from a daemon that predates the spec flow: no control then.
+                  if (b['specFlow'] is String)
+                    SpecFlowField(
+                      mode: b['specFlow'] as String,
+                      onChanged: (v) async {
+                        // Only the changed key: the daemon merges a partial body.
+                        await api.post('/api/agent-behavior', {'specFlow': v},
+                            agentBehaviorProvider);
+                        // Not done until the reload shows the saved mode (same as
+                        // the approval level above).
+                        await ref.read(agentBehaviorProvider.future);
+                      },
+                    ),
+                ];
+                return Column(children: [
+                  for (var i = 0; i < rows.length; i++) ...[
+                    if (i > 0) Divider(height: 1, color: c.border),
+                    rows[i],
+                  ],
+                ]);
+              },
+            ),
+          ],
+        ),
+        SettingsGroupCard(
+          title: context.tr('Autonomous tasks'),
+          children: [
+            ref.watch(dispatchConfigProvider).when(
+                  loading: () => const LinearProgressIndicator(),
+                  error: (e, _) => Text('$e'),
+                  data: (d) => _ToggleRow(
+                    label: context.tr('Auto-run Kanban tasks (dispatcher)'),
+                    desc: context.tr(
+                        'Automatically assign a worker agent to each task in a '
+                        'Kanban board\'s Ready column, run it, and complete or block '
+                        'it. Agents act unattended — leave OFF unless you want that.'),
+                    value: d['enabled'] == true,
+                    onChanged: (v) => api.post('/api/dispatch-config',
+                        {'enabled': v}, dispatchConfigProvider),
+                  ),
+                ),
+          ],
+        ),
+        if (isCaptureSupported)
+          SettingsGroupCard(
+            title: context.tr('Screen capture'),
+            divided: false,
+            children: const [_CaptureHotkeyRow()],
+          ),
       ],
     );
   }
@@ -1869,6 +1878,7 @@ class _ChannelsSection extends ConsumerWidget {
     final channels = ref.watch(channelsProvider);
     return SettingsBody(
       title: context.tr('Channels'),
+      subtitle: context.tr('Messaging apps that reach your agents'),
       onRefresh: () {
         ref.read(channelsProvider.notifier).refresh();
         ref.read(bindingsProvider.notifier).refresh();
@@ -1877,80 +1887,77 @@ class _ChannelsSection extends ConsumerWidget {
         // Above the channel list on purpose: a chat waiting to be let in is a
         // to-do, and it is invisible everywhere else in the app.
         const PairingCard(),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: AppTokens.s12),
-            child: FilledButton.icon(
-              onPressed: () => showDialog(
-                  context: context, builder: (_) => const _ChannelEditor()),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(context.tr('Add channel')),
-            ),
+        SettingsGroupCard(
+          title: context.tr('Connected channels'),
+          trailing: FilledButton.icon(
+            onPressed: () => showDialog(
+                context: context, builder: (_) => const _ChannelEditor()),
+            icon: const Icon(Icons.add, size: 16),
+            label: Text(context.tr('Add channel')),
           ),
+          children: [
+            if (channels.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppTokens.s12),
+                child: Text(context.tr('No channels connected.'),
+                    style: TextStyle(color: c.textMuted)),
+              ),
+            for (final ch in channels)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppTokens.s8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: ch.connectionState == 'connected'
+                            ? AppTokens.success
+                            : c.textMuted,
+                      ),
+                    ),
+                    const SizedBox(width: AppTokens.s12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(ch.name.isEmpty ? ch.platformType : ch.name,
+                              style: TextStyle(
+                                  color: c.textPrimary,
+                                  fontWeight: FontWeight.w500)),
+                          Text('${ch.platformType} · ${ch.connectionState}',
+                              style:
+                                  TextStyle(color: c.textMuted, fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                    Switch(
+                      value: ch.enabled,
+                      onChanged: (v) => ref
+                          .read(channelsProvider.notifier)
+                          .setEnabled(ch.id, v),
+                    ),
+                    IconButton(
+                      tooltip: context.tr('Edit'),
+                      icon: Icon(Icons.edit_outlined,
+                          size: 16, color: context.colors.textSecondary),
+                      onPressed: () => showDialog(
+                          context: context,
+                          builder: (_) => _ChannelEditor(existing: ch)),
+                    ),
+                    IconButton(
+                      tooltip: context.tr('Remove'),
+                      icon: const Icon(Icons.delete_outline,
+                          size: 16, color: AppTokens.danger),
+                      onPressed: () =>
+                          ref.read(channelsProvider.notifier).delete(ch.id),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
-        if (channels.isEmpty)
-          Text(context.tr('No channels connected.'),
-              style: TextStyle(color: c.textMuted)),
-        for (final ch in channels)
-          Container(
-            margin: const EdgeInsets.only(bottom: AppTokens.s8),
-            padding: const EdgeInsets.all(AppTokens.s12),
-            decoration: BoxDecoration(
-              color: c.surface,
-              border: Border.all(color: c.border),
-              borderRadius: BorderRadius.circular(AppTokens.rMd),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: ch.connectionState == 'connected'
-                        ? AppTokens.success
-                        : c.textMuted,
-                  ),
-                ),
-                const SizedBox(width: AppTokens.s12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(ch.name.isEmpty ? ch.platformType : ch.name,
-                          style: TextStyle(
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w600)),
-                      Text('${ch.platformType} · ${ch.connectionState}',
-                          style:
-                              TextStyle(color: c.textMuted, fontSize: 12)),
-                    ],
-                  ),
-                ),
-                Switch(
-                  value: ch.enabled,
-                  onChanged: (v) =>
-                      ref.read(channelsProvider.notifier).setEnabled(ch.id, v),
-                ),
-                IconButton(
-                  tooltip: context.tr('Edit'),
-                  icon: Icon(Icons.edit_outlined,
-                      size: 16, color: context.colors.textSecondary),
-                  onPressed: () => showDialog(
-                      context: context,
-                      builder: (_) => _ChannelEditor(existing: ch)),
-                ),
-                IconButton(
-                  tooltip: context.tr('Remove'),
-                  icon: const Icon(Icons.delete_outline,
-                      size: 16, color: AppTokens.danger),
-                  onPressed: () =>
-                      ref.read(channelsProvider.notifier).delete(ch.id),
-                ),
-              ],
-            ),
-          ),
       ],
     );
   }
@@ -2535,72 +2542,71 @@ class _AgentsSection extends ConsumerWidget {
     final bindings = ref.watch(bindingsProvider);
     return SettingsBody(
       title: context.tr('Profiles'),
+      subtitle: context.tr('Named agents with their own folder and channels'),
       onRefresh: () {
         ref.read(agentsProvider.notifier).refresh();
         ref.read(bindingsProvider.notifier).refresh();
       },
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: AppTokens.s12),
-            child: FilledButton.icon(
-              onPressed: () => showDialog(
-                  context: context, builder: (_) => const _AgentEditor()),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(context.tr('New profile')),
-            ),
+        SettingsGroupCard(
+          title: context.tr('Agent profiles'),
+          trailing: FilledButton.icon(
+            onPressed: () => showDialog(
+                context: context, builder: (_) => const _AgentEditor()),
+            icon: const Icon(Icons.add, size: 16),
+            label: Text(context.tr('New profile')),
           ),
+          children: [
+            if (agents.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppTokens.s12),
+                child: Text(context.tr('No agent profiles.'),
+                    style: TextStyle(color: c.textMuted)),
+              ),
+            for (final a in agents)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppTokens.s8),
+                child: Row(
+                  children: [
+                    Icon(Icons.badge_outlined, size: 18, color: c.accent),
+                    const SizedBox(width: AppTokens.s12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(a.name,
+                              style: TextStyle(
+                                  color: c.textPrimary,
+                                  fontWeight: FontWeight.w500)),
+                          Builder(builder: (_) {
+                            final n = bindings
+                                .where((b) => b.agentId == a.id)
+                                .length;
+                            final suffix = n > 0
+                                ? ' · ${context.trPlural(n, '{n} channel', '{n} channels')}'
+                                : '';
+                            return Text(
+                                context.trArgs('folder: {folder}',
+                                        {'folder': a.folder}) +
+                                    suffix,
+                                style: TextStyle(
+                                    color: c.textMuted, fontSize: 12));
+                          }),
+                        ],
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => showDialog(
+                          context: context,
+                          builder: (_) => _AgentEditor(agent: a)),
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: Text(context.tr('Edit')),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
-        if (agents.isEmpty)
-          Text(context.tr('No agent profiles.'),
-              style: TextStyle(color: c.textMuted)),
-        for (final a in agents)
-          Container(
-            margin: const EdgeInsets.only(bottom: AppTokens.s8),
-            padding: const EdgeInsets.all(AppTokens.s12),
-            decoration: BoxDecoration(
-              color: c.surface,
-              border: Border.all(color: c.border),
-              borderRadius: BorderRadius.circular(AppTokens.rMd),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.badge_outlined, size: 18, color: c.accent),
-                const SizedBox(width: AppTokens.s12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(a.name,
-                          style: TextStyle(
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w600)),
-                      Builder(builder: (_) {
-                        final n =
-                            bindings.where((b) => b.agentId == a.id).length;
-                        final suffix = n > 0
-                            ? ' · ${context.trPlural(n, '{n} channel', '{n} channels')}'
-                            : '';
-                        return Text(
-                            context.trArgs(
-                                    'folder: {folder}', {'folder': a.folder}) +
-                                suffix,
-                            style:
-                                TextStyle(color: c.textMuted, fontSize: 12));
-                      }),
-                    ],
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: () => showDialog(
-                      context: context, builder: (_) => _AgentEditor(agent: a)),
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: Text(context.tr('Edit')),
-                ),
-              ],
-            ),
-          ),
       ],
     );
   }
@@ -2946,109 +2952,84 @@ class _ToolRulesSection extends ConsumerWidget {
     final acceptAll = ref.watch(acceptAllProvider);
     return SettingsBody(
       title: context.tr('Tool Rules'),
+      subtitle: context
+          .tr('Which tool calls run without asking you first'),
       children: [
-        Container(
-          margin: const EdgeInsets.only(bottom: AppTokens.s16),
-          padding: const EdgeInsets.all(AppTokens.s16),
-          decoration: BoxDecoration(
-            color: c.surface,
-            border: Border.all(
-                color: acceptAll ? AppTokens.danger : c.border),
-            borderRadius: BorderRadius.circular(AppTokens.rMd),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.warning_amber_rounded,
-                  size: 18, color: AppTokens.danger),
-              const SizedBox(width: AppTokens.s12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.tr('Dangerously accept all'),
-                        style: TextStyle(
-                            color: c.textPrimary,
-                            fontWeight: FontWeight.w600)),
-                    Text(
-                        context.tr(
-                            'Auto-accept every tool call without prompting.'),
-                        style: TextStyle(color: c.textMuted, fontSize: 12)),
-                  ],
-                ),
-              ),
-              Switch(
+        SettingsGroupCard(
+          title: context.tr('Approval'),
+          danger: acceptAll,
+          children: [
+            SettingsRow(
+              label: context.tr('Dangerously accept all'),
+              description:
+                  context.tr('Auto-accept every tool call without prompting.'),
+              control: Switch(
                 value: acceptAll,
                 onChanged: (v) => ref.read(acceptAllProvider.notifier).set(v),
               ),
-            ],
-          ),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: Text(context.tr('Auto-accept rules'),
-                  style: TextStyle(
-                      color: c.textSecondary, fontWeight: FontWeight.w700)),
-            ),
-            TextButton.icon(
-              onPressed: () => showDialog(
-                  context: context, builder: (_) => const _RuleEditor()),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(context.tr('Add rule')),
             ),
           ],
         ),
-        const SizedBox(height: AppTokens.s8),
-        if (rules.isEmpty)
-          Text(context.tr('No rules. Tool calls follow per-agent defaults.'),
-              style: TextStyle(color: c.textMuted)),
-        for (final r in rules)
-          Container(
-            margin: const EdgeInsets.only(bottom: AppTokens.s8),
-            padding: const EdgeInsets.all(AppTokens.s12),
-            decoration: BoxDecoration(
-              color: c.surface,
-              border: Border.all(color: c.border),
-              borderRadius: BorderRadius.circular(AppTokens.rMd),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                          r.description.isNotEmpty
-                              ? r.description
-                              : r.matcherLabel,
-                          style: TextStyle(
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w600)),
-                      Text('${r.action} · ${r.matcherLabel}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: c.textMuted,
-                              fontSize: 12,
-                              fontFamily: AppTokens.fontMono)),
-                    ],
-                  ),
-                ),
-                Switch(
-                  value: r.enabled,
-                  onChanged: (v) =>
-                      ref.read(toolRulesProvider.notifier).setEnabled(r, v),
-                ),
-                IconButton(
-                  tooltip: context.tr('Delete'),
-                  icon: const Icon(Icons.delete_outline,
-                      size: 16, color: AppTokens.danger),
-                  onPressed: () =>
-                      ref.read(toolRulesProvider.notifier).remove(r.id),
-                ),
-              ],
-            ),
+        SettingsGroupCard(
+          title: context.tr('Auto-accept rules'),
+          trailing: TextButton.icon(
+            onPressed: () => showDialog(
+                context: context, builder: (_) => const _RuleEditor()),
+            icon: const Icon(Icons.add, size: 16),
+            label: Text(context.tr('Add rule')),
           ),
+          children: [
+            if (rules.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppTokens.s12),
+                child: Text(
+                    context.tr('No rules. Tool calls follow per-agent defaults.'),
+                    style: TextStyle(color: c.textMuted)),
+              ),
+            for (final r in rules)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppTokens.s8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                              r.description.isNotEmpty
+                                  ? r.description
+                                  : r.matcherLabel,
+                              style: TextStyle(
+                                  color: c.textPrimary,
+                                  fontWeight: FontWeight.w500)),
+                          Text('${r.action} · ${r.matcherLabel}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: c.textMuted,
+                                  fontSize: 12,
+                                  fontFamily: AppTokens.fontMono)),
+                        ],
+                      ),
+                    ),
+                    Switch(
+                      value: r.enabled,
+                      onChanged: (v) => ref
+                          .read(toolRulesProvider.notifier)
+                          .setEnabled(r, v),
+                    ),
+                    IconButton(
+                      tooltip: context.tr('Delete'),
+                      icon: const Icon(Icons.delete_outline,
+                          size: 16, color: AppTokens.danger),
+                      onPressed: () =>
+                          ref.read(toolRulesProvider.notifier).remove(r.id),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -4124,13 +4105,17 @@ class _MediaModelsSectionState extends ConsumerState<_MediaModelsSection> {
     final models = ref.watch(mediaModelsProvider(domain));
     return SettingsBody(
       title: widget.title,
+      subtitle: switch (domain) {
+        'whisper' => context.tr('Turns speech into text'),
+        'tts' => context.tr('Reads replies aloud'),
+        _ => context.tr('Reads text from images'),
+      },
       children: [
         // Key by domain: without it Flutter reuses the card's State when
         // switching between the Whisper/TTS/OCR sections (same widget type at
         // the same tree position), so e.g. the TTS card kept showing the
         // Whisper model as "current" — and Save would persist it.
         _MediaSettingsCard(key: ValueKey('media-settings-$domain'), domain: domain),
-        const SizedBox(height: AppTokens.s12),
         // Custom HF model install with pre-download compatibility check
         // (validate endpoints exist for whisper + tts, not ocr).
         if (domain != 'ocr') ...[
@@ -4139,7 +4124,6 @@ class _MediaModelsSectionState extends ConsumerState<_MediaModelsSection> {
             apiBase: '/api/$domain/models',
             onDownloaded: () => ref.invalidate(mediaModelsProvider(domain)),
           ),
-          const SizedBox(height: AppTokens.s12),
         ],
         models.when(
           loading: () => const LinearProgressIndicator(),
@@ -4151,18 +4135,14 @@ class _MediaModelsSectionState extends ConsumerState<_MediaModelsSection> {
           data: (list) {
             WidgetsBinding.instance
                 .addPostFrameCallback((_) => _syncPoll(list));
-            return Column(
-            children: [
-              for (final m in list)
-                Container(
-                  margin: const EdgeInsets.only(bottom: AppTokens.s8),
-                  padding: const EdgeInsets.all(AppTokens.s12),
-                  decoration: BoxDecoration(
-                    color: c.surface,
-                    border: Border.all(color: c.border),
-                    borderRadius: BorderRadius.circular(AppTokens.rMd),
-                  ),
-                  child: Row(
+            return SettingsGroupCard(
+              title: context.tr('Models'),
+              children: [
+                for (final m in list)
+                  Padding(
+                    padding:
+                        const EdgeInsets.symmetric(vertical: AppTokens.s8),
+                    child: Row(
                     children: [
                       Icon(
                         m.installed
@@ -4233,8 +4213,8 @@ class _MediaModelsSectionState extends ConsumerState<_MediaModelsSection> {
                     ],
                   ),
                 ),
-            ],
-          );
+              ],
+            );
           },
         ),
       ],
@@ -4354,61 +4334,75 @@ class _EmbeddingSectionState extends ConsumerState<_EmbeddingSection> {
         final needsKey = _provider == 'openai' || _provider == 'openrouter';
         final needsUrl = needsKey || _provider == 'ollama';
         final isLocal = _provider == 'local';
+        Widget field(TextEditingController ctl,
+                {bool obscure = false, bool number = false}) =>
+            SizedBox(
+              width: 300,
+              child: TextField(
+                controller: ctl,
+                obscureText: obscure,
+                keyboardType: number ? TextInputType.number : null,
+                decoration: const InputDecoration(isDense: true),
+              ),
+            );
         return SettingsBody(
           title: context.tr('Embedding'),
+          subtitle: context
+              .tr('Turns text into vectors for memory and knowledge search'),
           children: [
-            DropdownButtonFormField<String>(
-              initialValue: _provider,
-              decoration:
-                  InputDecoration(labelText: context.tr('Provider')),
-              items: [
-                DropdownMenuItem(
-                    value: 'none',
-                    child: Text(context.tr('None (disabled)'))),
-                const DropdownMenuItem(
-                    value: 'openai', child: Text('OpenAI')),
-                const DropdownMenuItem(
-                    value: 'openrouter', child: Text('OpenRouter')),
-                const DropdownMenuItem(
-                    value: 'ollama', child: Text('Ollama')),
-                DropdownMenuItem(
-                    value: 'local',
-                    child: Text(context.tr('Local (on-device)'))),
+            SettingsGroupCard(
+              title: context.tr('Provider'),
+              children: [
+                SettingsRow(
+                  label: context.tr('Provider'),
+                  description:
+                      context.tr('Where embeddings are computed'),
+                  control: SizedBox(
+                    width: 220,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _provider,
+                      isExpanded: true,
+                      decoration: const InputDecoration(isDense: true),
+                      items: [
+                        DropdownMenuItem(
+                            value: 'none',
+                            child: Text(context.tr('None (disabled)'))),
+                        const DropdownMenuItem(
+                            value: 'openai', child: Text('OpenAI')),
+                        const DropdownMenuItem(
+                            value: 'openrouter', child: Text('OpenRouter')),
+                        const DropdownMenuItem(
+                            value: 'ollama', child: Text('Ollama')),
+                        DropdownMenuItem(
+                            value: 'local',
+                            child: Text(context.tr('Local (on-device)'))),
+                      ],
+                      onChanged: (v) => _applyPreset(v ?? 'none'),
+                    ),
+                  ),
+                ),
               ],
-              onChanged: (v) => _applyPreset(v ?? 'none'),
             ),
-            if (_provider != 'none') ...[
-              const SizedBox(height: AppTokens.s12),
-              if (needsKey)
-                TextField(
-                  controller: _apiKey,
-                  obscureText: true,
-                  decoration:
-                      InputDecoration(labelText: context.tr('API key')),
-                ),
-              if (needsUrl) ...[
-                const SizedBox(height: AppTokens.s8),
-                TextField(
-                  controller: _baseUrl,
-                  decoration:
-                      InputDecoration(labelText: context.tr('Base URL')),
-                ),
-              ],
-              const SizedBox(height: AppTokens.s8),
-              TextField(
-                controller: _modelName,
-                decoration:
-                    InputDecoration(labelText: context.tr('Model name')),
+            if (_provider != 'none')
+              SettingsGroupCard(
+                title: context.tr('Model'),
+                children: [
+                  if (needsKey)
+                    SettingsRow(
+                        label: context.tr('API key'),
+                        control: field(_apiKey, obscure: true)),
+                  if (needsUrl)
+                    SettingsRow(
+                        label: context.tr('Base URL'),
+                        control: field(_baseUrl)),
+                  SettingsRow(
+                      label: context.tr('Model name'),
+                      control: field(_modelName)),
+                  SettingsRow(
+                      label: context.tr('Dimensions (optional)'),
+                      control: field(_dimensions, number: true)),
+                ],
               ),
-              const SizedBox(height: AppTokens.s8),
-              TextField(
-                controller: _dimensions,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                    labelText: context.tr('Dimensions (optional)')),
-              ),
-            ],
-            const SizedBox(height: AppTokens.s16),
             Align(
               alignment: Alignment.centerLeft,
               child: FilledButton.icon(
@@ -4449,23 +4443,15 @@ class _EmbeddingLocalModels extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final async = ref.watch(localModelsProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return SettingsGroupCard(
+      title: context.tr('Local models'),
+      trailing: TextButton.icon(
+        onPressed: () =>
+            ref.read(settingsSectionProvider.notifier).state = 'local-models',
+        icon: const Icon(Icons.open_in_new, size: 14),
+        label: Text(context.tr('Manage in Local models')),
+      ),
       children: [
-        Row(children: [
-          Expanded(
-            child: Text(context.tr('Local models'),
-                style: TextStyle(
-                    color: c.textPrimary, fontWeight: FontWeight.w700)),
-          ),
-          TextButton.icon(
-            onPressed: () =>
-                ref.read(settingsSectionProvider.notifier).state = 'local-models',
-            icon: const Icon(Icons.open_in_new, size: 14),
-            label: Text(context.tr('Manage in Local models')),
-          ),
-        ]),
-        const SizedBox(height: AppTokens.s8),
         async.when(
           loading: () => const LinearProgressIndicator(),
           error: (e, _) =>
@@ -4473,22 +4459,19 @@ class _EmbeddingLocalModels extends ConsumerWidget {
           data: (data) {
             final embed = data.models.where((m) => m.embedding).toList();
             if (embed.isEmpty) {
-              return Text(
-                context.tr(
-                    'No local GGUF embedding model yet — download one from Local models.'),
-                style: TextStyle(color: c.textMuted, fontSize: 12),
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppTokens.s8),
+                child: Text(
+                  context.tr(
+                      'No local GGUF embedding model yet — download one from Local models.'),
+                  style: TextStyle(color: c.textMuted, fontSize: 12),
+                ),
               );
             }
             return Column(children: [
               for (final m in embed)
-                Container(
-                  margin: const EdgeInsets.only(bottom: AppTokens.s8),
-                  padding: const EdgeInsets.all(AppTokens.s12),
-                  decoration: BoxDecoration(
-                    color: c.surface,
-                    border: Border.all(color: c.border),
-                    borderRadius: BorderRadius.circular(AppTokens.rMd),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppTokens.s8),
                   child: Row(
                     children: [
                       Expanded(
@@ -4498,7 +4481,7 @@ class _EmbeddingLocalModels extends ConsumerWidget {
                             Text(m.name,
                                 style: TextStyle(
                                     color: c.textPrimary,
-                                    fontWeight: FontWeight.w600)),
+                                    fontWeight: FontWeight.w500)),
                             Text(m.key,
                                 style: TextStyle(
                                     color: c.textMuted,
@@ -4615,7 +4598,9 @@ class _MemorySectionState extends ConsumerState<_MemorySection> {
         }
         return SettingsBody(
           title: context.tr('Knowledge (Cognitive)'),
+          subtitle: context.tr('Long-term memory the agents build and recall'),
           children: [
+            SettingsGroupCard(title: context.tr('Cognitive layer'), children: [
             _ToggleRow(
               label: context.tr('Enable cognitive layer'),
               desc: context.tr('Graph + Hebbian recall across sessions.'),
@@ -4629,8 +4614,8 @@ class _MemorySectionState extends ConsumerState<_MemorySection> {
               value: _autoReflection,
               onChanged: (v) => setState(() => _autoReflection = v),
             ),
-            const SizedBox(height: AppTokens.s20),
-            _SettingsGroupLabel(context.tr('Extraction')),
+            ]),
+            SettingsGroupCard(title: context.tr('Extraction'), children: [
             _NumberRow(
               label: context.tr('Max concurrent extractions'),
               desc: context.tr(
@@ -4644,8 +4629,8 @@ class _MemorySectionState extends ConsumerState<_MemorySection> {
                   'Hard cap on cognify-LLM output; streams abort past this.'),
               controller: _maxOutputChars,
             ),
-            const SizedBox(height: AppTokens.s16),
-            _SettingsGroupLabel(context.tr('Reflection')),
+            ]),
+            SettingsGroupCard(title: context.tr('Reflection'), children: [
             _NumberRow(
               label: context.tr('Min chars'),
               desc: context
@@ -4672,15 +4657,15 @@ class _MemorySectionState extends ConsumerState<_MemorySection> {
                   'silence. 0 = flush per message.'),
               controller: _reflectWindowIdleMs,
             ),
-            const SizedBox(height: AppTokens.s16),
-            _SettingsGroupLabel(context.tr('Maintenance')),
+            ]),
+            SettingsGroupCard(title: context.tr('Maintenance'), children: [
             _NumberRow(
               label: context.tr('Sweep interval (hours)'),
               desc: context
                   .tr('How often the background decay/prune sweep runs.'),
               controller: _maintenanceHours,
             ),
-            const SizedBox(height: AppTokens.s16),
+            ]),
             Row(children: [
               FilledButton.icon(
                 onPressed: _saving ? null : _save,
@@ -4714,27 +4699,7 @@ class _MemorySectionState extends ConsumerState<_MemorySection> {
   }
 }
 
-/// Small uppercase group label for grouping settings fields.
-class _SettingsGroupLabel extends StatelessWidget {
-  const _SettingsGroupLabel(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppTokens.s8, left: 2),
-      child: Text(text.toUpperCase(),
-          style: TextStyle(
-              color: c.textMuted,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6)),
-    );
-  }
-}
-
-/// A bordered card row: label + description on the left, a compact number
-/// input on the right — visually consistent with `_ToggleRow`.
+/// A [SettingsRow] with a compact number input on the right.
 class _NumberRow extends StatelessWidget {
   const _NumberRow({
     required this.label,
@@ -4746,45 +4711,21 @@ class _NumberRow extends StatelessWidget {
   final TextEditingController controller;
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.s8),
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s16, vertical: AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label,
-                    style: TextStyle(
-                        color: c.textPrimary, fontWeight: FontWeight.w600)),
-                Text(desc,
-                    style: TextStyle(color: c.textMuted, fontSize: 12)),
-              ],
-            ),
+    return SettingsRow(
+      label: label,
+      description: desc,
+      control: SizedBox(
+        width: 120,
+        child: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.center,
+          decoration: const InputDecoration(
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(
+                horizontal: AppTokens.s12, vertical: AppTokens.s8),
           ),
-          const SizedBox(width: AppTokens.s12),
-          SizedBox(
-            width: 120,
-            child: TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.center,
-              decoration: const InputDecoration(
-                isDense: true,
-                contentPadding: EdgeInsets.symmetric(
-                    horizontal: AppTokens.s12, vertical: AppTokens.s8),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -5783,20 +5724,10 @@ class _HfAddModelCardState extends ConsumerState<_HfAddModelCard> {
     final supported = rep?['supported'] == true;
     final inconclusive = rep?['inconclusive'] == true;
     final sizeGb = ((rep?['total_size_bytes'] as num?) ?? 0) / (1 << 30);
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(context.tr('Add model from Hugging Face'),
-              style:
-                  TextStyle(color: c.textPrimary, fontWeight: FontWeight.w700)),
-          const SizedBox(height: AppTokens.s8),
+    return SettingsGroupCard(
+      title: context.tr('Add model from Hugging Face'),
+      divided: false,
+      children: [
           Row(children: [
             Expanded(
               child: TextField(
@@ -5887,8 +5818,7 @@ class _HfAddModelCardState extends ConsumerState<_HfAddModelCard> {
               ]),
             ),
           ],
-        ],
-      ),
+      ],
     );
   }
 }
@@ -6197,20 +6127,10 @@ class _MediaSettingsCardState extends ConsumerState<_MediaSettingsCard> {
     final models = ref.watch(mediaModelsProvider(widget.domain)).valueOrNull ??
         const [];
     if (!_loaded) return const LinearProgressIndicator();
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(context.tr('Settings'),
-              style: TextStyle(
-                  color: c.textPrimary, fontWeight: FontWeight.w700)),
-          const SizedBox(height: AppTokens.s8),
+    return SettingsGroupCard(
+      title: context.tr('Settings'),
+      divided: false,
+      children: [
           Builder(builder: (_) {
             // DropdownButton asserts the value matches exactly one item, so a
             // saved model_id that isn't in the catalog must be added as its own
@@ -6438,8 +6358,7 @@ class _MediaSettingsCardState extends ConsumerState<_MediaSettingsCard> {
               ],
             ],
           ),
-        ],
-      ),
+      ],
     );
   }
 }

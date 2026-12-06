@@ -67,14 +67,8 @@ class _CodeAutonomyFieldState extends State<CodeAutonomyField> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final shown = _pending ?? widget.level;
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.s8),
-      padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppTokens.s12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(context.tr('Approvals in code sessions'),
             style:

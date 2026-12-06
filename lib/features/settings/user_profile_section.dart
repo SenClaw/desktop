@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import 'settings_layout.dart';
 import 'settings_providers.dart';
 import 'settings_screen.dart';
 
@@ -207,74 +208,92 @@ class _UserProfileSectionState extends ConsumerState<UserProfileSection> {
 
     return SettingsBody(
       title: context.tr('Your profile'),
+      subtitle: context.tr(
+          'What agents know about YOU — as opposed to a Profile\'s persona, '
+          'which is who the agent is. Shared by every agent profile.'),
       onRefresh: _reload,
       children: [
-        Text(
-          context.tr(
-              'What agents know about YOU — as opposed to a Profile\'s persona, '
-              'which is who the agent is. Shared by every agent profile.'),
-          style: TextStyle(color: context.colors.textSecondary),
+        SettingsGroupCard(
+          title: context.tr('Details'),
+          divided: false,
+          children: [
+            _notice(context),
+            const SizedBox(height: AppTokens.s12),
+            for (final (key, label, hint) in _knownFields)
+              _fieldRow(key, label, hint),
+            for (final key in _controllers.keys
+                .where((k) => !_knownFields.any((f) => f.$1 == k)))
+              _fieldRow(key, key, ''),
+            const SizedBox(height: AppTokens.s8),
+            _heading(context, context.tr('Extra notes')),
+            _multiline(_notes, 3),
+            const SizedBox(height: AppTokens.s16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton(
+                onPressed: _saving ? null : _saveProfile,
+                child: Text(context.tr('Save profile')),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: AppTokens.s16),
-        _notice(context),
-        const SizedBox(height: AppTokens.s24),
-        _heading(context, context.tr('Details')),
-        for (final (key, label, hint) in _knownFields) _fieldRow(key, label, hint),
-        for (final key in _controllers.keys
-            .where((k) => !_knownFields.any((f) => f.$1 == k)))
-          _fieldRow(key, key, ''),
-        const SizedBox(height: AppTokens.s16),
-        _heading(context, context.tr('Extra notes')),
-        _multiline(_notes, 3),
-        const SizedBox(height: AppTokens.s24),
-        _heading(context, context.tr('Rules the agent learned')),
-        _directivesList(context),
-        const SizedBox(height: AppTokens.s24),
-        _heading(context, context.tr('What the agent actually receives')),
-        _preview(context, context.tr('Private conversation'), _previewFull),
-        const SizedBox(height: AppTokens.s8),
-        _preview(context, context.tr('Group chat'), _previewPublic),
-        const SizedBox(height: AppTokens.s16),
-        FilledButton(
-          onPressed: _saving ? null : _saveProfile,
-          child: Text(context.tr('Save profile')),
+        SettingsGroupCard(
+          title: context.tr('Rules the agent learned'),
+          divided: false,
+          children: [_directivesList(context)],
         ),
-        const SizedBox(height: AppTokens.s32),
-        _heading(context, context.tr('Local environment notes (TOOLS.md)')),
-        Text(
-          context.tr(
+        SettingsGroupCard(
+          title: context.tr('What the agent actually receives'),
+          divided: false,
+          children: [
+            _preview(context, context.tr('Private conversation'), _previewFull),
+            const SizedBox(height: AppTokens.s8),
+            _preview(context, context.tr('Group chat'), _previewPublic),
+          ],
+        ),
+        SettingsGroupCard(
+          title: context.tr('Local environment notes (TOOLS.md)'),
+          description: context.tr(
               'SSH hosts, device names, preferred TTS voices — kept out of skills '
               'so skills stay shareable. Private conversations only.'),
-          style: TextStyle(
-              color: context.colors.textSecondary, fontSize: 12),
+          divided: false,
+          children: [
+            const SizedBox(height: AppTokens.s8),
+            _multiline(_tools, 8, mono: true),
+            const SizedBox(height: AppTokens.s8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonal(
+                onPressed: _saving
+                    ? null
+                    : () => _saveFlat(
+                        '/api/tools-notes', _tools.text, toolsNotesProvider),
+                child: Text(context.tr('Save')),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: AppTokens.s8),
-        _multiline(_tools, 8, mono: true),
-        const SizedBox(height: AppTokens.s8),
-        FilledButton.tonal(
-          onPressed: _saving
-              ? null
-              : () => _saveFlat('/api/tools-notes', _tools.text, toolsNotesProvider),
-          child: Text(context.tr('Save')),
-        ),
-        const SizedBox(height: AppTokens.s32),
-        _heading(context, context.tr('Operating rules (AGENTS.md)')),
-        Text(
-          context.tr(
+        SettingsGroupCard(
+          title: context.tr('Operating rules (AGENTS.md)'),
+          description: context.tr(
               'Rules applied in every session, appended to the system prompt. '
               'SenClaw\'s built-in safety section always wins over anything here.'),
-          style: TextStyle(
-              color: context.colors.textSecondary, fontSize: 12),
-        ),
-        const SizedBox(height: AppTokens.s8),
-        _multiline(_rules, 8, mono: true),
-        const SizedBox(height: AppTokens.s8),
-        FilledButton.tonal(
-          onPressed: _saving
-              ? null
-              : () =>
-                  _saveFlat('/api/agents-rules', _rules.text, agentsRulesProvider),
-          child: Text(context.tr('Save')),
+          divided: false,
+          children: [
+            const SizedBox(height: AppTokens.s8),
+            _multiline(_rules, 8, mono: true),
+            const SizedBox(height: AppTokens.s8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonal(
+                onPressed: _saving
+                    ? null
+                    : () => _saveFlat('/api/agents-rules', _rules.text,
+                        agentsRulesProvider),
+                child: Text(context.tr('Save')),
+              ),
+            ),
+          ],
         ),
       ],
     );

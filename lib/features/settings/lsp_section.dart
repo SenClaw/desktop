@@ -5,6 +5,7 @@ import '../../core/i18n/l10n.dart';
 import '../../core/transport/api_client.dart' show ApiException;
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import 'settings_layout.dart';
 import 'settings_screen.dart' show SettingsBody;
 
 // `/api/lsp/status` shapes. Records, not classes — these are read-only
@@ -222,14 +223,10 @@ class _LspSectionState extends ConsumerState<LspSection> {
     final c = context.colors;
     return SettingsBody(
       title: context.tr('Language servers (LSP)'),
+      subtitle: context.tr(
+          'After every Edit/Write the agent gets the file\'s real compiler/linter diagnostics from a language server already installed on this machine. Nothing is downloaded here.'),
       onRefresh: _load,
       children: [
-        Text(
-          context.tr(
-              'After every Edit/Write the agent gets the file\'s real compiler/linter diagnostics from a language server already installed on this machine. Nothing is downloaded here.'),
-          style: TextStyle(color: c.textMuted, fontSize: 12),
-        ),
-        const SizedBox(height: AppTokens.s16),
         if (_loadError != null)
           Container(
             margin: const EdgeInsets.only(bottom: AppTokens.s12),
@@ -299,17 +296,17 @@ class _LspSectionState extends ConsumerState<LspSection> {
   }
 
   Widget _configCard(dynamic c) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            Switch(value: _enabled, onChanged: (v) => setState(() => _enabled = v)),
-            const SizedBox(width: AppTokens.s8),
-            Text(context.tr('Enabled')),
-          ]),
-          const SizedBox(height: AppTokens.s8),
-          Row(children: [
-            SizedBox(width: 140, child: Text(context.tr('Timeout (ms)'))),
-            SizedBox(
+          SettingsSwitchRow(
+            label: context.tr('Enabled'),
+            value: _enabled,
+            onChanged: (v) => setState(() => _enabled = v),
+          ),
+          Divider(height: 1, color: c.border),
+          SettingsRow(
+            label: context.tr('Timeout (ms)'),
+            control: SizedBox(
               width: 140,
               child: TextField(
                 controller: _timeoutCtrl,
@@ -317,11 +314,15 @@ class _LspSectionState extends ConsumerState<LspSection> {
                 decoration: const InputDecoration(isDense: true),
               ),
             ),
-          ]),
+          ),
           if (_status?.settingsPath.isNotEmpty == true) ...[
-            const SizedBox(height: AppTokens.s8),
-            Text(_status!.settingsPath,
-                style: TextStyle(fontSize: 11, color: c.textMuted, fontFamily: 'monospace')),
+            Divider(height: 1, color: c.border),
+            Padding(
+              padding: const EdgeInsets.only(top: AppTokens.s8),
+              child: Text(_status!.settingsPath,
+                  style: TextStyle(
+                      fontSize: 11, color: c.textMuted, fontFamily: 'monospace')),
+            ),
           ],
         ],
       );
@@ -348,29 +349,13 @@ class _LspSectionState extends ConsumerState<LspSection> {
           ? Text(emptyText, style: TextStyle(color: c.textMuted, fontSize: 12))
           : Column(children: [for (final it in items!) row(it)]);
 
-  Widget _card(dynamic c, {required String title, required Widget child, Widget? trailing}) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.s16),
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Expanded(
-              child: Text(title,
-                  style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.w600)),
-            ),
-            ?trailing,
-          ]),
-          const SizedBox(height: AppTokens.s8),
-          child,
-        ],
-      ),
+  Widget _card(dynamic c,
+      {required String title, required Widget child, Widget? trailing}) {
+    return SettingsGroupCard(
+      title: title,
+      trailing: trailing,
+      divided: false,
+      children: [child],
     );
   }
 

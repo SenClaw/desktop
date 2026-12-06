@@ -466,7 +466,7 @@ void main() {
     await _pump(tester, lang: 'vi');
 
     expect(find.text('Thời gian chạy'), findsOneWidget);
-    expect(find.text('Lựa chọn Runtime'), findsOneWidget);
+    expect(find.text('LỰA CHỌN RUNTIME'), findsOneWidget);
     expect(find.text('Ổn định'), findsOneWidget);
     expect(find.text('✓ Bản mới nhất'), findsOneWidget);
   });

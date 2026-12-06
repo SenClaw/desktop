@@ -257,7 +257,7 @@ void main() {
   testWidgets('shows how it runs, the default model and a hot-loaded row', (tester) async {
     await _pump(tester);
 
-    expect(find.text('How it runs'), findsOneWidget);
+    expect(find.text('HOW IT RUNS'), findsOneWidget);
     expect(find.text('On this machine — Laya or jevos'), findsWidgets);
     expect(find.text('Online — Jev API'), findsWidgets);
     expect(find.text('default'), findsOneWidget, reason: 'the default model is marked');
@@ -370,10 +370,10 @@ void main() {
   testWidgets('reads in Vietnamese', (tester) async {
     await _pump(tester, lang: 'vi');
 
-    expect(find.text('Cách chạy'), findsOneWidget);
+    expect(find.text('CÁCH CHẠY'), findsOneWidget);
     expect(find.text('Tự nạp khi cần'), findsOneWidget);
     expect(find.text('tự gỡ sau ~10 phút nếu không dùng'), findsOneWidget);
-    expect(find.text('Thử hỏi'), findsOneWidget);
+    expect(find.text('THỬ HỎI'), findsOneWidget);
   });
 
   test('online answers: the type is inferred, an unknown shape is kept raw', () {

@@ -7,6 +7,7 @@ import '../../core/i18n/l10n.dart';
 import '../../core/transport/api_client.dart' show ApiException;
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import 'settings_layout.dart';
 
 /// One chat asking to be let in, as `/api/pairings` reports it.
 class PairingInfo {
@@ -160,17 +161,9 @@ class _PairingCardState extends ConsumerState<PairingCard> {
     final c = context.colors;
     final pending = _rows.where((p) => p.status == 'pending').toList();
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.s16),
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return SettingsGroupCard(
+      divided: false,
+      children: [
           Row(
             children: [
               const Icon(Icons.verified_user_outlined, size: 16),
@@ -243,7 +236,6 @@ class _PairingCardState extends ConsumerState<PairingCard> {
               ),
             ),
         ],
-      ),
     );
   }
 

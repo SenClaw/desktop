@@ -18,6 +18,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/runtime_missing_banner.dart';
 import 'decision_widgets.dart';
 import 'runtime_models.dart' show RuntimeCandidate, RuntimeProcessInfo;
+import 'settings_layout.dart';
 import 'settings_screen.dart' show SettingsBody;
 
 /// TurboFieldfareRepack's only source. Must match `SupportedModelSource`.
@@ -338,6 +339,7 @@ class _LocalModelsSectionState extends ConsumerState<LocalModelsSection> {
     final async = ref.watch(localModelsProvider);
     return SettingsBody(
       title: context.tr('Local models'),
+      subtitle: context.tr('Model files on this machine, loaded by the engines'),
       onRefresh: () => ref.invalidate(localModelsProvider),
       children: [
         async.when(
@@ -354,6 +356,10 @@ class _LocalModelsSectionState extends ConsumerState<LocalModelsSection> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                SettingsGroupCard(
+                  title: context.tr('Installed models'),
+                  divided: false,
+                  children: [
                 Row(
                   children: [
                     Expanded(
@@ -417,7 +423,8 @@ class _LocalModelsSectionState extends ConsumerState<LocalModelsSection> {
                       onUnload: () => _unload(m),
                       onDelete: () => _delete(m),
                     ),
-                const SizedBox(height: AppTokens.s16),
+                  ],
+                ),
                 const LocalModelsSettingsCard(),
               ],
             );

@@ -101,4 +101,42 @@ const Map<String, String> viSettingsMisc = {
   'Default models': 'Model mặc định',
   'Reasoning': 'Suy luận',
   'Endpoints': 'Điểm cuối',
+
+  // Settings section headers and group cards
+  'Theme and language of the app': 'Chủ đề và ngôn ngữ của app',
+  'Color mode': 'Chế độ màu',
+  'Interface language': 'Ngôn ngữ giao diện',
+  'Startup, network access and how agents behave':
+      'Khởi động, truy cập mạng và cách agent hoạt động',
+  'Check for, download and install new versions':
+      'Kiểm tra, tải và cài phiên bản mới',
+  'Preferences': 'Tuỳ chọn',
+  'Messaging apps that reach your agents':
+      'Các app nhắn tin kết nối tới agent của bạn',
+  'Connected channels': 'Kênh đã kết nối',
+  'Named agents with their own folder and channels':
+      'Agent có tên, thư mục và kênh riêng',
+  'Which tool calls run without asking you first':
+      'Lệnh tool nào chạy mà không hỏi bạn trước',
+  'Turns speech into text': 'Chuyển giọng nói thành văn bản',
+  'Reads replies aloud': 'Đọc to câu trả lời',
+  'Reads text from images': 'Đọc chữ trong ảnh',
+  'Turns text into vectors for memory and knowledge search':
+      'Chuyển văn bản thành vector để tìm trong bộ nhớ và kiến thức',
+  'Where embeddings are computed': 'Nơi tính embedding',
+  'Long-term memory the agents build and recall':
+      'Bộ nhớ dài hạn mà agent tạo ra và gợi nhớ',
+  'Cognitive layer': 'Lớp nhận thức',
+  'Installed models': 'Model đã cài',
+  'Model files on this machine, loaded by the engines':
+      'Tệp model trên máy này, do các engine nạp',
+  'Engines that run models, speech and the browser':
+      'Engine chạy model, giọng nói và trình duyệt',
+  'The browser engine, the Chrome extension and paused actions':
+      'Engine trình duyệt, tiện ích Chrome và các thao tác đang chờ',
+  'About Laya': 'Về Laya',
+  'Small local model that answers typed questions with probabilities':
+      'Model nhỏ chạy trên máy, trả lời câu hỏi có kiểu bằng xác suất',
+  'Share tasks, knowledge and apps with other SenClaws on your network':
+      'Chia sẻ tác vụ, kiến thức và app với các SenClaw khác trong mạng của bạn',
 };

@@ -515,6 +515,7 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
     final port = int.tryParse(_listenPort.text.trim()) ?? 18791;
     return SettingsBody(
       title: 'SLink',
+      subtitle: context.tr('Share tasks, knowledge and apps with other SenClaws on your network'),
       onRefresh: _load,
       children: [
         if (_loadError != null) coworkNotice(context, _loadError!, color: AppTokens.danger),

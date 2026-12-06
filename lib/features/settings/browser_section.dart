@@ -36,6 +36,7 @@ class BrowserSection extends ConsumerWidget {
     final async = ref.watch(browserSettingsProvider);
     return SettingsBody(
       title: context.tr('Browser'),
+      subtitle: context.tr('The browser engine, the Chrome extension and paused actions'),
       onRefresh: () {
         ref.invalidate(browserSettingsProvider);
         ref.invalidate(browserExtensionProvider);

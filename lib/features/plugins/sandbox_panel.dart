@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/ui/ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/l10n.dart';
@@ -289,9 +290,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: Text(t('Cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(purge ? t('Delete files') : t('Delete'))),
+          ScButton(label: purge ? t('Delete files') : t('Delete'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
         ],
       ),
     );
@@ -322,10 +321,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
                 style: TextStyle(color: c.textSecondary, fontSize: 13),
                 textAlign: TextAlign.center),
             const SizedBox(height: AppTokens.s12),
-            OutlinedButton.icon(
-                onPressed: _refresh,
-                icon: const Icon(Icons.refresh, size: 16),
-                label: Text(t('Retry'))),
+            ScButton(label: t('Retry'), icon: Icons.refresh, onPressed: _refresh),
           ],
         ),
       );
@@ -353,11 +349,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
                 ],
               ),
             ),
-            OutlinedButton.icon(
-              onPressed: _loading ? null : _refresh,
-              icon: const Icon(Icons.refresh, size: 16),
-              label: Text(t('Refresh')),
-            ),
+            ScButton(label: t('Refresh'), icon: Icons.refresh, onPressed: _loading ? null : _refresh),
           ],
         ),
         const SizedBox(height: AppTokens.s12),
@@ -392,7 +384,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
               width: 48,
               child: Text(name,
                   style: TextStyle(color: c.textPrimary, fontSize: 12))),
-          _Tag(tag, color: ok ? const Color(0x3322C55E) : c.surfaceAlt),
+          ScPill.colored(tag, _tagColor(context, ok ? const Color(0x3322C55E) : c.surfaceAlt)),
           const SizedBox(width: AppTokens.s8),
           Expanded(
             child: Text(detail,
@@ -480,7 +472,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
       );
     }
 
-    return _Card(
+    return _card(
       title: t('Security enforcement — run through the sandbox'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -662,9 +654,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: Text(t('Cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(t('Turn off'))),
+          ScButton(label: t('Turn off'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
         ],
       ),
     );
@@ -712,7 +702,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
   /// a profile is fixed at launch — and this is the only screen where the gap is
   /// visible, so it is called out with the restart that closes it.
   Widget _appsCard(AppColors c) {
-    return _Card(
+    return _card(
       title: '${t('Space Apps — per-app sandbox')} (${_apps.length})',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -843,18 +833,10 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
       child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
         Text('$from–$to / ${_apps.length}',
             style: TextStyle(color: c.textMuted, fontSize: 11.5)),
-        IconButton(
-          icon: const Icon(Icons.chevron_left, size: 18),
-          tooltip: t('Previous page'),
-          onPressed: page == 0 ? null : () => setState(() => _appPage = page - 1),
-        ),
-        IconButton(
-          icon: const Icon(Icons.chevron_right, size: 18),
-          tooltip: t('Next page'),
-          onPressed: page >= _appPageCount - 1
+        ScButton.icon(icon: Icons.chevron_left, tooltip: t('Previous page'), onPressed: page == 0 ? null : () => setState(() => _appPage = page - 1), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+        ScButton.icon(icon: Icons.chevron_right, tooltip: t('Next page'), onPressed: page >= _appPageCount - 1
               ? null
-              : () => setState(() => _appPage = page + 1),
-        ),
+              : () => setState(() => _appPage = page + 1), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
       ]),
     );
   }
@@ -917,22 +899,18 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
         ),
         Wrap(spacing: 4, runSpacing: 4, children: [
           if (!on)
-            _Tag(t('off'), color: c.textMuted)
+            ScPill.colored(t('off'), _tagColor(context, c.textMuted))
           else ...[
-            _Tag(
-                !running
+            ScPill.colored(!running
                     ? t('enabled')
                     : adopted
                         ? t('unknown')
-                        : isolation,
-                color: stale ? AppTokens.warning : AppTokens.success),
-            if (stale) _Tag(t('restart needed'), color: AppTokens.warning),
-            _Tag('${cfg['readMode']}', color: c.accent),
-            _Tag(netLabel('${cfg['network']}'),
-                color: cfg['network'] == 'all' ? c.textMuted : c.accent),
+                        : isolation, _tagColor(context, stale ? AppTokens.warning : AppTokens.success)),
+            if (stale) ScPill.colored(t('restart needed'), _tagColor(context, AppTokens.warning)),
+            ScPill.colored('${cfg['readMode']}', _tagColor(context, c.accent)),
+            ScPill.colored(netLabel('${cfg['network']}'), _tagColor(context, cfg['network'] == 'all' ? c.textMuted : c.accent)),
             if (denied > 0)
-              _Tag(t('{n} refused').replaceFirst('{n}', '$denied'),
-                  color: AppTokens.warning),
+              ScPill.colored(t('{n} refused').replaceFirst('{n}', '$denied'), _tagColor(context, AppTokens.warning)),
           ],
         ]),
         const SizedBox(width: AppTokens.s8),
@@ -945,29 +923,17 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
               textAlign: TextAlign.right,
               style: TextStyle(color: c.textSecondary, fontSize: 11)),
         ),
-        IconButton(
-          tooltip: t('Process monitor'),
-          icon: const Icon(Icons.monitor_heart_outlined, size: 15),
-          onPressed: () => showDialog(
+        ScButton.icon(icon: Icons.monitor_heart_outlined, tooltip: t('Process monitor'), onPressed: () => showDialog(
             context: context,
             builder: (_) => SpaceAppMonitorDialog(
                 appId: '${a['id']}', appName: '${a['name'] ?? a['id']}'),
-          ),
-        ),
-        IconButton(
-          tooltip: t('Sandbox settings'),
-          icon: const Icon(Icons.science_outlined, size: 15),
-          onPressed: () => showDialog(
+          ), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+        ScButton.icon(icon: Icons.science_outlined, tooltip: t('Sandbox settings'), onPressed: () => showDialog(
             context: context,
             builder: (_) => SpaceAppSandboxDialog(
                 appId: '${a['id']}', appName: '${a['name'] ?? a['id']}'),
-          ).then((_) => _refresh()),
-        ),
-        IconButton(
-          tooltip: t('Restart'),
-          icon: const Icon(Icons.refresh, size: 15),
-          onPressed: () => _restartApp('${a['id']}'),
-        ),
+          ).then((_) => _refresh()), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+        ScButton.icon(icon: Icons.refresh, tooltip: t('Restart'), onPressed: () => _restartApp('${a['id']}'), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
       ]),
     );
   }
@@ -983,7 +949,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
   }
 
   Widget _sandboxesCard(AppColors c) {
-    return _Card(
+    return _card(
       title: t('Managed sandboxes ({n})')
           .replaceFirst('{n}', '${_sandboxes.length}'),
       child: _sandboxes.isEmpty
@@ -1013,7 +979,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
   // ── Lịch sử chạy ──────────────────────────────────────────────────────────
 
   Widget _runsCard(AppColors c) {
-    return _Card(
+    return _card(
       title: t('Recent runs'),
       child: _runs.isEmpty
           ? Padding(
@@ -1035,7 +1001,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
                               style:
                                   TextStyle(color: c.textMuted, fontSize: 11)),
                         ),
-                        _Tag(r.language ?? r.kind, color: c.accentSoft),
+                        ScPill.colored(r.language ?? r.kind, _tagColor(context, c.accentSoft)),
                         const SizedBox(width: AppTokens.s8),
                         Expanded(
                           child: Text(r.source.replaceAll('\n', ' '),
@@ -1047,18 +1013,15 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
                                   fontFamily: 'monospace')),
                         ),
                         const SizedBox(width: AppTokens.s8),
-                        _Tag(
-                          r.timedOut
+                        ScPill.colored(r.timedOut
                               ? 'timeout'
                               : r.exitCode == 0
                                   ? 'exit 0'
-                                  : 'exit ${r.exitCode ?? "?"}',
-                          color: r.timedOut || r.exitCode != 0
+                                  : 'exit ${r.exitCode ?? "?"}', _tagColor(context, r.timedOut || r.exitCode != 0
                               ? const Color(0x33EF4444)
-                              : const Color(0x3322C55E),
-                        ),
+                              : const Color(0x3322C55E))),
                         const SizedBox(width: AppTokens.s8),
-                        _Tag(r.isolation, color: c.surfaceAlt),
+                        ScPill.colored(r.isolation, _tagColor(context, c.surfaceAlt)),
                         const SizedBox(width: AppTokens.s8),
                         SizedBox(
                           width: 56,
@@ -1113,7 +1076,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
       );
     }
 
-    return _Card(
+    return _card(
       title: t('Defaults for new sandboxes'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1184,12 +1147,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
                                   fontSize: 12,
                                   fontFamily: 'monospace')),
                         ),
-                        IconButton(
-                          tooltip: t('Remove from allowlist'),
-                          icon: const Icon(Icons.close, size: 15),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => _removeAllowlistPath(path),
-                        ),
+                        ScButton.icon(icon: Icons.close, tooltip: t('Remove from allowlist'), onPressed: () => _removeAllowlistPath(path), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
                       ],
                     ),
                   ),
@@ -1197,11 +1155,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
             ),
           Row(
             children: [
-              OutlinedButton.icon(
-                onPressed: _pickAllowlistFolder,
-                icon: const Icon(Icons.create_new_folder_outlined, size: 16),
-                label: Text(t('Choose folder…')),
-              ),
+              ScButton(label: t('Choose folder…'), icon: Icons.create_new_folder_outlined, onPressed: _pickAllowlistFolder),
               const SizedBox(width: AppTokens.s8),
               Expanded(
                 child: SizedBox(
@@ -1224,11 +1178,7 @@ class _SandboxPanelState extends ConsumerState<SandboxPanel> {
                 ),
               ),
               const SizedBox(width: 4),
-              IconButton(
-                tooltip: t('Add path'),
-                icon: const Icon(Icons.add, size: 18),
-                onPressed: () => _addAllowlistPath(_manualPathCtl.text),
-              ),
+              ScButton.icon(icon: Icons.add, tooltip: t('Add path'), onPressed: () => _addAllowlistPath(_manualPathCtl.text), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
             ],
           ),
         ],
@@ -1388,14 +1338,13 @@ class _SandboxRowState extends ConsumerState<_SandboxRow> {
                       ],
                     ),
                   ),
-                  _Tag(sb.backend, color: c.accentSoft),
+                  ScPill.colored(sb.backend, _tagColor(context, c.accentSoft)),
                   const SizedBox(width: 4),
-                  _Tag(sb.fsMode, color: c.surfaceAlt),
+                  ScPill.colored(sb.fsMode, _tagColor(context, c.surfaceAlt)),
                   const SizedBox(width: 4),
-                  _Tag(sb.network ? tr('net: on') : tr('net: off'),
-                      color: sb.network
+                  ScPill.colored(sb.network ? tr('net: on') : tr('net: off'), _tagColor(context, sb.network
                           ? const Color(0x33F59E0B)
-                          : const Color(0x3322C55E)),
+                          : const Color(0x3322C55E))),
                   const SizedBox(width: AppTokens.s8),
                   Text(
                       '${sb.cpus.toStringAsFixed(sb.cpus % 1 == 0 ? 0 : 1)} CPU · ${sb.memoryMb} MB',
@@ -1403,24 +1352,15 @@ class _SandboxRowState extends ConsumerState<_SandboxRow> {
                   const SizedBox(width: AppTokens.s8),
                   Tooltip(
                     message: sb.lastError ?? sb.status,
-                    child: _Tag(sb.status,
-                        color: sb.status == 'running'
+                    child: ScPill.colored(sb.status, _tagColor(context, sb.status == 'running'
                             ? const Color(0x3322C55E)
                             : sb.status == 'error'
                                 ? const Color(0x33EF4444)
-                                : c.surfaceAlt),
+                                : c.surfaceAlt)),
                   ),
                   const SizedBox(width: AppTokens.s8),
-                  IconButton(
-                    tooltip: tr('Stop all processes'),
-                    icon: const Icon(Icons.stop_circle_outlined, size: 17),
-                    onPressed: widget.onKillAll,
-                  ),
-                  IconButton(
-                    tooltip: tr('Delete (keep files)'),
-                    icon: const Icon(Icons.delete_outline, size: 17),
-                    onPressed: widget.onDelete,
-                  ),
+                  ScButton.icon(icon: Icons.stop_circle_outlined, tooltip: tr('Stop all processes'), onPressed: widget.onKillAll, variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+                  ScButton.icon(icon: Icons.delete_outline, tooltip: tr('Delete (keep files)'), onPressed: widget.onDelete, variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
                 ],
               ),
             ),
@@ -1517,14 +1457,10 @@ class _SandboxRowState extends ConsumerState<_SandboxRow> {
                                 fontSize: 11,
                                 fontFamily: 'monospace')),
                       ),
-                      IconButton(
-                        tooltip: tr('Stop this process'),
-                        icon: const Icon(Icons.close, size: 14),
-                        onPressed: () {
+                      ScButton.icon(icon: Icons.close, tooltip: tr('Stop this process'), onPressed: () {
                           final pid = (p['pid'] as num?)?.toInt();
                           if (pid != null) _killPid(pid);
-                        },
-                      ),
+                        }, variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
                     ],
                   ),
               ],
@@ -1537,58 +1473,31 @@ class _SandboxRowState extends ConsumerState<_SandboxRow> {
 
 // ── Small shared widgets ────────────────────────────────────────────────────
 
-class _Card extends StatelessWidget {
-  const _Card({required this.title, required this.child});
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-        border: Border.all(color: c.border),
-      ),
-      padding: const EdgeInsets.all(AppTokens.s12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title,
-              style: TextStyle(
-                  color: c.textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700)),
-          const SizedBox(height: AppTokens.s8),
-          child,
-        ],
+/// A titled card: the kit card with a bold small heading.
+Widget _card({required String title, required Widget child}) => Builder(
+      builder: (context) => ScCard(
+        padding: const EdgeInsets.all(AppTokens.s12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title,
+                style: TextStyle(
+                    color: context.colors.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700)),
+            const SizedBox(height: AppTokens.s8),
+            child,
+          ],
+        ),
       ),
     );
-  }
-}
 
-class _Tag extends StatelessWidget {
-  const _Tag(this.text, {required this.color});
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(text,
-          style: TextStyle(
-              color: c.textPrimary,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600)),
-    );
-  }
+/// A tag's tone from the tint it used to be drawn with.
+Color _tagColor(BuildContext context, Color tint) {
+  final c = context.colors;
+  if (tint == c.surfaceAlt || tint == c.textMuted) return c.textSecondary;
+  if (tint == c.accentSoft) return c.accent;
+  return tint.withValues(alpha: 1);
 }
 
 String _fmtTime(int ms) {

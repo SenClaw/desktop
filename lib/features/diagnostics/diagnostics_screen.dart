@@ -9,6 +9,11 @@ import '../../core/daemon/daemon_supervisor.dart';
 import '../../core/daemon/port_tools.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/section_scaffold.dart';
+import '../../widgets/ui/ui.dart';
+
+/// How the screen reads one port from the OS; a test swaps it for a fixed answer.
+final diagnosticsPortProbeProvider =
+    Provider<Future<PortStatus> Function(int port)>((_) => PortTools.status);
 
 /// Replaces the old Tauri "diagnostics" window: daemon status, port health,
 /// live logs, restart + kill-port. Works even when the daemon is down.
@@ -37,8 +42,9 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
 
   Future<void> _refreshPorts() async {
     final cfg = ref.read(appConfigProvider);
-    final ui = await PortTools.status(cfg.uiPort);
-    final ws = await PortTools.status(cfg.wsPort);
+    final probe = ref.read(diagnosticsPortProbeProvider);
+    final ui = await probe(cfg.uiPort);
+    final ws = await probe(cfg.wsPort);
     if (mounted) setState(() => _ports = [ui, ws]);
   }
 
@@ -57,9 +63,22 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
           l,
     ];
 
-    final process = _ProcessCard(sup: sup, ports: _ports, cfg: cfg);
+    final process = _ProcessCard(
+      sup: sup,
+      ports: _ports,
+      cfg: cfg,
+      onRestart: () async {
+        await sup.restart();
+        _refreshPorts();
+      },
+      onStop: () async {
+        await sup.stop();
+        _refreshPorts();
+      },
+    );
     final ports = _PortsCard(
       ports: _ports,
+      onRefresh: _refreshPorts,
       onKill: (port) async {
         await PortTools.killPort(port);
         _refreshPorts();
@@ -68,25 +87,8 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
 
     return SectionScaffold(
       title: context.tr('Diagnostics'),
-      subtitle: context.tr('Daemon supervision & ports'),
-      actions: [
-        OutlinedButton.icon(
-          onPressed: _refreshPorts,
-          icon: const Icon(Icons.refresh, size: 16),
-          label: Text(context.tr('Refresh')),
-        ),
-        const SizedBox(width: AppTokens.s8),
-        FilledButton.icon(
-          onPressed: () async {
-            await sup.restart();
-            _refreshPorts();
-          },
-          icon: const Icon(Icons.restart_alt, size: 16),
-          label: Text(context.tr('Restart daemon')),
-        ),
-      ],
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppTokens.s24),
+        padding: const EdgeInsets.all(AppTokens.s16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -113,47 +115,52 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
               );
             }),
             const SizedBox(height: AppTokens.s16),
-            _DiagCard(
+            ScCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Wrap(
-                    spacing: AppTokens.s8,
-                    runSpacing: AppTokens.s8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  Row(
                     children: [
                       _CardTitle(context.tr('Logs')),
-                      _LevelChip(
-                        label: context.tr('All'),
-                        on: _level == LogLevel.all,
-                        onTap: () => setState(() => _level = LogLevel.all),
-                      ),
-                      _LevelChip(
-                        label: '${context.tr('Errors')} $errors',
-                        on: _level == LogLevel.error,
-                        onTap: () => setState(() => _level = LogLevel.error),
-                      ),
-                      _LevelChip(
-                        label: '${context.tr('Warnings')} $warns',
-                        on: _level == LogLevel.warn,
-                        onTap: () => setState(() => _level = LogLevel.warn),
-                      ),
-                      SizedBox(
-                        width: 220,
-                        height: 32,
-                        child: TextField(
-                          controller: _filter,
-                          onChanged: (_) => setState(() {}),
-                          style: const TextStyle(fontSize: 12.5),
-                          decoration: InputDecoration(
-                            hintText: context.tr('Filter logs…'),
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: AppTokens.s12, vertical: 8),
-                          ),
+                      const SizedBox(width: AppTokens.s8),
+                      Expanded(
+                        child: Wrap(
+                          spacing: AppTokens.s8,
+                          runSpacing: AppTokens.s8,
+                          children: [
+                            ScFilterChip(
+                              label: context.tr('All'),
+                              selected: _level == LogLevel.all,
+                              onTap: () => setState(() => _level = LogLevel.all),
+                            ),
+                            ScFilterChip(
+                              label: context.tr('Errors'),
+                              count: errors,
+                              selected: _level == LogLevel.error,
+                              onTap: () =>
+                                  setState(() => _level = LogLevel.error),
+                            ),
+                            ScFilterChip(
+                              label: context.tr('Warnings'),
+                              count: warns,
+                              selected: _level == LogLevel.warn,
+                              onTap: () =>
+                                  setState(() => _level = LogLevel.warn),
+                            ),
+                          ],
                         ),
                       ),
-                      OutlinedButton.icon(
+                      const SizedBox(width: AppTokens.s12),
+                      ScSearchField(
+                        controller: _filter,
+                        onChanged: (_) => setState(() {}),
+                        hint: context.tr('Filter logs…'),
+                        width: 220,
+                      ),
+                      const SizedBox(width: AppTokens.s8),
+                      ScButton(
+                        label: context.tr('Copy all'),
+                        size: ScButtonSize.sm,
                         onPressed: shown.isEmpty
                             ? null
                             : () async {
@@ -171,20 +178,28 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                                   );
                                 }
                               },
-                        icon: const Icon(Icons.copy_all, size: 14),
-                        label: Text(context.tr('Copy all')),
-                        style: OutlinedButton.styleFrom(
-                          textStyle: const TextStyle(fontSize: 12),
-                          minimumSize: const Size(0, 28),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: AppTokens.s8),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: AppTokens.s12),
-                  SizedBox(height: 360, child: _LogView(logs: shown)),
+                  SizedBox(
+                    height: 360,
+                    child: shown.isEmpty
+                        ? Center(
+                            child: Text(context.tr('No logs yet'),
+                                style: TextStyle(
+                                    color: context.colors.textMuted,
+                                    fontSize: 12)))
+                        : ScLogView(
+                            // The newest lines sit at the bottom, as in a
+                            // terminal; older ones are cut for the view only.
+                            text: (shown.length > _maxShownLines
+                                    ? shown.sublist(
+                                        shown.length - _maxShownLines)
+                                    : shown)
+                                .join('\n'),
+                            maxHeight: 360),
+                  ),
                 ],
               ),
             ),
@@ -194,6 +209,8 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
     );
   }
 }
+
+const _maxShownLines = 400;
 
 enum LogLevel { all, warn, error }
 
@@ -207,24 +224,6 @@ LogLevel logLevelOf(String line) {
   return LogLevel.all;
 }
 
-class _DiagCard extends StatelessWidget {
-  const _DiagCard({required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rXl),
-      ),
-      child: child,
-    );
-  }
-}
-
 class _CardTitle extends StatelessWidget {
   const _CardTitle(this.text);
   final String text;
@@ -232,58 +231,8 @@ class _CardTitle extends StatelessWidget {
   Widget build(BuildContext context) => Text(text,
       style: TextStyle(
           color: context.colors.textPrimary,
-          fontSize: 14,
+          fontSize: 15,
           fontWeight: FontWeight.w600));
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill(this.label, this.color);
-  final String label;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Container(
-        height: 20,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.16),
-          borderRadius: BorderRadius.circular(AppTokens.rFull),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                color: color, fontSize: 11, fontWeight: FontWeight.w500)),
-      );
-}
-
-class _LevelChip extends StatelessWidget {
-  const _LevelChip(
-      {required this.label, required this.on, required this.onTap});
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppTokens.rFull),
-      onTap: onTap,
-      child: Container(
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 11),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? c.accentSoft : Colors.transparent,
-          border: Border.all(color: on ? c.accent : c.borderStrong),
-          borderRadius: BorderRadius.circular(AppTokens.rFull),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                color: on ? c.accent : c.textSecondary,
-                fontSize: 12,
-                fontWeight: on ? FontWeight.w600 : FontWeight.w400)),
-      ),
-    );
-  }
 }
 
 class _InfoRow extends StatelessWidget {
@@ -309,14 +258,11 @@ class _InfoRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(name,
-                  style: TextStyle(color: c.textPrimary, fontSize: 13)),
+                  style: TextStyle(color: c.textPrimary, fontSize: 13.5)),
               Text(detail,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: c.textMuted,
-                      fontFamily: AppTokens.fontMono,
-                      fontSize: 12)),
+                  style: scMono(size: 12, color: c.textMuted)),
             ],
           ),
         ),
@@ -326,29 +272,31 @@ class _InfoRow extends StatelessWidget {
 }
 
 class _ProcessCard extends StatelessWidget {
-  const _ProcessCard(
-      {required this.sup, required this.ports, required this.cfg});
+  const _ProcessCard({
+    required this.sup,
+    required this.ports,
+    required this.cfg,
+    required this.onRestart,
+    required this.onStop,
+  });
   final DaemonSupervisor sup;
   final List<PortStatus> ports;
   final AppConfig cfg;
+  final VoidCallback onRestart;
+  final VoidCallback onStop;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final (color, label) = switch (sup.phase) {
-      DaemonPhase.running => (
-          AppTokens.success,
-          context.tr('Running (supervised)')
-        ),
-      DaemonPhase.adopted => (
-          AppTokens.success,
-          context.tr('Running (adopted)')
-        ),
-      DaemonPhase.external => (AppTokens.cyan, context.tr('External (web)')),
-      DaemonPhase.starting => (AppTokens.warning, context.tr('Starting…')),
-      DaemonPhase.crashed => (AppTokens.danger, context.tr('Crashed')),
-      DaemonPhase.idle => (c.textMuted, context.tr('Idle')),
+    final (tone, label) = switch (sup.phase) {
+      DaemonPhase.running => (ScTone.ok, context.tr('Running (supervised)')),
+      DaemonPhase.adopted => (ScTone.ok, context.tr('Running (adopted)')),
+      DaemonPhase.external => (ScTone.cyan, context.tr('External (web)')),
+      DaemonPhase.starting => (ScTone.warning, context.tr('Starting…')),
+      DaemonPhase.crashed => (ScTone.danger, context.tr('Crashed')),
+      DaemonPhase.idle => (ScTone.neutral, context.tr('Idle')),
     };
+    final color = tone == ScTone.neutral ? c.textMuted : tone.fg(c);
     final detail = [
       if (sup.lastError != null) sup.lastError!,
       if (sup.startedAt != null)
@@ -367,34 +315,51 @@ class _ProcessCard extends StatelessWidget {
 
     Color portColor(int port) {
       final ps = ports.where((p) => p.port == port);
-      return ps.isNotEmpty && !ps.first.free ? AppTokens.success : c.textMuted;
+      return ps.isNotEmpty && !ps.first.free ? c.success : c.textMuted;
     }
 
-    return _DiagCard(
+    final rows = [
+      _InfoRow(
+        color: color,
+        name: context.tr('Daemon'),
+        detail: detail.isEmpty ? label : detail,
+      ),
+      _InfoRow(
+        color: portColor(cfg.wsPort),
+        name: context.tr('Gateway'),
+        detail: portDetail(cfg.wsPort),
+      ),
+      _InfoRow(
+        color: portColor(cfg.uiPort),
+        name: context.tr('Web UI'),
+        detail: portDetail(cfg.uiPort),
+      ),
+    ];
+    return ScCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
             _CardTitle(context.tr('Process')),
             const SizedBox(width: AppTokens.s8),
-            Flexible(child: _Pill(label, color)),
+            Flexible(child: ScPill(label, tone: tone)),
+            const Spacer(),
+            ScButton(
+                label: context.tr('Restart daemon'),
+                size: ScButtonSize.sm,
+                onPressed: onRestart),
+            const SizedBox(width: AppTokens.s8),
+            ScButton(
+                label: context.tr('Stop'),
+                size: ScButtonSize.sm,
+                variant: ScButtonVariant.danger,
+                onPressed: onStop),
           ]),
           const SizedBox(height: AppTokens.s8),
-          _InfoRow(
-            color: color,
-            name: context.tr('Daemon'),
-            detail: detail.isEmpty ? label : detail,
-          ),
-          _InfoRow(
-            color: portColor(cfg.wsPort),
-            name: context.tr('Gateway'),
-            detail: portDetail(cfg.wsPort),
-          ),
-          _InfoRow(
-            color: portColor(cfg.uiPort),
-            name: context.tr('Web UI'),
-            detail: portDetail(cfg.uiPort),
-          ),
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: c.border),
+            rows[i],
+          ],
         ],
       ),
     );
@@ -402,17 +367,25 @@ class _ProcessCard extends StatelessWidget {
 }
 
 class _PortsCard extends StatelessWidget {
-  const _PortsCard({required this.ports, required this.onKill});
+  const _PortsCard(
+      {required this.ports, required this.onKill, required this.onRefresh});
   final List<PortStatus> ports;
   final void Function(int port) onKill;
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
-    return _DiagCard(
+    return ScCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _CardTitle(context.tr('Ports')),
+          Row(children: [
+            Expanded(child: _CardTitle(context.tr('Ports'))),
+            ScButton(
+                label: context.tr('Refresh'),
+                size: ScButtonSize.sm,
+                onPressed: onRefresh),
+          ]),
           const SizedBox(height: AppTokens.s12),
           Wrap(
             spacing: AppTokens.s8,
@@ -435,97 +408,21 @@ class _PortChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.s12,
-        vertical: AppTokens.s8,
-      ),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            status.free ? Icons.circle_outlined : Icons.circle,
-            size: 10,
-            color: status.free ? c.textMuted : AppTokens.success,
+    final label = status.free
+        ? '${status.port} ${context.tr('free')}'
+        : '${status.port} ${status.process ?? 'pid'} ${status.pid}';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ScPill(label, tone: status.free ? ScTone.neutral : ScTone.ok, mono: true),
+        if (!status.free) ...[
+          const SizedBox(width: AppTokens.s4),
+          InkWell(
+            onTap: onKill,
+            child: Icon(Icons.close, size: 14, color: context.colors.danger),
           ),
-          const SizedBox(width: AppTokens.s8),
-          Text(
-            ':${status.port}',
-            style: TextStyle(
-              color: c.textPrimary,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(width: AppTokens.s8),
-          Text(
-            status.free
-                ? context.tr('free')
-                : '${status.process ?? 'pid'} ${status.pid}',
-            style: TextStyle(color: c.textMuted, fontSize: 12),
-          ),
-          if (!status.free) ...[
-            const SizedBox(width: AppTokens.s8),
-            InkWell(
-              onTap: onKill,
-              child: const Icon(Icons.close, size: 14, color: AppTokens.danger),
-            ),
-          ],
         ],
-      ),
-    );
-  }
-}
-
-class _LogView extends StatelessWidget {
-  const _LogView({required this.logs});
-  final List<String> logs;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.sidebar,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
-      child: logs.isEmpty
-          ? Center(
-              child: Text(context.tr('No logs yet'),
-                  style: TextStyle(color: c.textMuted, fontSize: 12)),
-            )
-          // SelectionArea makes the descendant log lines drag-selectable across
-          // lines with native Cmd/Ctrl+C copy (built ListView children only).
-          : SelectionArea(
-              child: ListView.builder(
-                reverse: true,
-                itemCount: logs.length,
-                itemBuilder: (_, i) {
-                  final line = logs[logs.length - 1 - i];
-                  return Text(
-                    line,
-                    style: TextStyle(
-                      color: switch (logLevelOf(line)) {
-                        LogLevel.error => AppTokens.danger,
-                        LogLevel.warn => AppTokens.warning,
-                        LogLevel.all => c.textSecondary,
-                      },
-                      fontFamily: AppTokens.fontMono,
-                      fontSize: 12,
-                      height: 1.45,
-                    ),
-                  );
-                },
-              ),
-            ),
+      ],
     );
   }
 }

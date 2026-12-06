@@ -8,6 +8,7 @@ import '../../core/daemon/port_tools.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import '../settings/runtime_models.dart';
 import '../usage/usage_screen.dart';
 
@@ -75,9 +76,7 @@ class StatusOverview extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: gap),
-          pair(const _PortsCard(), const _VersionsCard()),
-          const SizedBox(height: gap),
-          const _LogCard(),
+          pair(const _PortsVersionsCard(), const _LogCard()),
         ],
       );
     });
@@ -86,117 +85,65 @@ class StatusOverview extends ConsumerWidget {
 
 // ── shared bits ────────────────────────────────────────────────────────────
 
-class _Card extends StatelessWidget {
-  const _Card({required this.title, required this.child});
-  final String title;
-  final Widget child;
+/// Stat card fed by an async value: a failed call reads "—" with a muted
+/// "Could not load", a value not there yet just "—".
+Widget _statFor<T>(BuildContext context, String label, AsyncValue<T> async,
+    ScStatCard Function(T data) build) {
+  if (async.hasError) {
+    return ScStatCard(
+        label: label, value: _none, caption: context.tr('Could not load'));
+  }
+  final data = async.valueOrNull;
+  if (data == null) return ScStatCard(label: label, value: _none, caption: ' ');
+  return build(data);
+}
+
+Widget _heading(BuildContext context, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: AppTokens.s8),
+      child: Text(text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              color: context.colors.textPrimary,
+              fontSize: 15,
+              fontWeight: FontWeight.w600)),
+    );
+
+/// One line of the detail cards: label, then a mono value and an optional pill
+/// at the right, divided from the next by a hairline.
+class _Line extends StatelessWidget {
+  const _Line(this.k, this.v, {this.pill, this.last = false});
+  final String k;
+  final String v;
+  final Widget? pill;
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppTokens.s16),
+      constraints: const BoxConstraints(minHeight: 44),
       decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: c.textSecondary, fontSize: 12)),
-          const SizedBox(height: AppTokens.s8),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.value, this.sub});
-  final String value;
-  final String? sub;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                color: c.textPrimary, fontSize: 24, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 2),
-        Text(sub ?? ' ',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: c.textMuted, fontSize: 12)),
-      ],
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill(this.label, this.color);
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.15),
-          border: Border.all(color: color.withValues(alpha: 0.5)),
-          borderRadius: BorderRadius.circular(AppTokens.rMd),
-        ),
-        child: Text(label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: color, fontSize: 11)),
-      );
-}
-
-class _KV extends StatelessWidget {
-  const _KV(this.k, this.v, {this.trailing});
-  final String k;
-  final String v;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+          border: last ? null : Border(bottom: BorderSide(color: c.border))),
       child: Row(
         children: [
           Expanded(
-            flex: 2,
             child: Text(k,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: c.textSecondary, fontSize: 13)),
+                style: TextStyle(color: c.textPrimary, fontSize: 13.5)),
           ),
-          Expanded(
-            flex: 3,
-            child: Text(v,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 13,
-                    fontFamily: AppTokens.fontMono)),
-          ),
-          if (trailing != null) ...[
+          if (v.isNotEmpty) ...[
             const SizedBox(width: AppTokens.s8),
-            trailing!,
+            Flexible(
+              flex: 0,
+              child: Text(v,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: scMono(size: 12.5, color: c.textPrimary)),
+            ),
           ],
+          if (pill != null) ...[const SizedBox(width: AppTokens.s8), pill!],
         ],
       ),
     );
@@ -208,18 +155,6 @@ Widget _muted(BuildContext context, String text) => Text(text,
     overflow: TextOverflow.ellipsis,
     style: TextStyle(color: context.colors.textMuted, fontSize: 12));
 
-/// Shared shape for a stat card fed by an async value.
-Widget _statFor<T>(BuildContext context, AsyncValue<T> async,
-    Widget Function(T data) build) {
-  if (async.hasError) {
-    return _Stat(
-        value: _none, sub: context.tr('Could not load'));
-  }
-  final data = async.valueOrNull;
-  if (data == null) return const _Stat(value: _none);
-  return build(data);
-}
-
 // ── stat cards ─────────────────────────────────────────────────────────────
 
 class _TokensCard extends ConsumerWidget {
@@ -228,20 +163,19 @@ class _TokensCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(usageOverviewProvider);
-    return _Card(
-      title: context.tr('Tokens today'),
-      child: _statFor(context, async, (m) {
-        final t = m['today'];
-        if (t == null) return const _Stat(value: _none);
-        return _Stat(
-          value: _fmtTokens(t.totalIn + t.outputTokens),
-          sub: context.trArgs('{n} in · {m} out', {
-            'n': _fmtTokens(t.totalIn),
-            'm': _fmtTokens(t.outputTokens),
-          }),
-        );
-      }),
-    );
+    final label = context.tr('Tokens today');
+    return _statFor(context, label, async, (m) {
+      final t = m['today'];
+      if (t == null) return ScStatCard(label: label, value: _none, caption: ' ');
+      return ScStatCard(
+        label: label,
+        value: _fmtTokens(t.totalIn + t.outputTokens),
+        caption: context.trArgs('{n} in · {m} out', {
+          'n': _fmtTokens(t.totalIn),
+          'm': _fmtTokens(t.outputTokens),
+        }),
+      );
+    });
   }
 }
 
@@ -251,23 +185,23 @@ class _CostCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(usageDailyProvider);
-    return _Card(
-      title: context.tr('Cost (30 days)'),
-      child: _statFor(context, async, (rows) {
-        if (rows.isEmpty) return const _Stat(value: _none);
-        double cost = 0;
-        num unpriced = 0;
-        for (final r in rows) {
-          cost += (r['estCostUsd'] as num?)?.toDouble() ?? 0;
-          unpriced += (r['unpricedTokens'] as num?) ?? 0;
-        }
-        // Same rule as the Usage page: never fake $0 when volume is unpriced.
-        final label = (cost == 0 && unpriced > 0)
-            ? 'n/a'
-            : '\$${cost.toStringAsFixed(cost >= 10 ? 2 : 3)}';
-        return _Stat(value: label);
-      }),
-    );
+    final label = context.tr('Cost (30 days)');
+    return _statFor(context, label, async, (rows) {
+      if (rows.isEmpty) {
+        return ScStatCard(label: label, value: _none, caption: ' ');
+      }
+      double cost = 0;
+      num unpriced = 0;
+      for (final r in rows) {
+        cost += (r['estCostUsd'] as num?)?.toDouble() ?? 0;
+        unpriced += (r['unpricedTokens'] as num?) ?? 0;
+      }
+      // Same rule as the Usage page: never fake $0 when volume is unpriced.
+      final v = (cost == 0 && unpriced > 0)
+          ? 'n/a'
+          : '\$${cost.toStringAsFixed(cost >= 10 ? 2 : 3)}';
+      return ScStatCard(label: label, value: v, caption: ' ');
+    });
   }
 }
 
@@ -277,17 +211,16 @@ class _RuntimesCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(runtimesProvider);
-    return _Card(
-      title: context.tr('Local runtimes'),
-      child: _statFor(context, async, (s) {
-        final selected = s.slots.where((x) => x.selected != null).length;
-        return _Stat(
-          value: '${s.installed.length}',
-          sub: context.trArgs('{n} installed · {m} selected',
-              {'n': s.installed.length, 'm': selected}),
-        );
-      }),
-    );
+    final label = context.tr('Local runtimes');
+    return _statFor(context, label, async, (s) {
+      final selected = s.slots.where((x) => x.selected != null).length;
+      return ScStatCard(
+        label: label,
+        value: '${s.installed.length}',
+        caption: context.trArgs('{n} installed · {m} selected',
+            {'n': s.installed.length, 'm': selected}),
+      );
+    });
   }
 }
 
@@ -298,76 +231,79 @@ class _DaemonCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final up = ref.watch(daemonSupervisorProvider.select((s) => s.isUp));
     final core = ref.watch(runningCoreProvider);
-    final Widget body;
+    final label = context.tr('Daemon');
     if (!up) {
-      body = _Stat(
-          value: _none, sub: context.tr('Daemon is not running'));
-    } else {
-      final b = core.valueOrNull;
-      body = _Stat(
-        value: b?.version ?? _none,
-        sub: b?.gitHash == null
-            ? null
-            : (b!.gitHash!.length > 8 ? b.gitHash!.substring(0, 8) : b.gitHash),
-      );
+      return ScStatCard(
+          label: label,
+          value: _none,
+          caption: context.tr('Daemon is not running'));
     }
-    return _Card(title: context.tr('Daemon'), child: body);
+    final b = core.valueOrNull;
+    return ScStatCard(
+      label: label,
+      value: b?.version ?? _none,
+      caption: b?.gitHash == null
+          ? ' '
+          : (b!.gitHash!.length > 8 ? b.gitHash!.substring(0, 8) : b.gitHash),
+    );
   }
 }
 
 // ── detail cards ───────────────────────────────────────────────────────────
 
-class _PortsCard extends ConsumerWidget {
-  const _PortsCard();
+/// Ports, then versions, in one card.
+class _PortsVersionsCard extends ConsumerWidget {
+  const _PortsVersionsCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(statusOverviewPortsProvider);
-    final Widget body;
-    if (async.hasError) {
-      body = _muted(context, context.tr('Could not load'));
-    } else if (async.valueOrNull == null) {
-      body = _KV(context.tr('UI port'), _none);
-    } else {
-      body = Column(children: [
-        for (final (label, ps) in async.value!)
-          _KV(
-            '${context.tr(label)} :${ps.port}',
-            ps.free
-                ? context.tr('free')
-                : (ps.pid == null
-                    ? context.tr('In use')
-                    : '${ps.process ?? 'pid'} ${ps.pid}'),
-            trailing: Icon(ps.free ? Icons.circle_outlined : Icons.circle,
-                size: 10,
-                color: ps.free ? context.colors.textMuted : AppTokens.success),
-          ),
-      ]);
-    }
-    return _Card(title: context.tr('Ports'), child: body);
-  }
-}
-
-class _VersionsCard extends ConsumerWidget {
-  const _VersionsCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
     final up = ref.watch(daemonSupervisorProvider.select((s) => s.isUp));
     final core = ref.watch(runningCoreProvider).valueOrNull;
     final mismatch = ref.watch(coreMismatchProvider);
+    final Widget ports;
+    if (async.hasError) {
+      ports = _muted(context, context.tr('Could not load'));
+    } else if (async.valueOrNull == null) {
+      ports = _Line(context.tr('UI port'), _none, last: true);
+    } else {
+      final rows = async.value!;
+      ports = Column(children: [
+        for (var i = 0; i < rows.length; i++)
+          _Line(
+            '${context.tr(rows[i].$1)} :${rows[i].$2.port}',
+            '',
+            last: i == rows.length - 1,
+            pill: rows[i].$2.free
+                ? ScPill(context.tr('free'))
+                : ScPill(
+                    rows[i].$2.pid == null
+                        ? context.tr('In use')
+                        : '${rows[i].$2.process ?? 'pid'} ${rows[i].$2.pid}',
+                    tone: ScTone.ok,
+                    mono: true),
+          ),
+      ]);
+    }
     final Widget? pill = (!up || core == null)
         ? null
         : mismatch == null
-            ? _Pill(context.tr('Same build'), AppTokens.success)
-            : _Pill(context.tr('Different build'), AppTokens.warning);
-    return _Card(
-      title: context.tr('Versions'),
-      child: Column(children: [
-        _KV(context.tr('Desktop app'), kAppVersion),
-        _KV(context.tr('Core daemon'), up ? (core?.label ?? _none) : _none,
-            trailing: pill),
-      ]),
+            ? ScPill(context.tr('Same build'), tone: ScTone.ok, mono: true)
+            : ScPill(context.tr('Different build'),
+                tone: ScTone.warning, mono: true);
+    return ScCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _heading(context, context.tr('Ports')),
+          ports,
+          const SizedBox(height: AppTokens.s16),
+          _heading(context, context.tr('Versions')),
+          _Line(context.tr('Desktop app'), kAppVersion),
+          _Line(context.tr('Core daemon'), up ? (core?.label ?? _none) : _none,
+              pill: pill, last: true),
+        ],
+      ),
     );
   }
 }
@@ -377,29 +313,19 @@ class _LogCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final logs = ref.watch(daemonSupervisorProvider.select((s) => s.logs));
     final tail = logs.length > 8 ? logs.sublist(logs.length - 8) : logs;
-    return _Card(
-      title: context.tr('Recent log'),
-      child: tail.isEmpty
-          ? _muted(context, context.tr('No logs yet'))
-          : SelectionArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final l in tail)
-                    Text(l,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: c.textSecondary,
-                            fontFamily: AppTokens.fontMono,
-                            fontSize: 12,
-                            height: 1.45)),
-                ],
-              ),
-            ),
+    return ScCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _heading(context, context.tr('Recent log')),
+          if (tail.isEmpty)
+            _muted(context, context.tr('No logs yet'))
+          else
+            ScLogView(text: tail.join('\n')),
+        ],
+      ),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -178,7 +179,7 @@ void main() {
     expect(find.textContaining('Not found on any connected MCP server'),
         findsOneWidget);
     // The check is advisory — the alias still saves.
-    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.tap(find.widgetWithText(ScButton, 'Add'));
     await tester.pumpAndSettle();
     expect(
       api.calls.single,
@@ -273,7 +274,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Bash'), findsOneWidget);
     expect(find.text('PreToolUse'), findsOneWidget);
-    expect(find.text('\$ guard.sh'), findsOneWidget);
+    expect(find.text('guard.sh'), findsOneWidget);
     expect(find.byTooltip('Edit'), findsOneWidget);
   });
 }

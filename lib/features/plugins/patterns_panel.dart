@@ -23,6 +23,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/ui/ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
@@ -231,9 +232,7 @@ Future<bool> _confirm(BuildContext context, String title, String body) async {
         TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(ctx.tr('Cancel'))),
-        FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(ctx.tr('Confirm'))),
+        ScButton(label: ctx.tr('Confirm'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
       ],
     ),
   );
@@ -296,7 +295,7 @@ class _SourceChip extends StatelessWidget {
               Text('git', style: TextStyle(color: c.textMuted, fontSize: 10)),
             ],
             const SizedBox(width: AppTokens.s6),
-            _Chip(label: '$count'),
+            ScPill('$count'),
             if (error != null) ...[
               const SizedBox(width: AppTokens.s4),
               Tooltip(
@@ -354,9 +353,9 @@ class _CatalogCard extends StatelessWidget {
                   style: TextStyle(
                       color: c.textPrimary, fontWeight: FontWeight.w600)),
             ),
-            _Chip(label: entry.isBundled ? context.tr('bundled') : 'git'),
+            ScPill(entry.isBundled ? context.tr('bundled') : 'git'),
             const SizedBox(width: AppTokens.s4),
-            _Chip(label: '${entry.count}'),
+            ScPill('${entry.count}'),
           ]),
           const SizedBox(height: AppTokens.s6),
           Text(entry.description,
@@ -388,11 +387,7 @@ class _CatalogCard extends StatelessWidget {
           ]),
           const SizedBox(height: AppTokens.s8),
           if (entry.installed)
-            OutlinedButton.icon(
-              onPressed: null,
-              icon: const Icon(Icons.check_circle_outline, size: 15),
-              label: Text(context.tr('Installed')),
-            )
+            ScButton(label: context.tr('Installed'), icon: Icons.check_circle_outline, onPressed: null)
           else
             FilledButton.icon(
               onPressed: (disabled && !busy) ? null : onInstall,
@@ -457,7 +452,7 @@ class _PatternsPanelState extends ConsumerState<PatternsPanel> {
             _header(context, data),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.all(AppTokens.s16),
+                padding: const EdgeInsets.fromLTRB(28, 16, 28, 28),
                 children: [
                   // Màn hình rỗng phải trả lời "cài cái gì", không phải báo "0 pattern".
                   if (data.patterns.isEmpty && data.catalog.isNotEmpty) ...[
@@ -475,64 +470,28 @@ class _PatternsPanelState extends ConsumerState<PatternsPanel> {
   }
 
   Widget _header(BuildContext context, PatternsView data) {
-    final c = context.colors;
     return ExtTabHeader(
       title: context.tr('Patterns'),
       purpose: context.tr(
           'A named prompt for one text transform: text in, text out, one model call, no tools. Agents reach them through pattern_run.'),
-      search: SizedBox(
+      search: ScSearchField(
         width: 230,
-        height: 30,
-        child: TextField(
-          style: TextStyle(fontSize: 12, color: c.textPrimary),
-          decoration: InputDecoration(
-            isDense: true,
-            prefixIcon: Icon(Icons.search, size: 14, color: c.textMuted),
-            prefixIconConstraints:
-                const BoxConstraints(minWidth: 28, minHeight: 14),
-            hintText: context.tr('Search name or description'),
-            hintStyle: TextStyle(fontSize: 12, color: c.textMuted),
-            contentPadding:
-                const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-            border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppTokens.rMd),
-                borderSide: BorderSide(color: c.border)),
-            enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppTokens.rMd),
-                borderSide: BorderSide(color: c.border)),
-          ),
-          onChanged: (v) => setState(() => _query = v),
-        ),
+        hint: context.tr('Search name or description'),
+        onChanged: (v) => setState(() => _query = v),
       ),
       chips: _sourceChips(context, data),
       actions: [
-        IconButton(
-          tooltip: context.tr('Reload'),
-          icon: const Icon(Icons.refresh, size: 18),
-          onPressed: () => ref.invalidate(patternsProvider),
-        ),
-        IconButton(
-          tooltip: context.tr('Import a .zip of pattern folders'),
-          icon: const Icon(Icons.inbox_outlined, size: 18),
-          onPressed: _importZip,
-        ),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.cloud_download_outlined, size: 16),
-          label: Text(context.tr('Add git source')),
-          onPressed: _addSource,
-        ),
-        FilledButton.icon(
-          icon: const Icon(Icons.add, size: 16),
-          label: Text(context.tr('New pattern')),
-          onPressed: _newPattern,
-        ),
+        ScButton.icon(icon: Icons.refresh, tooltip: context.tr('Reload'), onPressed: () => ref.invalidate(patternsProvider), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+        ScButton.icon(icon: Icons.inbox_outlined, tooltip: context.tr('Import a .zip of pattern folders'), onPressed: _importZip, variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+        ScButton(label: context.tr('Add git source'), icon: Icons.cloud_download_outlined, onPressed: _addSource),
+        ScButton(label: context.tr('New pattern'), icon: Icons.add, onPressed: _newPattern, variant: ScButtonVariant.primary),
       ],
     );
   }
 
   Widget _catalogCard(BuildContext context, PatternsView data) {
     final c = context.colors;
-    return _Card(
+    return _card(
       title: context.tr('Get started'),
       child: Wrap(
         spacing: AppTokens.s12,
@@ -565,7 +524,7 @@ class _PatternsPanelState extends ConsumerState<PatternsPanel> {
                         style: TextStyle(
                             color: c.textPrimary, fontWeight: FontWeight.w600)),
                   ),
-                  _Chip(label: context.tr('offline')),
+                  ScPill(context.tr('offline')),
                 ]),
                 const SizedBox(height: AppTokens.s6),
                 Text(
@@ -574,11 +533,7 @@ class _PatternsPanelState extends ConsumerState<PatternsPanel> {
                   style: TextStyle(color: c.textSecondary, fontSize: 12),
                 ),
                 const SizedBox(height: AppTokens.s8),
-                OutlinedButton.icon(
-                  onPressed: _importZip,
-                  icon: const Icon(Icons.inbox_outlined, size: 15),
-                  label: Text(context.tr('Choose a .zip')),
-                ),
+                ScButton(label: context.tr('Choose a .zip'), icon: Icons.inbox_outlined, onPressed: _importZip),
               ],
             ),
           ),
@@ -886,83 +841,63 @@ class _PatternTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Material(
-      color: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-        side: BorderSide(color: c.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.all(AppTokens.s12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                Expanded(
-                  child: Text(row.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: c.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          fontFamily: AppTokens.fontMono)),
-                ),
-                const SizedBox(width: AppTokens.s8),
-                ExtPill(row.source, AppTokens.brandAlt),
-              ]),
-              const SizedBox(height: AppTokens.s6),
-              SizedBox(
-                height: 48,
-                child: Text(row.description,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: c.textMuted, fontSize: 12, height: 1.35)),
-              ),
-              if (row.shadowedIn.isNotEmpty)
-                Tooltip(
-                  message: context.trArgs(
-                      'Also in: {others} — the copy in "{winner}" is the one used',
-                      {
-                        'others': row.shadowedIn.join(', '),
-                        'winner': row.source
-                      }),
-                  child: Text(
-                      context.trArgs('shadows {n} other source(s)',
-                          {'n': row.shadowedIn.length}),
-                      style: TextStyle(color: c.textMuted, fontSize: 11)),
-                ),
-              const SizedBox(height: AppTokens.s4),
-              Row(children: [
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact),
-                  onPressed: onOpen,
-                  child: Text(context.tr('Run')),
-                ),
-                const Spacer(),
-                if (onDelete == null)
-                  Tooltip(
-                    message: context.tr(
-                        'Git source — to change it, save your own copy under the same name; it takes priority'),
-                    child:
-                        Icon(Icons.lock_outline, size: 16, color: c.textMuted),
-                  )
-                else
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.delete_outline, size: 16),
-                    color: Colors.red.shade400,
-                    onPressed: onDelete,
-                  ),
-              ]),
-            ],
+    return ScCard(
+      onTap: onOpen,
+      padding: const EdgeInsets.all(AppTokens.s12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Expanded(
+              child: Text(row.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: scMono(
+                      size: 12.5, color: c.textPrimary, weight: FontWeight.w600)),
+            ),
+            const SizedBox(width: AppTokens.s8),
+            ExtPill(row.source, AppTokens.brandAlt),
+          ]),
+          const SizedBox(height: AppTokens.s6),
+          SizedBox(
+            height: 48,
+            child: Text(row.description,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: c.textSecondary, fontSize: 12, height: 1.35)),
           ),
-        ),
+          if (row.shadowedIn.isNotEmpty)
+            Tooltip(
+              message: context.trArgs(
+                  'Also in: {others} — the copy in "{winner}" is the one used',
+                  {'others': row.shadowedIn.join(', '), 'winner': row.source}),
+              child: Text(
+                  context.trArgs('shadows {n} other source(s)',
+                      {'n': row.shadowedIn.length}),
+                  style: TextStyle(color: c.textMuted, fontSize: 11)),
+            ),
+          const SizedBox(height: AppTokens.s4),
+          Row(children: [
+            ScButton(
+                label: context.tr('Run'),
+                size: ScButtonSize.sm,
+                onPressed: onOpen),
+            const Spacer(),
+            if (onDelete == null)
+              Tooltip(
+                message: context.tr(
+                    'Git source — to change it, save your own copy under the same name; it takes priority'),
+                child: Icon(Icons.lock_outline, size: 16, color: c.textMuted),
+              )
+            else
+              ScButton.icon(
+                  icon: Icons.delete_outline,
+                  variant: ScButtonVariant.danger,
+                  size: ScButtonSize.sm,
+                  onPressed: onDelete),
+          ]),
+        ],
       ),
     );
   }
@@ -1059,10 +994,8 @@ class _RunDialogState extends ConsumerState<_RunDialog> {
                           fontSize: 16,
                           fontWeight: FontWeight.w700)),
                 ),
-                _Chip(label: '${widget.files['source']}'),
-                IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context)),
+                ScPill('${widget.files['source']}'),
+                ScButton.icon(icon: Icons.close, onPressed: () => Navigator.pop(context), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
               ]),
               const SizedBox(height: AppTokens.s12),
               Expanded(
@@ -1136,19 +1069,11 @@ class _RunDialogState extends ConsumerState<_RunDialog> {
                                 setState(() => _language = v ?? 'auto'),
                           ),
                         ),
-                        FilledButton.icon(
-                          icon: const Icon(Icons.play_arrow, size: 16),
-                          label: Text(context.tr('Run')),
-                          onPressed: _busy ? null : () => _run(dryRun: false),
-                        ),
+                        ScButton(label: context.tr('Run'), icon: Icons.play_arrow, onPressed: _busy ? null : () => _run(dryRun: false), variant: ScButtonVariant.primary),
                         Tooltip(
                           message: context.tr(
                               'Assemble the prompt only — costs no model call'),
-                          child: OutlinedButton.icon(
-                            icon: const Icon(Icons.science_outlined, size: 16),
-                            label: Text(context.tr('Preview prompt')),
-                            onPressed: _busy ? null : () => _run(dryRun: true),
-                          ),
+                          child: ScButton(label: context.tr('Preview prompt'), icon: Icons.science_outlined, onPressed: _busy ? null : () => _run(dryRun: true)),
                         ),
                         if (_busy)
                           const SizedBox(
@@ -1435,9 +1360,7 @@ class _NewPatternDialogState extends ConsumerState<_NewPatternDialog> {
         TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context, false),
             child: Text(context.tr('Cancel'))),
-        FilledButton(
-            onPressed: _busy ? null : _submit,
-            child: Text(context.tr('Save'))),
+        ScButton(label: context.tr('Save'), onPressed: _busy ? null : _submit, variant: ScButtonVariant.primary),
       ],
     );
   }
@@ -1445,56 +1368,20 @@ class _NewPatternDialogState extends ConsumerState<_NewPatternDialog> {
 
 // ── Vụn ─────────────────────────────────────────────────────────────────────
 
-class _Card extends StatelessWidget {
-  const _Card({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Expanded(
-              child: Text(title,
-                  style: TextStyle(
-                      color: c.textPrimary, fontWeight: FontWeight.w600)),
-            ),
-          ]),
-          const SizedBox(height: AppTokens.s12),
-          child,
-        ],
+/// A titled card: the kit card with a heading.
+Widget _card({required String title, required Widget child}) => Builder(
+      builder: (context) => ScCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title,
+                style: TextStyle(
+                    color: context.colors.textPrimary,
+                    fontWeight: FontWeight.w600)),
+            const SizedBox(height: AppTokens.s12),
+            child,
+          ],
+        ),
       ),
     );
-  }
-}
 
-class _Chip extends StatelessWidget {
-  const _Chip({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s6, vertical: AppTokens.s2),
-      decoration: BoxDecoration(
-        color: c.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppTokens.rSm),
-        border: Border.all(color: c.border),
-      ),
-      child: Text(label, style: TextStyle(color: c.textSecondary, fontSize: 11)),
-    );
-  }
-}

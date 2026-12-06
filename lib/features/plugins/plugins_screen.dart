@@ -416,41 +416,32 @@ bool _matchesQuery(String query, List<String?> fields) {
 }
 
 /// Compact search box used by the Skills / Subagents / MCP tab headers.
-class _TabSearchField extends ConsumerWidget {
+class _TabSearchField extends ConsumerStatefulWidget {
   const _TabSearchField({required this.provider, required this.hint});
   final StateProvider<String> provider;
   final String hint;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    final value = ref.watch(provider);
-    return SizedBox(
-      width: 230,
-      height: 30,
-      child: TextFormField(
-        initialValue: value,
-        onChanged: (v) => ref.read(provider.notifier).state = v,
-        style: TextStyle(fontSize: 12, color: c.textPrimary),
-        decoration: InputDecoration(
-          isDense: true,
-          prefixIcon: Icon(Icons.search, size: 14, color: c.textMuted),
-          prefixIconConstraints:
-              const BoxConstraints(minWidth: 28, minHeight: 14),
-          hintText: hint,
-          hintStyle: TextStyle(fontSize: 12, color: c.textMuted),
-          contentPadding:
-              const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-          border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppTokens.rMd),
-              borderSide: BorderSide(color: c.border)),
-          enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppTokens.rMd),
-              borderSide: BorderSide(color: c.border)),
-        ),
-      ),
-    );
+  ConsumerState<_TabSearchField> createState() => _TabSearchFieldState();
+}
+
+class _TabSearchFieldState extends ConsumerState<_TabSearchField> {
+  late final _controller =
+      TextEditingController(text: ref.read(widget.provider));
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => ScSearchField(
+        controller: _controller,
+        hint: widget.hint,
+        width: 230,
+        onChanged: (v) => ref.read(widget.provider.notifier).state = v,
+      );
 }
 
 // ── Screen ──────────────────────────────────────────────────────────────────
@@ -463,40 +454,46 @@ class PluginsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final section = ref.watch(pluginsSectionProvider);
+    // Counts show once their list is loaded; a section with none shows no count.
+    final counts = <String, int?>{
+      'skills': ref.watch(skillsProvider).valueOrNull?.length,
+      'subagents': ref.watch(subagentsProvider).valueOrNull?.length,
+      'mcp': ref.watch(mcpServersProvider).valueOrNull?.length,
+      'hooks': ref.watch(hooksProvider).whenOrNull(
+          data: (h) => _hookEvents.fold<int>(
+              0, (n, e) => n + ((h[e] as List?)?.length ?? 0))),
+      'kits': ref.watch(kitsProvider).valueOrNull?.length,
+    };
     return Row(
       children: [
         SizedBox(
-          width: 220,
+          width: 264,
           child: Container(
             color: c.sidebar,
             child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: AppTokens.s12),
+              padding: const EdgeInsets.fromLTRB(
+                  AppTokens.s8, AppTokens.s16, AppTokens.s8, AppTokens.s12),
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(AppTokens.s16,
-                      AppTokens.s8, AppTokens.s16, AppTokens.s12),
+                  padding: const EdgeInsets.fromLTRB(
+                      AppTokens.s12, 0, AppTokens.s12, AppTokens.s12),
                   child: Text(context.tr('Extensions'),
                       style: TextStyle(
                           color: c.textPrimary,
-                          fontSize: 16,
+                          fontSize: 18,
                           fontWeight: FontWeight.w700)),
                 ),
                 for (final (heading, items) in _pluginsGroups) ...[
                   if (heading != null)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(AppTokens.s16,
-                          AppTokens.s12, AppTokens.s16, AppTokens.s4),
-                      child: Text(context.tr(heading).toUpperCase(),
-                          style: TextStyle(
-                              color: c.textMuted,
-                              fontSize: 10.5,
-                              letterSpacing: 0.6,
-                              fontWeight: FontWeight.w600)),
+                      padding: const EdgeInsets.fromLTRB(AppTokens.s12,
+                          AppTokens.s16, AppTokens.s12, AppTokens.s4),
+                      child: ScSectionLabel(context.tr(heading)),
                     ),
-                  for (final (key, label, icon) in items)
+                  for (final (key, label, _) in items)
                     _NavItem(
-                      icon: icon,
                       label: context.tr(label),
+                      count: counts[key],
                       active: section == key,
                       onTap: () =>
                           ref.read(pluginsSectionProvider.notifier).state = key,
@@ -842,11 +839,7 @@ class _CodeTab extends StatelessWidget {
                   letterSpacing: 0.5)),
           const Spacer(),
           Consumer(builder: (context, ref, _) {
-            return IconButton(
-              tooltip: context.tr('Reload'),
-              icon: const Icon(Icons.refresh, size: 16),
-              onPressed: () => ref.invalidate(codeArtifactsProvider),
-            );
+            return ScButton.icon(icon: Icons.refresh, tooltip: context.tr('Reload'), onPressed: () => ref.invalidate(codeArtifactsProvider), variant: ScButtonVariant.ghost, size: ScButtonSize.sm);
           }),
         ]),
         const SizedBox(height: AppTokens.s8),
@@ -1019,9 +1012,7 @@ class _JsReplState extends ConsumerState<_JsRepl> {
           TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: Text(context.tr('Cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, ctrl.text),
-              child: Text(context.tr('Save'))),
+          ScButton(label: context.tr('Save'), onPressed: () => Navigator.pop(ctx, ctrl.text), variant: ScButtonVariant.primary),
         ],
       ),
     );
@@ -1281,7 +1272,7 @@ class _ArtifactsSectionState extends ConsumerState<_ArtifactsSection> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(children: [
-                      _MiniTag(_langLabel(a.language), AppTokens.brandAlt),
+                      ScPill.colored(_langLabel(a.language), AppTokens.brandAlt),
                       const SizedBox(width: AppTokens.s8),
                       Expanded(
                         child: Text(a.name,
@@ -1291,13 +1282,9 @@ class _ArtifactsSectionState extends ConsumerState<_ArtifactsSection> {
                                 color: c.textPrimary,
                                 fontWeight: FontWeight.w600)),
                       ),
-                      IconButton(
-                        tooltip: context.tr('Load into editor'),
-                        icon: const Icon(Icons.input, size: 16),
-                        onPressed: () => ref
+                      ScButton.icon(icon: Icons.input, tooltip: context.tr('Load into editor'), onPressed: () => ref
                             .read(codeLoadRequestProvider.notifier)
-                            .state = a,
-                      ),
+                            .state = a, variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
                       IconButton(
                         tooltip: context.tr('Run'),
                         icon: _busy == a.id
@@ -1309,12 +1296,7 @@ class _ArtifactsSectionState extends ConsumerState<_ArtifactsSection> {
                             : const Icon(Icons.play_arrow, size: 16),
                         onPressed: _busy == null ? () => _run(a) : null,
                       ),
-                      IconButton(
-                        tooltip: context.tr('Delete'),
-                        icon: const Icon(Icons.delete_outline,
-                            size: 16, color: AppTokens.danger),
-                        onPressed: () => _delete(a),
-                      ),
+                      ScButton.icon(icon: Icons.delete_outline, tooltip: context.tr('Delete'), onPressed: () => _delete(a), variant: ScButtonVariant.danger, size: ScButtonSize.sm),
                     ]),
                     if (a.description.isNotEmpty)
                       Padding(
@@ -1354,13 +1336,13 @@ class _ArtifactsSectionState extends ConsumerState<_ArtifactsSection> {
 
 class _NavItem extends StatelessWidget {
   const _NavItem({
-    required this.icon,
     required this.label,
     required this.active,
     required this.onTap,
+    this.count,
   });
-  final IconData icon;
   final String label;
+  final int? count;
   final bool active;
   final VoidCallback onTap;
 
@@ -1368,32 +1350,35 @@ class _NavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s8, vertical: 1),
-      child: InkWell(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Material(
+        color: active ? c.accentSoft : Colors.transparent,
         borderRadius: BorderRadius.circular(AppTokens.rMd),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.s12, vertical: AppTokens.s12),
-          decoration: BoxDecoration(
-            color: active ? c.accentSoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppTokens.rMd),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: 16, color: active ? c.accent : c.textMuted),
-              const SizedBox(width: AppTokens.s12),
-              // Flexible + ellipsis: long labels ("Marketplace") overflow the
-              // 220px rail by a few px otherwise.
-              Flexible(
-                child: Text(label,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: active ? c.accent : c.textPrimary,
-                        fontSize: 14,
-                        fontWeight: active ? FontWeight.w600 : FontWeight.w400)),
-              ),
-            ],
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: AppTokens.s12),
+            child: Row(
+              children: [
+                // Flexible + ellipsis: a long Vietnamese label must not push
+                // the count out of the rail.
+                Expanded(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: active ? c.accent : c.textPrimary,
+                          fontSize: 13.5,
+                          fontWeight:
+                              active ? FontWeight.w600 : FontWeight.w400)),
+                ),
+                if (count != null)
+                  Text('$count',
+                      style: TextStyle(color: c.textMuted, fontSize: 12)),
+              ],
+            ),
           ),
         ),
       ),
@@ -1429,17 +1414,9 @@ class _SubagentsTab extends ConsumerWidget {
                 ])
               : const [],
           actions: [
-            IconButton(
-              tooltip: context.tr('Reload'),
-              icon: const Icon(Icons.refresh, size: 18),
-              onPressed: () => ref.invalidate(subagentsProvider),
-            ),
-            FilledButton.icon(
-              onPressed: () => showDialog(
-                  context: context, builder: (_) => const _SubagentEditor()),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(context.tr('New subagent')),
-            ),
+            ScButton.icon(icon: Icons.refresh, tooltip: context.tr('Reload'), onPressed: () => ref.invalidate(subagentsProvider), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+            ScButton(label: context.tr('New subagent'), icon: Icons.add, onPressed: () => showDialog(
+                  context: context, builder: (_) => const _SubagentEditor()), variant: ScButtonVariant.primary),
           ],
         ),
         Expanded(
@@ -1464,7 +1441,7 @@ class _SubagentsTab extends ConsumerWidget {
                                   {'q': query}),
                           style: TextStyle(color: c.textMuted)))
                   : ListView(
-                      padding: const EdgeInsets.all(AppTokens.s16),
+                      padding: const EdgeInsets.fromLTRB(28, 16, 28, 28),
                       children: [
                         _TableCard(rows: [
                           for (final s in list)
@@ -1502,15 +1479,11 @@ class _SubagentRow extends StatelessWidget {
       ],
       status: s.enabled ? null : ExtPill(context.tr('off'), AppTokens.danger),
       actions: [
-        IconButton(
-          tooltip: 'README',
-          icon: const Icon(Icons.description_outlined, size: 16),
-          onPressed: () => showDialog(
+        ScButton.icon(icon: Icons.description_outlined, tooltip: 'README', onPressed: () => showDialog(
               context: context,
               builder: (_) => _ReadmeDialog(
-                  path: '/api/subagents/${s.name}/readme', title: s.name)),
-        ),
-        Switch(
+                  path: '/api/subagents/${s.name}/readme', title: s.name)), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+        _RowSwitch(
           value: s.enabled,
           onChanged: (v) async {
             await ref.read(apiClientProvider).post(
@@ -1544,14 +1517,25 @@ class ExtTabHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppTokens.s16, AppTokens.s16, AppTokens.s16, 0),
+      padding: const EdgeInsets.fromLTRB(28, 24, 28, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ScPageHeader(title: title, subtitle: purpose, actions: actions),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: ScPageHeader(title: title, subtitle: purpose)),
+              if (actions.isNotEmpty) ...[
+                const SizedBox(width: AppTokens.s12),
+                Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: AppTokens.s8,
+                    children: actions),
+              ],
+            ],
+          ),
           if (chips.isNotEmpty || search != null) ...[
-            const SizedBox(height: AppTokens.s12),
+            const SizedBox(height: AppTokens.s16),
             ScFilterBar(chips: chips, trailing: search),
           ],
         ],
@@ -1616,17 +1600,41 @@ class ExtPill extends StatelessWidget {
       ScPill.colored(label, color, mono: mono);
 }
 
-/// Rounded card holding table rows separated by hairlines.
+/// Table of [_TRow]s: the first column names the row, the second holds its
+/// pills, the third its status, the last its actions.
 class _TableCard extends StatelessWidget {
-  const _TableCard({required this.rows});
+  const _TableCard({required this.rows, this.first = 'Name', this.second = 'Details'});
   final List<Widget> rows;
+  final String first;
+  final String second;
   @override
-  Widget build(BuildContext context) => ScTableCard(rows: rows);
+  Widget build(BuildContext context) => ScTableCard(
+        minWidth: 640,
+        columns: [
+          ScTableColumn(context.tr(first), flex: 3),
+          ScTableColumn(context.tr(second), flex: 2),
+          const ScTableColumn('', width: 128),
+          const ScTableColumn('', width: 176),
+        ],
+        rows: rows,
+      );
+}
+
+/// The switch of a table row, at the size of the kit's buttons.
+class _RowSwitch extends StatelessWidget {
+  const _RowSwitch({required this.value, required this.onChanged});
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 42,
+        height: 26,
+        child: FittedBox(child: Switch(value: value, onChanged: onChanged)),
+      );
 }
 
 /// One table row: mono name + one-line description, pills, optional status
-/// pill, then the per-row actions at the right. Pills drop under the
-/// description when the row is narrow.
+/// pill, then the per-row actions at the right.
 class _TRow extends StatelessWidget {
   const _TRow({
     required this.name,
@@ -1635,6 +1643,7 @@ class _TRow extends StatelessWidget {
     this.status,
     this.actions = const [],
     this.onTap,
+    this.expanded,
   });
   final String name;
   final String description;
@@ -1642,85 +1651,54 @@ class _TRow extends StatelessWidget {
   final Widget? status;
   final List<Widget> actions;
   final VoidCallback? onTap;
+  final Widget? expanded;
+
+  _TRow withExpanded(Widget details) => _TRow(
+      name: name,
+      description: description,
+      pills: pills,
+      status: status,
+      actions: actions,
+      onTap: onTap,
+      expanded: details);
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= 680;
-      final pillWrap = Wrap(
-          spacing: AppTokens.s4, runSpacing: AppTokens.s4, children: pills);
-      final row = Padding(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.s12, vertical: AppTokens.s8),
-        child: Row(
+    return ScTableRow(
+      onTap: onTap,
+      expanded: expanded,
+      cells: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: c.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          fontFamily: AppTokens.fontMono)),
-                  const SizedBox(height: 2),
-                  Text(description,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: c.textMuted, fontSize: 12)),
-                  if (!wide && pills.isNotEmpty) ...[
-                    const SizedBox(height: AppTokens.s4),
-                    pillWrap,
-                  ],
-                ],
-              ),
-            ),
-            if (wide && pills.isNotEmpty) ...[
-              const SizedBox(width: AppTokens.s12),
-              Expanded(flex: 2, child: pillWrap),
-            ],
-            if (status != null) ...[
-              const SizedBox(width: AppTokens.s12),
-              if (wide)
-                SizedBox(
-                    width: 96,
-                    child: Align(
-                        alignment: Alignment.centerLeft, child: status))
-              else
-                status!,
-            ],
-            if (actions.isNotEmpty) ...[
-              const SizedBox(width: AppTokens.s8),
-              Row(mainAxisSize: MainAxisSize.min, children: actions),
-            ],
+            Text(name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: scMono(
+                    size: 12.5, color: c.textPrimary, weight: FontWeight.w600)),
+            const SizedBox(height: 2),
+            Text(description,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: c.textSecondary, fontSize: 12)),
           ],
         ),
-      );
-      return onTap == null ? row : InkWell(onTap: onTap, child: row);
-    });
-  }
-}
-
-class _MiniTag extends StatelessWidget {
-  const _MiniTag(this.label, this.color);
-  final String label;
-  final Color color;
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(AppTokens.rSm),
-      ),
-      child: Text(label,
-          style: TextStyle(
-              color: color, fontSize: 11, fontWeight: FontWeight.w600)),
+        Wrap(
+            spacing: AppTokens.s4,
+            runSpacing: AppTokens.s4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: pills),
+        status ?? const SizedBox.shrink(),
+        SizedBox(
+          width: double.infinity,
+          child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              mainAxisSize: MainAxisSize.max,
+              spacing: AppTokens.s4,
+              children: actions),
+        ),
+      ],
     );
   }
 }
@@ -1846,25 +1824,11 @@ You are a focused subagent. Describe the role and behavior here.
   }
 }
 
-/// Shared card chrome for list rows.
-class _Card extends StatelessWidget {
-  const _Card({required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.s8),
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
-      child: child,
+/// A list row card: the kit card with the spacing between rows.
+Widget _listCard({required Widget child}) => Padding(
+      padding: const EdgeInsets.only(bottom: AppTokens.s8),
+      child: ScCard(padding: const EdgeInsets.all(AppTokens.s12), child: child),
     );
-  }
-}
 
 // ── Skills ──────────────────────────────────────────────────────────────────
 final _skillsFilterProvider = StateProvider<String?>((_) => null);
@@ -1904,23 +1868,11 @@ class _SkillsTab extends ConsumerWidget {
                 ])
               : const [],
           actions: [
-            IconButton(
-              tooltip: context.tr('Reload'),
-              icon: const Icon(Icons.refresh, size: 18),
-              onPressed: () => ref.invalidate(skillsProvider),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => showDialog(
-                  context: context, builder: (_) => const _SkillCreateDialog()),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(context.tr('Create skill')),
-            ),
-            FilledButton.icon(
-              onPressed: () => showDialog(
-                  context: context, builder: (_) => const _ClawHubDialog()),
-              icon: const Icon(Icons.cloud_download_outlined, size: 16),
-              label: Text(context.tr('Install from ClawHub')),
-            ),
+            ScButton.icon(icon: Icons.refresh, tooltip: context.tr('Reload'), onPressed: () => ref.invalidate(skillsProvider), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+            ScButton(label: context.tr('Create skill'), icon: Icons.add, onPressed: () => showDialog(
+                  context: context, builder: (_) => const _SkillCreateDialog())),
+            ScButton(label: context.tr('Install from ClawHub'), icon: Icons.cloud_download_outlined, onPressed: () => showDialog(
+                  context: context, builder: (_) => const _ClawHubDialog()), variant: ScButtonVariant.primary),
           ],
         ),
         Expanded(child: _skillsList(context, ref, c, skills, sources)),
@@ -1957,9 +1909,9 @@ class _SkillsTab extends ConsumerWidget {
             ...list.where((s) => s.source == src),
         ]..sort((a, b) => rank[a.source]!.compareTo(rank[b.source]!));
         return ListView(
-          padding: const EdgeInsets.all(AppTokens.s16),
+          padding: const EdgeInsets.fromLTRB(28, 16, 28, 28),
           children: [
-            _TableCard(rows: [
+            _TableCard(first: 'Skill', second: 'Source', rows: [
               for (final s in sorted) _SkillRow(skill: s, ref: ref),
             ]),
           ],
@@ -2006,25 +1958,16 @@ class _SkillRow extends StatelessWidget {
       actions: [
         // A Space App's skills change with the app: they have no history here.
         if (!s.source.startsWith('app:'))
-          IconButton(
-            key: ValueKey('skill-history-${s.name}'),
-            tooltip: context.tr('History'),
-            icon: const Icon(Icons.history, size: 16),
-            onPressed: () => showSkillHistory(context,
+          ScButton.icon(key: ValueKey('skill-history-${s.name}'), icon: Icons.history, tooltip: context.tr('History'), onPressed: () => showSkillHistory(context,
                 name: s.name,
                 source: s.source,
                 canRollback: s.source == 'clawhub-managed',
-                onRestored: () => ref.invalidate(skillsProvider)),
-          ),
-        IconButton(
-          tooltip: 'README',
-          icon: const Icon(Icons.description_outlined, size: 16),
-          onPressed: () => showDialog(
+                onRestored: () => ref.invalidate(skillsProvider)), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+        ScButton.icon(icon: Icons.description_outlined, tooltip: 'README', onPressed: () => showDialog(
               context: context,
               builder: (_) => _ReadmeDialog(
-                  path: '/api/skills/${s.name}/readme', title: s.name)),
-        ),
-        Switch(
+                  path: '/api/skills/${s.name}/readme', title: s.name)), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+        _RowSwitch(
           value: s.enabled,
           onChanged: (v) async {
             await ref
@@ -2034,15 +1977,10 @@ class _SkillRow extends StatelessWidget {
           },
         ),
         if (!s.builtin)
-          IconButton(
-            tooltip: context.tr('Uninstall'),
-            icon: const Icon(Icons.delete_outline,
-                size: 16, color: AppTokens.danger),
-            onPressed: () async {
+          ScButton.icon(icon: Icons.delete_outline, tooltip: context.tr('Uninstall'), onPressed: () async {
               await ref.read(apiClientProvider).delete('/api/skills/${s.name}');
               ref.invalidate(skillsProvider);
-            },
-          ),
+            }, variant: ScButtonVariant.danger, size: ScButtonSize.sm),
       ],
     );
   }
@@ -2141,17 +2079,9 @@ class _McpTab extends ConsumerWidget {
                   context, ref, _mcpFilterProvider, all.length, scopes)
               : const [],
           actions: [
-            IconButton(
-              tooltip: context.tr('Reload'),
-              icon: const Icon(Icons.refresh, size: 18),
-              onPressed: () => ref.invalidate(mcpServersProvider),
-            ),
-            FilledButton.icon(
-              onPressed: () => showDialog(
-                  context: context, builder: (_) => const _McpEditor()),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(context.tr('Add server')),
-            ),
+            ScButton.icon(icon: Icons.refresh, tooltip: context.tr('Reload'), onPressed: () => ref.invalidate(mcpServersProvider), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+            ScButton(label: context.tr('Add server'), icon: Icons.add, onPressed: () => showDialog(
+                  context: context, builder: (_) => const _McpEditor()), variant: ScButtonVariant.primary),
           ],
         ),
         Expanded(
@@ -2184,7 +2114,7 @@ class _McpTab extends ConsumerWidget {
                         style: TextStyle(color: c2.textMuted)));
               }
               return ListView(
-                padding: const EdgeInsets.all(AppTokens.s16),
+                padding: const EdgeInsets.fromLTRB(28, 16, 28, 28),
                 children: [
                   _TableCard(rows: [
                     for (final s in list)
@@ -2291,27 +2221,18 @@ class _McpRowState extends ConsumerState<_McpRow> {
           // Space-App servers are owned by their app: editing/deleting
           // them here would desync the app's manifest, so only the
           // enable/disable toggle + operational actions are offered.
-          IconButton(
-            tooltip: context.tr('Edit'),
-            icon: const Icon(Icons.edit_outlined, size: 16),
-            onPressed: () => showDialog(
+          ScButton.icon(icon: Icons.edit_outlined, tooltip: context.tr('Edit'), onPressed: () => showDialog(
                 context: context,
-                builder: (_) => _McpEditor(existing: server)),
-          ),
-          IconButton(
-            tooltip: context.tr('Delete'),
-            icon: const Icon(Icons.delete_outline,
-                size: 16, color: AppTokens.danger),
-            onPressed: () async {
+                builder: (_) => _McpEditor(existing: server)), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+          ScButton.icon(icon: Icons.delete_outline, tooltip: context.tr('Delete'), onPressed: () async {
               await ref
                   .read(apiClientProvider)
                   .delete('/api/mcp-servers/${server.name}');
               ref.invalidate(mcpServersProvider);
-            },
-          ),
+            }, variant: ScButtonVariant.danger, size: ScButtonSize.sm),
         ],
         if (!server.builtin)
-          Switch(
+          _RowSwitch(
             value: server.enabled,
             onChanged: (v) async {
               await ref.read(apiClientProvider).post(
@@ -2326,10 +2247,7 @@ class _McpRowState extends ConsumerState<_McpRow> {
       ],
     );
     if (!_expanded) return head;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        head,
+    return head.withExpanded(
         Container(
           color: c.surfaceAlt,
           padding: const EdgeInsets.fromLTRB(
@@ -2408,9 +2326,7 @@ class _McpRowState extends ConsumerState<_McpRow> {
                 ),
             ],
           ),
-        ),
-      ],
-    );
+        ));
   }
 }
 
@@ -2839,10 +2755,7 @@ class _McpEditorState extends ConsumerState<_McpEditor> {
                       onPressed: () => Navigator.of(context).pop(),
                       child: Text(context.tr('Cancel'))),
                   const SizedBox(width: AppTokens.s8),
-                  FilledButton(
-                    onPressed: _canSave ? _save : null,
-                    child: Text(context.tr(_isEdit ? 'Save' : 'Add')),
-                  ),
+                  ScButton(label: context.tr(_isEdit ? 'Save' : 'Add'), onPressed: _canSave ? _save : null, variant: ScButtonVariant.primary),
                 ],
               ),
             ],
@@ -2890,20 +2803,12 @@ class _AliasTab extends ConsumerWidget {
                 ])
               : const [],
           actions: [
-            IconButton(
-              tooltip: context.tr('Reload'),
-              icon: const Icon(Icons.refresh, size: 18),
-              onPressed: () {
+            ScButton.icon(icon: Icons.refresh, tooltip: context.tr('Reload'), onPressed: () {
                 ref.invalidate(toolAliasesProvider);
                 ref.invalidate(mcpServersProvider);
-              },
-            ),
-            FilledButton.icon(
-              onPressed: () => showDialog(
-                  context: context, builder: (_) => const _AliasEditor()),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(context.tr('Add alias')),
-            ),
+              }, variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+            ScButton(label: context.tr('Add alias'), icon: Icons.add, onPressed: () => showDialog(
+                  context: context, builder: (_) => const _AliasEditor()), variant: ScButtonVariant.primary),
           ],
         ),
         Expanded(
@@ -2921,9 +2826,9 @@ class _AliasTab extends ConsumerWidget {
                           query, [a.alias, a.target, a.description, a.appId]))
                   .toList();
               return ListView(
-              padding: const EdgeInsets.all(AppTokens.s16),
+              padding: const EdgeInsets.fromLTRB(28, 16, 28, 28),
               children: [
-                _Card(
+                _listCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -3012,9 +2917,7 @@ class _AliasRow extends ConsumerWidget {
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: Text(context.tr('Cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(context.tr('Delete'))),
+          ScButton(label: context.tr('Delete'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
         ],
       ),
     );
@@ -3048,22 +2951,13 @@ class _AliasRow extends ConsumerWidget {
         // App-owned rows keep their target managed by the manifest — only
         // the enable toggle (the approval gate) + delete are offered.
         if (alias.isUser)
-          IconButton(
-            tooltip: context.tr('Edit'),
-            icon: const Icon(Icons.edit_outlined, size: 16),
-            onPressed: () => showDialog(
+          ScButton.icon(icon: Icons.edit_outlined, tooltip: context.tr('Edit'), onPressed: () => showDialog(
                 context: context,
-                builder: (_) => _AliasEditor(existing: alias)),
-          ),
-        IconButton(
-          tooltip: context.tr('Delete'),
-          icon: const Icon(Icons.delete_outline,
-              size: 16, color: AppTokens.danger),
-          onPressed: () => _delete(ref, context),
-        ),
+                builder: (_) => _AliasEditor(existing: alias)), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+        ScButton.icon(icon: Icons.delete_outline, tooltip: context.tr('Delete'), onPressed: () => _delete(ref, context), variant: ScButtonVariant.danger, size: ScButtonSize.sm),
         Tooltip(
           message: context.tr(alias.enabled ? 'Disable' : 'Enable'),
-          child: Switch(
+          child: _RowSwitch(
             value: alias.enabled,
             onChanged: (v) => _setEnabled(ref, context, v),
           ),
@@ -3349,10 +3243,7 @@ class _AliasEditorState extends ConsumerState<_AliasEditor> {
                       onPressed: () => Navigator.of(context).pop(),
                       child: Text(context.tr('Cancel'))),
                   const SizedBox(width: AppTokens.s8),
-                  FilledButton(
-                    onPressed: _canSave && !_saving ? _save : null,
-                    child: Text(context.tr(_isEdit ? 'Save' : 'Add')),
-                  ),
+                  ScButton(label: context.tr(_isEdit ? 'Save' : 'Add'), onPressed: _canSave && !_saving ? _save : null, variant: ScButtonVariant.primary),
                 ],
               ),
             ],
@@ -3480,17 +3371,8 @@ class _MarketplaceTabState extends ConsumerState<_MarketplaceTab> {
             _authorFilter(catalog.valueOrNull ?? const []),
           ],
           actions: [
-            OutlinedButton.icon(
-              onPressed: () => _showSourcesDialog(context),
-              icon: const Icon(Icons.settings_outlined, size: 16),
-              label:
-                  Text(context.trArgs('Sources ({n})', {'n': sourceCount})),
-            ),
-            FilledButton.icon(
-              onPressed: () => _addSource(context, ref),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(context.tr('Add source')),
-            ),
+            ScButton(label: context.trArgs('Sources ({n})', {'n': sourceCount}), icon: Icons.settings_outlined, onPressed: () => _showSourcesDialog(context)),
+            ScButton(label: context.tr('Add source'), icon: Icons.add, onPressed: () => _addSource(context, ref), variant: ScButtonVariant.primary),
           ],
         ),
         Expanded(
@@ -3559,7 +3441,7 @@ class _MarketplaceTabState extends ConsumerState<_MarketplaceTab> {
                 children: [
                   Expanded(
                     child: ListView.builder(
-                      padding: const EdgeInsets.all(AppTokens.s16),
+                      padding: const EdgeInsets.fromLTRB(28, 16, 28, 28),
                       itemCount: pageItems.length,
                       itemBuilder: (_, i) => _MarketplaceCatalogCard(
                           key: ValueKey(
@@ -3769,9 +3651,7 @@ class _MarketplaceTabState extends ConsumerState<_MarketplaceTab> {
             TextButton(
                 onPressed: () => Navigator.of(dctx).pop(false),
                 child: Text(dctx.tr('Cancel'))),
-            FilledButton(
-                onPressed: () => Navigator.of(dctx).pop(true),
-                child: Text(dctx.tr('Add'))),
+            ScButton(label: dctx.tr('Add'), onPressed: () => Navigator.of(dctx).pop(true), variant: ScButtonVariant.primary),
           ],
         ),
       ),
@@ -3825,8 +3705,7 @@ class _HooksTab extends ConsumerWidget {
                     ])
               : const [],
           actions: [
-            FilledButton.icon(
-              onPressed: () async {
+            ScButton(label: context.tr('Add hook'), icon: Icons.add, onPressed: () async {
                 final hooks = {...(hooksAsync.valueOrNull ?? const {})};
                 final added = await showDialog<Map<String, dynamic>>(
                     context: context, builder: (_) => const _HookEditor());
@@ -3841,10 +3720,7 @@ class _HooksTab extends ConsumerWidget {
                 });
                 hooks[ev] = list;
                 await _save(ref, hooks);
-              },
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(context.tr('Add hook')),
-            ),
+              }, variant: ScButtonVariant.primary),
           ],
         ),
         Expanded(
@@ -3875,8 +3751,15 @@ class _HooksTab extends ConsumerWidget {
                         style: TextStyle(color: c.textMuted)));
               }
               return ListView(
-                padding: const EdgeInsets.all(AppTokens.s16),
-                children: [_TableCard(rows: rows)],
+                padding: const EdgeInsets.fromLTRB(28, 16, 28, 28),
+                children: [
+                  ScTableCard(minWidth: 640, columns: [
+                    ScTableColumn(context.tr('Event'), width: 150),
+                    ScTableColumn(context.tr('Matcher'), flex: 1),
+                    ScTableColumn(context.tr('Command'), flex: 3),
+                    const ScTableColumn('', width: 90),
+                  ], rows: rows),
+                ],
               );
             },
           ),
@@ -3902,15 +3785,19 @@ class _HooksTab extends ConsumerWidget {
         .map((h) => '${h['command'] ?? h['prompt'] ?? ''}')
         .where((s) => s.isNotEmpty)
         .toList();
-    return _TRow(
-      name: matcher,
-      description: cmds.isEmpty ? '' : cmds.map((x) => '\$ $x').join('  '),
-      pills: [ExtPill(ev, _hookEventMeta(ev).$1, mono: true)],
-      actions: [
-          IconButton(
-            tooltip: context.tr('Edit'),
-            icon: const Icon(Icons.edit_outlined, size: 16),
-            onPressed: () async {
+    final mono = scMono(size: 12.5, color: context.colors.textPrimary);
+    return ScTableRow(cells: [
+      ExtPill(ev, _hookEventMeta(ev).$1, mono: true),
+      Text(matcher, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono),
+      Text(cmds.join('  '),
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: mono),
+      SizedBox(
+        width: double.infinity,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          spacing: AppTokens.s4,
+          children: [
+          ScButton.icon(icon: Icons.edit_outlined, tooltip: context.tr('Edit'), onPressed: () async {
               final firstHook =
                   ((g['hooks'] as List?)?.whereType<Map>().firstOrNull)
                           ?.cast<String, dynamic>() ??
@@ -3941,13 +3828,8 @@ class _HooksTab extends ConsumerWidget {
               final dest = [...((next[newEv] as List?) ?? const []), newEntry];
               next[newEv] = dest;
               await _save(ref, next);
-            },
-          ),
-          IconButton(
-            tooltip: context.tr('Remove'),
-            icon: const Icon(Icons.delete_outline,
-                size: 16, color: AppTokens.danger),
-            onPressed: () async {
+            }, variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+          ScButton.icon(icon: Icons.delete_outline, tooltip: context.tr('Remove'), onPressed: () async {
               final next = {...hooks};
               final list = [...(next[ev] as List)]..removeAt(gi);
               if (list.isEmpty) {
@@ -3956,10 +3838,11 @@ class _HooksTab extends ConsumerWidget {
                 next[ev] = list;
               }
               await _save(ref, next);
-            },
-          ),
-      ],
-    );
+            }, variant: ScButtonVariant.danger, size: ScButtonSize.sm),
+          ],
+        ),
+      ),
+    ]);
   }
 }
 
@@ -4362,9 +4245,7 @@ class _ClawHubDialogState extends ConsumerState<_ClawHubDialog> {
                           fontSize: 16,
                           fontWeight: FontWeight.w700)),
                   const Spacer(),
-                  IconButton(
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: () => Navigator.pop(context)),
+                  ScButton.icon(icon: Icons.close, onPressed: () => Navigator.pop(context), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
                 ],
               ),
               const SizedBox(height: AppTokens.s12),
@@ -4402,7 +4283,7 @@ class _ClawHubDialogState extends ConsumerState<_ClawHubDialog> {
                                   final r = _results[i];
                                   final slug = '${r['slug']}';
                                   final installed = r['installed'] == true;
-                                  return _Card(
+                                  return _listCard(
                                     child: Row(
                                       children: [
                                         Expanded(
@@ -4660,7 +4541,7 @@ class _MarketplaceCatalogCardState
       if (p['hasHooks'] == true) context.tr('hooks'),
     ].join(' · ');
 
-    return _Card(
+    return _listCard(
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
@@ -4681,7 +4562,7 @@ class _MarketplaceCatalogCardState
                 const SizedBox(width: AppTokens.s6),
                 // Mirrors the Space Apps panel: "? → 1.0.1" when the installed
                 // version was never stamped, so the jump is legible either way.
-                _MiniTag(
+                ScPill.colored(
                     p['updateAvailable'] == true
                         ? '${p['installedVersion'] ?? '?'} → ${p['version']}'
                         : '${p['version']}',
@@ -4691,21 +4572,21 @@ class _MarketplaceCatalogCardState
               ],
               if (_isRegistry) ...[
                 const SizedBox(width: AppTokens.s6),
-                _MiniTag('${p['kind']}', AppTokens.brand),
+                ScPill.colored('${p['kind']}', AppTokens.brand),
               ],
               if (p['category'] != null) ...[
                 const SizedBox(width: AppTokens.s6),
-                _MiniTag('${p['category']}', AppTokens.cyan),
+                ScPill.colored('${p['category']}', AppTokens.cyan),
               ],
               const SizedBox(width: AppTokens.s6),
-              _MiniTag(widget.source.name,
+              ScPill.colored(widget.source.name,
                   widget.source.isHub ? AppTokens.brand : c.accent),
               // Only claimed for plugins. A registry app installs into Space
               // Apps, which this source cannot see — "not installed" there
               // would assert something we do not know.
               if (!installed && !_isRegistry) ...[
                 const SizedBox(width: AppTokens.s6),
-                _MiniTag(
+                ScPill.colored(
                     context.tr('not installed'), const Color(0xFF8A8A99)),
               ],
             ],
@@ -4743,11 +4624,7 @@ class _MarketplaceCatalogCardState
                           label: Text(context.tr('Install')),
                         )
                       else if (p['updateAvailable'] == true)
-                        FilledButton.icon(
-                          onPressed: _install,
-                          icon: const Icon(Icons.upgrade, size: 14),
-                          label: Text(context.tr('Update')),
-                        )
+                        ScButton(label: context.tr('Update'), icon: Icons.upgrade, onPressed: _install, variant: ScButtonVariant.primary)
                       else
                         Row(
                           mainAxisSize: MainAxisSize.min,
@@ -4771,13 +4648,8 @@ class _MarketplaceCatalogCardState
                         ),
                       ),
                       if (widget.source.isHub)
-                        IconButton(
-                          tooltip: context.tr('Uninstall'),
-                          icon: const Icon(Icons.delete_outline,
-                              size: 16, color: AppTokens.danger),
-                          onPressed: () =>
-                              _run(() => api.delete(_pluginPath)),
-                        ),
+                        ScButton.icon(icon: Icons.delete_outline, tooltip: context.tr('Uninstall'), onPressed: () =>
+                              _run(() => api.delete(_pluginPath)), variant: ScButtonVariant.danger, size: ScButtonSize.sm),
                     ] else
                       TextButton.icon(
                         onPressed: _install,
@@ -4963,15 +4835,15 @@ class _SourceSettingsRow extends ConsumerWidget {
                               fontWeight: FontWeight.w600)),
                     ),
                     const SizedBox(width: AppTokens.s6),
-                    _MiniTag(s.type, s.isHub ? AppTokens.brand : c.accent),
+                    ScPill.colored(s.type, s.isHub ? AppTokens.brand : c.accent),
                     const SizedBox(width: AppTokens.s4),
-                    _MiniTag(context.tr(s.enabled ? 'enabled' : 'off'),
+                    ScPill.colored(context.tr(s.enabled ? 'enabled' : 'off'),
                         s.enabled ? AppTokens.success : const Color(0xFF8A8A99)),
                     if (s.syncError != null) ...[
                       const SizedBox(width: AppTokens.s4),
                       Tooltip(
                           message: '${s.syncError}',
-                          child: _MiniTag(
+                          child: ScPill.colored(
                               context.tr('sync error'), AppTokens.danger)),
                     ],
                   ],

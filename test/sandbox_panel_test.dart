@@ -612,7 +612,7 @@ void main() {
     final api = await _pump(tester);
     api.calls.clear();
 
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.refresh).first);
+    await tester.tap(find.byTooltip('Restart').first);
     await tester.pumpAndSettle();
 
     expect(api.calls, contains('POST /api/space/apps/ba/restart {}'));

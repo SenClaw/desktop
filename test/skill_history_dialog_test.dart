@@ -8,6 +8,7 @@
 //     goes to the daemon only after a confirmation.
 //  4. Every string is translated.
 
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -197,8 +198,8 @@ Future<_FakeApi> _open(
   return api;
 }
 
-OutlinedButton _restoreButton(WidgetTester tester) =>
-    tester.widget<OutlinedButton>(
+ScButton _restoreButton(WidgetTester tester) =>
+    tester.widget<ScButton>(
       find.byKey(const ValueKey('skill-history-restore')),
     );
 
@@ -337,7 +338,7 @@ void main() {
         await tester.pumpAndSettle();
         // Nothing is sent until the person confirms.
         expect(api.calls.where((c) => c.startsWith('POST')), isEmpty);
-        await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+        await tester.tap(find.widgetWithText(ScButton, 'Restore').last);
         await tester.pumpAndSettle();
 
         expect(api.calls.where((c) => c.startsWith('POST')), [

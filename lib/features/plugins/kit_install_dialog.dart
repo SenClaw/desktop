@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../../widgets/ui/ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
@@ -295,7 +296,7 @@ class _KitInstallDialogState extends ConsumerState<_KitInstallDialog> {
           ),
         ),
         if (widget.source.isMarket && report == null)
-          _Pill(text: widget.source.sourceName!, color: AppTokens.brand),
+          ScPill.colored(widget.source.sourceName!, AppTokens.brand),
       ]),
       content: SizedBox(
         width: 620,
@@ -361,10 +362,7 @@ class _KitInstallDialogState extends ConsumerState<_KitInstallDialog> {
                     style: const TextStyle(color: AppTokens.danger),
                   ),
                 ),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(context.tr('Close')),
-              ),
+              ScButton(label: context.tr('Close'), onPressed: () => Navigator.of(context).pop(), variant: ScButtonVariant.primary),
             ]
           : [
               TextButton(
@@ -391,11 +389,7 @@ class _KitInstallDialogState extends ConsumerState<_KitInstallDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        OutlinedButton.icon(
-          onPressed: _previewing ? null : _pickFile,
-          icon: const Icon(Icons.folder_open_outlined, size: 16),
-          label: Text(_fileName ?? context.tr('Choose .zip or .json file…')),
-        ),
+        ScButton(label: _fileName ?? context.tr('Choose .zip or .json file…'), icon: Icons.folder_open_outlined, onPressed: _previewing ? null : _pickFile),
         const SizedBox(height: AppTokens.s6),
         Text(
           context.tr(
@@ -700,9 +694,7 @@ class _ItemListState extends State<_ItemList> {
             ),
           ),
           const SizedBox(width: AppTokens.s8),
-          _Pill(
-              text: kitKindLabel(context, item.type),
-              color: item.unsupported ? AppTokens.warning : AppTokens.brand),
+          ScPill.colored(kitKindLabel(context, item.type), item.unsupported ? AppTokens.warning : AppTokens.brand),
         ]),
       ),
     );
@@ -710,25 +702,6 @@ class _ItemListState extends State<_ItemList> {
 }
 
 // ── Mảnh dùng lại ───────────────────────────────────────────────────────────
-
-class _Pill extends StatelessWidget {
-  const _Pill({required this.text, required this.color});
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: AppTokens.s8, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(AppTokens.rSm),
-        ),
-        child: Text(text,
-            style: TextStyle(
-                fontSize: 11, color: color, fontWeight: FontWeight.w600)),
-      );
-}
 
 class _Notice extends StatelessWidget {
   const _Notice({

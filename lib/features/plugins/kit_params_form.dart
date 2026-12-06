@@ -11,6 +11,7 @@
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/ui/ui.dart';
 
 import '../../core/i18n/l10n.dart';
 import '../../theme/tokens.dart';
@@ -199,9 +200,9 @@ class _ParamField extends StatelessWidget {
             Text(param.label,
                 style: TextStyle(color: c.textPrimary, fontSize: 12)),
             if (param.required)
-              _Pill(label: context.tr('required'), color: AppTokens.danger),
+              ScPill.colored(context.tr('required'), AppTokens.danger),
             if (param.secret)
-              _Pill(label: context.tr('secret'), color: AppTokens.brandAlt),
+              ScPill.colored(context.tr('secret'), AppTokens.brandAlt),
             Text('{{param.${param.key}}}',
                 style: TextStyle(
                     color: c.textMuted,
@@ -396,23 +397,3 @@ class _TextControlState extends State<_TextControl> {
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({required this.label, required this.color});
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s6, vertical: 1),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppTokens.rSm),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Text(label,
-          style: TextStyle(
-              color: color, fontSize: 10, fontWeight: FontWeight.w500)),
-    );
-  }
-}

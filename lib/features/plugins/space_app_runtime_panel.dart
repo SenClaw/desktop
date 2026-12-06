@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../../widgets/ui/ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -60,10 +61,7 @@ class SpaceAppMonitorDialog extends StatelessWidget {
                         fontWeight: FontWeight.w700),
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
+                ScButton.icon(icon: Icons.close, onPressed: () => Navigator.of(context).pop(), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
               ]),
               const SizedBox(height: AppTokens.s8),
               Expanded(
@@ -203,24 +201,12 @@ class _SpaceAppRuntimePanelState extends ConsumerState<SpaceAppRuntimePanel> {
                   : '${health['error'] ?? 'health ${health['status']}'}',
               style: TextStyle(color: c.textMuted, fontSize: 11),
             ),
-          OutlinedButton.icon(
-            onPressed: _restarting ? null : _restart,
-            icon: const Icon(Icons.refresh, size: 14),
-            label: Text(context.tr('Restart')),
-          ),
+          ScButton(label: context.tr('Restart'), icon: Icons.refresh, onPressed: _restarting ? null : _restart),
           if (p != null)
-            OutlinedButton.icon(
-              onPressed: () => launchUrl(Uri.parse('${p['url']}'),
-                  mode: LaunchMode.externalApplication),
-              icon: const Icon(Icons.open_in_new, size: 14),
-              label: Text(context.tr('Open')),
-            ),
+            ScButton(label: context.tr('Open'), icon: Icons.open_in_new, onPressed: () => launchUrl(Uri.parse('${p['url']}'),
+                  mode: LaunchMode.externalApplication)),
           if (launch['cwd'] != null && (Platform.isMacOS || Platform.isWindows || Platform.isLinux))
-            OutlinedButton.icon(
-              onPressed: () => _openFolder('${launch['cwd']}'),
-              icon: const Icon(Icons.folder_open, size: 14),
-              label: Text(context.tr('Open folder')),
-            ),
+            ScButton(label: context.tr('Open folder'), icon: Icons.folder_open, onPressed: () => _openFolder('${launch['cwd']}')),
         ]),
         if (adopted)
           Padding(
@@ -362,12 +348,7 @@ class _SpaceAppRuntimePanelState extends ConsumerState<SpaceAppRuntimePanel> {
                 style: TextStyle(
                     color: c.textSecondary, fontSize: 11, fontFamily: 'monospace')),
           ),
-          IconButton(
-            tooltip: context.tr('Copy'),
-            icon: const Icon(Icons.copy, size: 13),
-            visualDensity: VisualDensity.compact,
-            onPressed: () => Clipboard.setData(ClipboardData(text: value)),
-          ),
+          ScButton.icon(icon: Icons.copy, tooltip: context.tr('Copy'), onPressed: () => Clipboard.setData(ClipboardData(text: value)), variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
         ]),
       );
 }

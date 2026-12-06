@@ -8,6 +8,7 @@
 // (`../senclaw/docs/skill-history.md`).
 
 import 'package:flutter/material.dart';
+import '../../widgets/ui/ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/l10n.dart';
@@ -386,10 +387,7 @@ class _SkillHistoryDialogState extends ConsumerState<SkillHistoryDialog> {
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(ctx.tr('Cancel')),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(ctx.tr('Restore')),
-          ),
+          ScButton(label: ctx.tr('Restore'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
         ],
       ),
     );
@@ -546,14 +544,9 @@ class _SkillHistoryDialogState extends ConsumerState<SkillHistoryDialog> {
               ),
               Tooltip(
                 message: why == null ? '' : context.tr(why),
-                child: OutlinedButton.icon(
-                  key: const ValueKey('skill-history-restore'),
-                  onPressed: why == null && !_restoring
+                child: ScButton(key: const ValueKey('skill-history-restore'), label: context.tr('Restore'), icon: Icons.restore, onPressed: why == null && !_restoring
                       ? () => _restore(rev)
-                      : null,
-                  icon: const Icon(Icons.restore, size: 14),
-                  label: Text(context.tr('Restore')),
-                ),
+                      : null),
               ),
             ],
           ),
@@ -649,25 +642,19 @@ class _RevisionTile extends StatelessWidget {
               children: [
                 Tooltip(
                   message: context.tr(style.hint),
-                  child: _Chip(context.tr(style.label), style.color),
+                  child: ScPill.colored(context.tr(style.label), style.color),
                 ),
-                if (current) _Chip(context.tr('current'), AppTokens.success),
+                if (current) ScPill.colored(context.tr('current'), AppTokens.success),
                 if (warn)
-                  _Chip(
-                    context.trArgs('scan: {n}', {
+                  ScPill.colored(context.trArgs('scan: {n}', {
                       'n': rev.scan!.findings.length,
-                    }),
-                    rev.scan!.verdict == 'block'
+                    }), rev.scan!.verdict == 'block'
                         ? AppTokens.danger
-                        : AppTokens.warning,
-                  ),
+                        : AppTokens.warning),
                 if (rev.shadows != null)
-                  _Chip(
-                    context.trArgs('overrides {what}', {
+                  ScPill.colored(context.trArgs('overrides {what}', {
                       'what': context.tr(shadowedName(rev.shadows!)),
-                    }),
-                    AppTokens.warning,
-                  ),
+                    }), AppTokens.warning),
               ],
             ),
             const SizedBox(height: 4),
@@ -693,21 +680,6 @@ class _RevisionTile extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip(this.text, this.color);
-  final String text;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.16),
-      borderRadius: BorderRadius.circular(AppTokens.rSm),
-    ),
-    child: Text(text, style: TextStyle(color: color, fontSize: 11)),
-  );
 }
 
 class _Note extends StatelessWidget {

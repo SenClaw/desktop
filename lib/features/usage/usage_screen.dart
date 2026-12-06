@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/ui/ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/l10n.dart';
@@ -201,11 +202,7 @@ class UsageScreen extends ConsumerWidget {
         'Space Apps, cognitive, embeddings',
       ),
       actions: [
-        OutlinedButton.icon(
-          onPressed: () => _refresh(ref),
-          icon: const Icon(Icons.refresh, size: 16),
-          label: Text(context.tr('Refresh')),
-        ),
+        ScButton(label: context.tr('Refresh'), icon: Icons.refresh, onPressed: () => _refresh(ref)),
       ],
       body: ListView(
         padding: const EdgeInsets.all(AppTokens.s24),
@@ -346,8 +343,8 @@ class _StatGrid extends StatelessWidget {
 
 // ── stat card ──────────────────────────────────────────────────────────────
 
-/// Same card look as Status › Overview: muted title, big number, one muted
-/// line under it. The line is always reserved so a row of cards stays level.
+/// The kit stat card; the caption line is always reserved so a row of cards
+/// stays level.
 class _UsageStat extends StatelessWidget {
   const _UsageStat({required this.label, required this.value, this.sub});
 
@@ -356,48 +353,8 @@ class _UsageStat extends StatelessWidget {
   final String? sub;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: c.textSecondary, fontSize: 12),
-          ),
-          const SizedBox(height: AppTokens.s8),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: c.textPrimary,
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              fontFeatures: _figures,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            sub ?? ' ',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: c.textMuted, fontSize: 12),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      ScStatCard(label: label, value: value, caption: sub ?? ' ');
 }
 
 // ── daily chart ────────────────────────────────────────────────────────────
@@ -640,46 +597,14 @@ class _PeriodSwitch extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    Widget seg(int days, String label) {
-      final on = value == days;
-      return InkWell(
-        onTap: () => onChanged(days),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-          decoration: BoxDecoration(
-            color: on ? c.surfaceAlt : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppTokens.rMd),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: on ? c.textPrimary : c.textMuted,
-              fontSize: 11,
-              fontWeight: on ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd + 2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          seg(7, context.tr('7 days')),
-          seg(30, context.tr('30 days')),
+  Widget build(BuildContext context) => ScSegmented<int>(
+        value: value,
+        onChanged: onChanged,
+        segments: [
+          ScSegment(7, context.tr('7 days')),
+          ScSegment(30, context.tr('30 days')),
         ],
-      ),
-    );
-  }
+      );
 }
 
 // ── breakdown card ─────────────────────────────────────────────────────────
@@ -863,10 +788,7 @@ class _PricingCardState extends ConsumerState<_PricingCard> {
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(ctx.tr('Cancel')),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(ctx.tr('Delete')),
-          ),
+          ScButton(label: ctx.tr('Delete'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
         ],
       ),
     );
@@ -924,11 +846,7 @@ class _PricingCardState extends ConsumerState<_PricingCard> {
       subtitle: context.tr('Model pricing (USD / 1M tokens)'),
       collapsed: !_open,
       onToggle: () => setState(() => _open = !_open),
-      trailing: OutlinedButton.icon(
-        onPressed: () => showPricingDialog(context, ref),
-        icon: const Icon(Icons.add, size: 14),
-        label: Text(context.tr('Add model')),
-      ),
+      trailing: ScButton(label: context.tr('Add model'), icon: Icons.add, onPressed: () => showPricingDialog(context, ref)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1223,8 +1141,7 @@ Future<void> showPricingDialog(
                 onPressed: () => Navigator.pop(ctx, false),
                 child: Text(ctx.tr('Cancel')),
               ),
-              FilledButton(
-                onPressed: () async {
+              ScButton(label: ctx.tr('Save'), onPressed: () async {
                   final m = model.text.trim();
                   final inP = numOf(input);
                   final outP = numOf(output);
@@ -1254,9 +1171,7 @@ Future<void> showPricingDialog(
                       () => error = ctx.trArgs('Save failed: {e}', {'e': e}),
                     );
                   }
-                },
-                child: Text(ctx.tr('Save')),
-              ),
+                }, variant: ScButtonVariant.primary),
             ],
           );
         },
@@ -1294,13 +1209,7 @@ class _Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-      ),
+    return ScCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1333,8 +1242,8 @@ class _Panel extends StatelessWidget {
                               Text(
                                 title,
                                 style: TextStyle(
-                                  color: c.textSecondary,
-                                  fontSize: 12,
+                                  color: c.textPrimary,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),

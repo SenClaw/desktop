@@ -15,6 +15,7 @@
 
 
 import 'package:flutter/material.dart';
+import '../../widgets/ui/ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/l10n.dart';
@@ -572,24 +573,16 @@ class _KitsPanelState extends ConsumerState<KitsPanel> {
             ),
           ],
           actions: [
-            IconButton(
-              tooltip: context.tr('Reload'),
-              icon: const Icon(Icons.refresh, size: 18),
-              onPressed: () {
+            ScButton.icon(icon: Icons.refresh, tooltip: context.tr('Reload'), onPressed: () {
                 ref.invalidate(kitsProvider);
                 ref.invalidate(availableKitsProvider);
-              },
-            ),
-            FilledButton.icon(
-              onPressed: () => _openInstall(),
-              icon: const Icon(Icons.rocket_launch_outlined, size: 16),
-              label: Text(context.tr('Install kit')),
-            ),
+              }, variant: ScButtonVariant.ghost, size: ScButtonSize.sm),
+            ScButton(label: context.tr('Install kit'), icon: Icons.rocket_launch_outlined, onPressed: () => _openInstall(), variant: ScButtonVariant.primary),
           ],
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(AppTokens.s16),
+            padding: const EdgeInsets.fromLTRB(28, 16, 28, 28),
             children: [
               Text(
                 context.tr(
@@ -703,33 +696,11 @@ class _MarketKitRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final installed = kit.installedVersion != null;
-    final letter =
-        kit.name.isEmpty ? '?' : kit.name.substring(0, 1).toUpperCase();
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
-      child: Column(
+    return ScCard(padding: const EdgeInsets.all(AppTokens.s12), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Container(
-              width: 32,
-              height: 32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: c.accentSoft,
-                borderRadius: BorderRadius.circular(AppTokens.rMd),
-              ),
-              child: Text(letter,
-                  style: TextStyle(
-                      color: c.accent,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700)),
-            ),
+            ScLetterIcon(kit.name.isEmpty ? '?' : kit.name),
             const SizedBox(width: AppTokens.s8),
             Expanded(
               child: Column(
@@ -773,20 +744,11 @@ class _MarketKitRow extends StatelessWidget {
                 : context
                     .tr('The catalog entry declares no file to download.'),
             child: installed
-                ? OutlinedButton.icon(
-                    onPressed: kit.installable ? onInstall : null,
-                    icon: const Icon(Icons.refresh, size: 15),
-                    label: Text(context.tr('Reinstall')),
-                  )
-                : FilledButton.icon(
-                    onPressed: kit.installable ? onInstall : null,
-                    icon: const Icon(Icons.cloud_download_outlined, size: 15),
-                    label: Text(context.tr('Install')),
-                  ),
+                ? ScButton(label: context.tr('Reinstall'), icon: Icons.refresh, onPressed: kit.installable ? onInstall : null)
+                : ScButton(label: context.tr('Install'), icon: Icons.cloud_download_outlined, onPressed: kit.installable ? onInstall : null, variant: ScButtonVariant.primary),
           ),
         ],
-      ),
-    );
+      ));
   }
 }
 
@@ -808,14 +770,9 @@ class _KitRowState extends State<_KitRow> {
     final c = context.colors;
     final k = widget.kit;
     final counts = k.countsByKind;
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.s8),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-      ),
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTokens.s8),
+      child: ScCard(padding: EdgeInsets.zero, child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(
@@ -859,7 +816,7 @@ class _KitRowState extends State<_KitRow> {
                                 style: TextStyle(
                                     color: c.textMuted, fontSize: 11)),
                             for (final e in k.params.entries)
-                              _Chip(label: '${e.key} = ${e.value}'),
+                              ScPill('${e.key} = ${e.value}'),
                           ],
                         ),
                       ],
@@ -875,9 +832,7 @@ class _KitRowState extends State<_KitRow> {
                           runSpacing: AppTokens.s4,
                           children: [
                             for (final e in counts.entries)
-                              _Chip(
-                                  label:
-                                      '${kitKindLabel(context, e.key)}: ${e.value}'),
+                              ScPill('${kitKindLabel(context, e.key)}: ${e.value}'),
                           ],
                         ),
                     ],
@@ -890,12 +845,7 @@ class _KitRowState extends State<_KitRow> {
                         size: 18),
                     onPressed: () => setState(() => _open = !_open),
                   ),
-                IconButton(
-                  tooltip: context.tr('Remove'),
-                  icon: const Icon(Icons.delete_outline,
-                      size: 18, color: AppTokens.danger),
-                  onPressed: widget.onRemove,
-                ),
+                ScButton.icon(icon: Icons.delete_outline, tooltip: context.tr('Remove'), onPressed: widget.onRemove, variant: ScButtonVariant.danger, size: ScButtonSize.sm),
               ],
             ),
           ),
@@ -916,7 +866,7 @@ class _KitRowState extends State<_KitRow> {
                         children: [
                           SizedBox(
                             width: 96,
-                            child: _Chip(label: kitKindLabel(context, i.type)),
+                            child: ScPill(kitKindLabel(context, i.type)),
                           ),
                           const SizedBox(width: AppTokens.s8),
                           Expanded(
@@ -943,7 +893,7 @@ class _KitRowState extends State<_KitRow> {
               ),
             ),
         ],
-      ),
+      )),
     );
   }
 
@@ -1026,7 +976,7 @@ class _OutcomeRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 96, child: _Chip(label: kitKindLabel(context, outcome.type))),
+        SizedBox(width: 96, child: ScPill(kitKindLabel(context, outcome.type))),
         const SizedBox(width: AppTokens.s8),
         Expanded(
           child: Column(
@@ -1043,7 +993,7 @@ class _OutcomeRow extends StatelessWidget {
         const SizedBox(width: AppTokens.s8),
         Tooltip(
           message: meta.hint,
-          child: _Chip(label: meta.label, color: meta.color),
+          child: ScPill.colored(meta.label, meta.color),
         ),
       ],
     );
@@ -1051,28 +1001,6 @@ class _OutcomeRow extends StatelessWidget {
 }
 
 // ── Mảnh dùng chung ─────────────────────────────────────────────────────────
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.label, this.color});
-  final String label;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final tone = color ?? c.textMuted;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s6, vertical: 1),
-      decoration: BoxDecoration(
-        color: tone.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppTokens.rSm),
-        border: Border.all(color: tone.withValues(alpha: 0.35)),
-      ),
-      child: Text(label,
-          style: TextStyle(color: tone, fontSize: 11, fontWeight: FontWeight.w500)),
-    );
-  }
-}
 
 class _WarningLine extends StatelessWidget {
   const _WarningLine({required this.warning});
@@ -1084,7 +1012,7 @@ class _WarningLine extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Chip(label: warning.kind, color: AppTokens.warning),
+        ScPill.colored(warning.kind, AppTokens.warning),
         const SizedBox(width: AppTokens.s6),
         Expanded(
           child: Text('${warning.subject} — ${warning.detail}',

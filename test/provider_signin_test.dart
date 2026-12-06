@@ -150,7 +150,7 @@ void main() {
     expect(find.text('Claude Code'), findsOneWidget);
     expect(find.text('OpenAI Codex'), findsOneWidget);
     expect(find.text('Grok CLI'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Connect'), findsNWidgets(3));
+    expect(find.widgetWithText(FilledButton, 'Connect'), findsNWidgets(3));
   });
 
   testWidgets('labels the grant type per provider', (tester) async {
@@ -187,7 +187,7 @@ void main() {
     expect(find.text('2h left'), findsOneWidget);
     // With an account attached the button offers a second sign-in.
     expect(find.widgetWithText(OutlinedButton, 'Add another'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Connect'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Connect'), findsNothing);
   });
 
   testWidgets('an expired token is called out', (tester) async {
@@ -265,7 +265,7 @@ void main() {
       (tester) async {
     final api = await _pump(tester);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Connect'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Connect'));
     await tester.pump();
 
     expect(

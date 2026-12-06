@@ -3366,191 +3366,325 @@ class _LlmSection extends ConsumerWidget {
     final c = context.colors;
     final llm = ref.watch(llmConfigsProvider);
     final thinking = ref.watch(thinkingEnabledProvider).valueOrNull ?? true;
+
+    Future<void> setRole(String id, String type) async {
+      await ref
+          .read(apiClientProvider)
+          .post('/api/llm-config/active', body: {'id': id, 'type': type});
+      ref.invalidate(llmConfigsProvider);
+    }
+
     return SettingsBody(
       title: context.tr('LLM Models'),
       onRefresh: () => ref.invalidate(llmConfigsProvider),
       children: [
-        Container(
-          margin: const EdgeInsets.only(bottom: AppTokens.s12),
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.s12, vertical: AppTokens.s4),
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(AppTokens.rMd),
-            border: Border.all(color: c.border),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.psychology_outlined, size: 16, color: c.accent),
-              const SizedBox(width: AppTokens.s8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.tr('Extended thinking'),
-                        style: TextStyle(
-                            color: c.textPrimary,
-                            fontWeight: FontWeight.w600)),
-                    Text(context.tr('Let the model reason before replying'),
-                        style:
-                            TextStyle(color: c.textMuted, fontSize: 12)),
-                  ],
-                ),
+        _LlmCard(
+          title: context.tr('Default models'),
+          children: llm.when(
+            loading: () => const [LinearProgressIndicator()],
+            error: (e, _) => [
+              Padding(
+                padding: const EdgeInsets.all(AppTokens.s16),
+                child: Text('$e', style: TextStyle(color: c.textMuted)),
               ),
-              Switch(
-                value: thinking,
-                onChanged: (v) async {
-                  await ref
-                      .read(apiClientProvider)
-                      .post('/api/thinking', body: {'enabled': v});
-                  ref.invalidate(thinkingEnabledProvider);
-                },
-              ),
+            ],
+            data: (d) => [
+              _LlmRoleRow(
+                  label: context.tr('Main'),
+                  type: 'main',
+                  activeId: d.activeId,
+                  configs: d.configs,
+                  onChanged: setRole),
+              _LlmRoleRow(
+                  label: context.tr('Cognitive'),
+                  type: 'cognitive',
+                  activeId: d.activeCognitiveId,
+                  configs: d.configs,
+                  onChanged: setRole),
+              _LlmRoleRow(
+                  label: context.tr('Quick'),
+                  type: 'quick',
+                  activeId: d.activeQuickId,
+                  configs: d.configs,
+                  onChanged: setRole),
             ],
           ),
         ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: AppTokens.s12),
-            child: FilledButton.icon(
-              onPressed: () => showDialog(
-                  context: context, builder: (_) => const _LlmEditor()),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(context.tr('Add endpoint')),
-            ),
-          ),
-        ),
-        llm.when(
-          loading: () => const LinearProgressIndicator(),
-          error: (e, _) => Text('$e'),
-          data: (d) {
-            Future<void> setRole(String id, String type) async {
-              await ref.read(apiClientProvider).post('/api/llm-config/active',
-                  body: {'id': id, 'type': type});
-              ref.invalidate(llmConfigsProvider);
-            }
-
-            return Column(
-              children: [
-                for (final m in d.configs)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: AppTokens.s8),
-                    padding: const EdgeInsets.all(AppTokens.s12),
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      border: Border.all(
-                          color: m.id == d.activeId ? c.accent : c.border),
-                      borderRadius: BorderRadius.circular(AppTokens.rMd),
-                    ),
-                    child: Row(
+        const SizedBox(height: AppTokens.s16),
+        _LlmCard(
+          title: context.tr('Reasoning'),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.s16, vertical: AppTokens.s8),
+              child: Row(
+                children: [
+                  Icon(Icons.psychology_outlined, size: 16, color: c.accent),
+                  const SizedBox(width: AppTokens.s8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          m.id == d.activeId
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_unchecked,
-                          size: 18,
-                          color: m.id == d.activeId ? c.accent : c.textMuted,
-                        ),
-                        const SizedBox(width: AppTokens.s12),
-                        Expanded(
-                          child: Wrap(
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: AppTokens.s8,
-                            children: [
-                              Text(m.label,
-                                  style: TextStyle(color: c.textPrimary)),
-                              if (m.id == d.activeId)
-                                _MiniTag(context.tr('Main'), AppTokens.brand),
-                              if (m.id == d.activeCognitiveId)
-                                _MiniTag(context.tr('Cognitive'),
-                                    AppTokens.success),
-                              if (m.id == d.activeQuickId)
-                                _MiniTag(
-                                    context.tr('Quick'), AppTokens.warning),
-                            ],
-                          ),
-                        ),
-                        PopupMenuButton<String>(
-                          tooltip: context.tr('Set role'),
-                          position: PopupMenuPosition.under,
-                          onSelected: (t) => setRole(m.id, t),
-                          itemBuilder: (_) => [
-                            if (m.id != d.activeId)
-                              PopupMenuItem(
-                                  value: 'main',
-                                  child: Text(context.tr('Set as Main'))),
-                            if (m.id != d.activeCognitiveId)
-                              PopupMenuItem(
-                                  value: 'cognitive',
-                                  child: Text(context.tr('Set as Cognitive'))),
-                            if (m.id != d.activeQuickId)
-                              PopupMenuItem(
-                                  value: 'quick',
-                                  child: Text(context.tr('Set as Quick'))),
-                          ],
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: AppTokens.s8, vertical: AppTokens.s4),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Text(context.tr('Set as…'),
-                                  style: TextStyle(
-                                      color: c.accent, fontSize: 13)),
-                              Icon(Icons.expand_more, size: 16, color: c.accent),
-                            ]),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: context.tr('Edit'),
-                          icon: Icon(Icons.edit_outlined,
-                              size: 16, color: c.textSecondary),
-                          onPressed: () => showDialog(
-                              context: context,
-                              builder: (_) => _LlmEditor(existing: m)),
-                        ),
-                        IconButton(
-                          tooltip: context.tr('Delete'),
-                          icon: const Icon(Icons.delete_outline,
-                              size: 16, color: AppTokens.danger),
-                          onPressed: () async {
-                            final ok = await showDialog<bool>(
-                              context: context,
-                              builder: (dctx) => AlertDialog(
-                                title: Text(dctx.tr('Delete endpoint?')),
-                                content: Text(dctx.trArgs(
-                                    '"{label}" will be removed. Chats '
-                                    'using it fall back to the active '
-                                    'default model.',
-                                    {'label': m.label})),
-                                actions: [
-                                  TextButton(
-                                      onPressed: () =>
-                                          Navigator.of(dctx).pop(false),
-                                      child: Text(dctx.tr('Cancel'))),
-                                  FilledButton(
-                                      style: FilledButton.styleFrom(
-                                          backgroundColor: AppTokens.danger),
-                                      onPressed: () =>
-                                          Navigator.of(dctx).pop(true),
-                                      child: Text(dctx.tr('Delete'))),
-                                ],
-                              ),
-                            );
-                            if (ok != true) return;
-                            await ref
-                                .read(apiClientProvider)
-                                .delete('/api/llm-config/${m.id}');
-                            ref.invalidate(llmConfigsProvider);
-                          },
-                        ),
+                        Text(context.tr('Extended thinking'),
+                            style: TextStyle(
+                                color: c.textPrimary,
+                                fontWeight: FontWeight.w600)),
+                        Text(context.tr('Let the model reason before replying'),
+                            style: TextStyle(color: c.textMuted, fontSize: 12)),
                       ],
                     ),
                   ),
-              ],
-            );
-          },
+                  Switch(
+                    value: thinking,
+                    onChanged: (v) async {
+                      await ref
+                          .read(apiClientProvider)
+                          .post('/api/thinking', body: {'enabled': v});
+                      ref.invalidate(thinkingEnabledProvider);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppTokens.s16),
+        _LlmCard(
+          title: context.tr('Endpoints'),
+          trailing: FilledButton.icon(
+            onPressed: () => showDialog(
+                context: context, builder: (_) => const _LlmEditor()),
+            icon: const Icon(Icons.add, size: 16),
+            label: Text(context.tr('Add endpoint')),
+          ),
+          children: llm.when(
+            loading: () => const [],
+            error: (e, _) => const [],
+            data: (d) => [
+              for (final m in d.configs)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppTokens.s16, vertical: AppTokens.s8),
+                  child: Row(
+                    children: [
+                      Icon(
+                        m.id == d.activeId
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                        size: 18,
+                        color: m.id == d.activeId ? c.accent : c.textMuted,
+                      ),
+                      const SizedBox(width: AppTokens.s12),
+                      Expanded(
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: AppTokens.s8,
+                          children: [
+                            Text(m.label,
+                                style: TextStyle(color: c.textPrimary)),
+                            if (m.id == d.activeId)
+                              _MiniTag(context.tr('Main'), AppTokens.brand),
+                            if (m.id == d.activeCognitiveId)
+                              _MiniTag(
+                                  context.tr('Cognitive'), AppTokens.success),
+                            if (m.id == d.activeQuickId)
+                              _MiniTag(context.tr('Quick'), AppTokens.warning),
+                          ],
+                        ),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: context.tr('Set role'),
+                        position: PopupMenuPosition.under,
+                        onSelected: (t) => setRole(m.id, t),
+                        itemBuilder: (_) => [
+                          if (m.id != d.activeId)
+                            PopupMenuItem(
+                                value: 'main',
+                                child: Text(context.tr('Set as Main'))),
+                          if (m.id != d.activeCognitiveId)
+                            PopupMenuItem(
+                                value: 'cognitive',
+                                child: Text(context.tr('Set as Cognitive'))),
+                          if (m.id != d.activeQuickId)
+                            PopupMenuItem(
+                                value: 'quick',
+                                child: Text(context.tr('Set as Quick'))),
+                        ],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppTokens.s8, vertical: AppTokens.s4),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Text(context.tr('Set as…'),
+                                style: TextStyle(color: c.accent, fontSize: 13)),
+                            Icon(Icons.expand_more, size: 16, color: c.accent),
+                          ]),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: context.tr('Edit'),
+                        icon: Icon(Icons.edit_outlined,
+                            size: 16, color: c.textSecondary),
+                        onPressed: () => showDialog(
+                            context: context,
+                            builder: (_) => _LlmEditor(existing: m)),
+                      ),
+                      IconButton(
+                        tooltip: context.tr('Delete'),
+                        icon: const Icon(Icons.delete_outline,
+                            size: 16, color: AppTokens.danger),
+                        onPressed: () async {
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (dctx) => AlertDialog(
+                              title: Text(dctx.tr('Delete endpoint?')),
+                              content: Text(dctx.trArgs(
+                                  '"{label}" will be removed. Chats '
+                                  'using it fall back to the active '
+                                  'default model.',
+                                  {'label': m.label})),
+                              actions: [
+                                TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(dctx).pop(false),
+                                    child: Text(dctx.tr('Cancel'))),
+                                FilledButton(
+                                    style: FilledButton.styleFrom(
+                                        backgroundColor: AppTokens.danger),
+                                    onPressed: () =>
+                                        Navigator.of(dctx).pop(true),
+                                    child: Text(dctx.tr('Delete'))),
+                              ],
+                            ),
+                          );
+                          if (ok != true) return;
+                          await ref
+                              .read(apiClientProvider)
+                              .delete('/api/llm-config/${m.id}');
+                          ref.invalidate(llmConfigsProvider);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ],
+    );
+  }
+}
+
+/// Titled card whose children are rows separated by hairlines.
+class _LlmCard extends StatelessWidget {
+  const _LlmCard({required this.title, required this.children, this.trailing});
+  final String title;
+  final Widget? trailing;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppTokens.rLg),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppTokens.s16),
+            child: Row(children: [
+              Expanded(
+                child: Text(title,
+                    style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700)),
+              ),
+              ?trailing,
+            ]),
+          ),
+          for (final w in children) ...[
+            Divider(height: 1, color: c.border),
+            w,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One job: muted label on the left, the endpoint selector (outlined field)
+/// on the right. Picking an endpoint makes it that job's active model.
+class _LlmRoleRow extends StatelessWidget {
+  const _LlmRoleRow({
+    required this.label,
+    required this.type,
+    required this.activeId,
+    required this.configs,
+    required this.onChanged,
+  });
+  final String label;
+  final String type;
+  final String? activeId;
+  final List<LlmConfig> configs;
+  final Future<void> Function(String id, String type) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    // DropdownButton throws when value matches no item (stale active id).
+    final value = configs.any((m) => m.id == activeId) ? activeId : null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.s16, vertical: AppTokens.s8),
+      child: Row(children: [
+        SizedBox(
+          width: 180,
+          child: Text(label, style: TextStyle(color: c.textMuted, fontSize: 13)),
+        ),
+        Expanded(
+          child: InputDecorator(
+            decoration: InputDecoration(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.s12, vertical: AppTokens.s8),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppTokens.rMd),
+                borderSide: BorderSide(color: c.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppTokens.rMd),
+                borderSide: BorderSide(color: c.border),
+              ),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: value,
+                isExpanded: true,
+                isDense: true,
+                dropdownColor: c.surface,
+                style: TextStyle(color: c.textPrimary, fontSize: 13),
+                hint: Text(label, style: TextStyle(color: c.textMuted)),
+                items: [
+                  for (final m in configs)
+                    DropdownMenuItem(
+                        value: m.id,
+                        child: Text(m.label,
+                            maxLines: 1, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: configs.isEmpty
+                    ? null
+                    : (id) {
+                        if (id != null && id != activeId) onChanged(id, type);
+                      },
+              ),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }

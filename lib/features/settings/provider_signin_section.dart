@@ -17,7 +17,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
-import 'settings_screen.dart' show SettingsBody;
 
 // ---------------------------------------------------------------- models
 
@@ -239,7 +238,15 @@ class ProviderSignInSection extends ConsumerStatefulWidget {
 class _ProviderSignInSectionState extends ConsumerState<ProviderSignInSection> {
   String? _connecting;
   Timer? _poll;
-  bool _riskExpanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Re-fetch whenever the section opens, as SettingsBody does elsewhere.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reload();
+    });
+  }
 
   @override
   void dispose() {
@@ -746,100 +753,132 @@ class _ProviderSignInSectionState extends ConsumerState<ProviderSignInSection> {
     final accounts = ref.watch(oauthAccountsProvider).valueOrNull ?? const [];
     final catalog = ref.watch(providerCatalogProvider);
 
-    return SettingsBody(
-      title: context.tr('Provider Sign-in'),
-      onRefresh: _reload,
+    return ListView(
+      padding: const EdgeInsets.all(AppTokens.s24),
       children: [
-        _riskBanner(c),
-        const SizedBox(height: AppTokens.s16),
+        Row(children: [
+          Expanded(
+            child: Text(context.tr('Providers'),
+                style: TextStyle(
+                    color: c.textPrimary,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700)),
+          ),
+          IconButton(
+            tooltip: context.tr('Reload'),
+            icon: Icon(Icons.refresh, size: 18, color: c.textSecondary),
+            onPressed: _reload,
+          ),
+        ]),
+        const SizedBox(height: AppTokens.s4),
+        Text(
+          context.tr('Sign in to accounts, paste API keys, and pick the '
+              'default model for each job.'),
+          style: TextStyle(color: c.textMuted, fontSize: 13),
+        ),
+        const SizedBox(height: AppTokens.s20),
 
-        _heading(c, context.tr('Subscription accounts')),
-        const SizedBox(height: AppTokens.s8),
-        providers.when(
-          loading: () => const Center(
-              child: Padding(
-                  padding: EdgeInsets.all(AppTokens.s24),
-                  child: CircularProgressIndicator(strokeWidth: 2))),
-          error: (e, _) => Text(
-              context.trArgs('Could not load providers: {e}', {'e': e}),
-              style: TextStyle(color: c.textMuted, fontSize: 12)),
-          data: (list) => Wrap(
-            spacing: AppTokens.s12,
-            runSpacing: AppTokens.s12,
-            children: [
+        _SignInCard(
+          title: context.tr('Connected accounts'),
+          trailing: _addProviderButton(catalog.valueOrNull ?? const []),
+          children: providers.when(
+            loading: () => const [
+              Center(
+                  child: Padding(
+                      padding: EdgeInsets.all(AppTokens.s24),
+                      child: CircularProgressIndicator(strokeWidth: 2))),
+            ],
+            error: (e, _) => [
+              Padding(
+                padding: const EdgeInsets.all(AppTokens.s12),
+                child: Text(
+                    context.trArgs('Could not load providers: {e}', {'e': e}),
+                    style: TextStyle(color: c.textMuted, fontSize: 12)),
+              ),
+            ],
+            data: (list) => [
               for (final p in list)
-                SizedBox(
-                  width: 268,
-                  child: _providerCard(
-                    c,
-                    p,
-                    accounts.where((a) => a.provider == p.id).toList(),
-                  ),
+                ..._providerRows(
+                  c,
+                  p,
+                  accounts.where((a) => a.provider == p.id).toList(),
                 ),
             ],
           ),
         ),
 
-        const SizedBox(height: AppTokens.s24),
-        _heading(c, context.tr('Free-tier providers')),
-        Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: AppTokens.s8),
-          child: Text(
-            context.tr('Ready-made endpoints with a free allowance. Each '
-                'needs its own API key unless marked otherwise.'),
-            style: TextStyle(color: c.textMuted, fontSize: 12),
-          ),
-        ),
-        catalog.when(
-          loading: () => const SizedBox.shrink(),
-          error: (e, _) => Text(
-              context.trArgs('Could not load the catalog: {e}', {'e': e}),
-              style: TextStyle(color: c.textMuted, fontSize: 12)),
-          data: (list) => Wrap(
-            spacing: AppTokens.s12,
-            runSpacing: AppTokens.s12,
-            children: [
-              for (final p in list)
-                SizedBox(width: 320, child: _presetCard(c, p)),
+        const SizedBox(height: AppTokens.s16),
+        _SignInCard(
+          title: context.tr('Free-tier providers'),
+          subtitle: context.tr('Ready-made endpoints with a free allowance. '
+              'Each needs its own API key unless marked otherwise.'),
+          children: catalog.when(
+            loading: () => const [],
+            error: (e, _) => [
+              Padding(
+                padding: const EdgeInsets.all(AppTokens.s12),
+                child: Text(
+                    context.trArgs('Could not load the catalog: {e}', {'e': e}),
+                    style: TextStyle(color: c.textMuted, fontSize: 12)),
+              ),
             ],
+            data: (list) => [for (final p in list) _presetRow(c, p)],
           ),
         ),
+
+        const SizedBox(height: AppTokens.s16),
+        _riskBanner(c),
       ],
     );
   }
 
-  Widget _heading(dynamic c, String text) => Text(
-        text,
-        style: TextStyle(
-            color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.w700),
-      );
+  /// Picks a free-tier preset and runs the same add flow as its row button.
+  Widget _addProviderButton(List<CatalogProvider> presets) {
+    return PopupMenuButton<CatalogProvider>(
+      enabled: presets.isNotEmpty,
+      tooltip: context.tr('Add provider'),
+      position: PopupMenuPosition.under,
+      onSelected: _addPreset,
+      itemBuilder: (_) => [
+        for (final p in presets)
+          PopupMenuItem(value: p, child: Text(p.displayName)),
+      ],
+      child: IgnorePointer(
+        child: OutlinedButton.icon(
+          icon: const Icon(Icons.add, size: 14),
+          label: Text(context.tr('Add provider'),
+              style: const TextStyle(fontSize: 12)),
+          onPressed: presets.isEmpty ? null : () {},
+        ),
+      ),
+    );
+  }
 
   Widget _riskBanner(dynamic c) {
+    final amber = AppTokens.warning;
     return Container(
+      padding: const EdgeInsets.all(AppTokens.s12),
       decoration: BoxDecoration(
-        color: Colors.orange.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-        border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+        color: amber.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppTokens.rLg),
+        border: Border.all(color: amber.withValues(alpha: 0.3)),
       ),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          initiallyExpanded: _riskExpanded,
-          onExpansionChanged: (v) => setState(() => _riskExpanded = v),
-          tilePadding: const EdgeInsets.symmetric(horizontal: AppTokens.s12),
-          leading: const Icon(Icons.warning_amber_rounded,
-              size: 18, color: Colors.orange),
-          title: Text(
-            context.tr(
-                "Subscription sign-in is against the vendors' terms of "
-                'service'),
-            style: const TextStyle(color: Colors.orange, fontSize: 13),
-          ),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppTokens.s12, 0,
-                  AppTokens.s12, AppTokens.s12),
-              child: Text(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.warning_amber_rounded, size: 18, color: amber),
+        const SizedBox(width: AppTokens.s12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.tr(
+                    "Subscription sign-in is against the vendors' terms of "
+                    'service'),
+                style: TextStyle(
+                    color: amber, fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: AppTokens.s4),
+              Text(
                 context.tr(
                     "Subscription credentials are licensed for each vendor's "
                     'own clients. Using them from SenClaw can get the account '
@@ -850,226 +889,276 @@ class _ProviderSignInSectionState extends ConsumerState<ProviderSignInSection> {
                     'you depend on, use an API key.'),
                 style: TextStyle(color: c.textSecondary, fontSize: 12),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+      ]),
     );
   }
 
-  Widget _providerCard(dynamic c, OauthProviderDef p, List<OauthAccount> mine) {
+  /// One row per connected account; a provider with none gets a single
+  /// "needs sign-in" row. The last row of a provider carries its sign-in
+  /// button.
+  List<Widget> _providerRows(
+      dynamic c, OauthProviderDef p, List<OauthAccount> mine) {
     final busy = _connecting == p.id;
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-        border: Border.all(
-          color: mine.isNotEmpty
-              ? _brandColor(p.brandColor).withValues(alpha: 0.4)
-              : c.border,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ProviderLogo(color: p.brandColor, mark: p.brandMark, size: 38),
-            const SizedBox(width: AppTokens.s8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    Flexible(
-                      child: Text(p.displayName,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: c.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600)),
-                    ),
-                    if (mine.isNotEmpty) ...[
-                      const SizedBox(width: 4),
-                      const Icon(Icons.check_circle,
-                          size: 13, color: Colors.greenAccent),
-                    ],
-                  ]),
-                  Text(
-                    context.tr(
-                        p.isDeviceFlow ? 'Device code' : 'Browser redirect'),
-                    style: TextStyle(color: c.textMuted, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
+    final connect = busy
+        ? const SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(strokeWidth: 2))
+        : null;
+
+    Widget connectButton() {
+      final label = Text(context.tr(mine.isEmpty ? 'Connect' : 'Add another'),
+          style: const TextStyle(fontSize: 12));
+      final icon = connect ?? const Icon(Icons.link, size: 15);
+      return mine.isEmpty
+          ? FilledButton.icon(
+              icon: icon,
+              label: label,
+              onPressed: busy ? null : () => _connect(p))
+          : OutlinedButton.icon(
+              icon: icon,
+              label: label,
+              onPressed: busy ? null : () => _connect(p));
+    }
+
+    final kind = context.tr(p.isDeviceFlow ? 'Device code' : 'Browser redirect');
+    final port = p.requiresFixedPort
+        ? Text(context.tr('Needs port 1455 free.'),
+            style: TextStyle(color: c.textMuted, fontSize: 11))
+        : null;
+
+    if (mine.isEmpty) {
+      return [
+        _SignInRow(
+          logo: ProviderLogo(color: p.brandColor, mark: p.brandMark),
+          title: p.displayName,
+          detail: Text(kind,
+              style: TextStyle(color: c.textMuted, fontSize: 12)),
+          extra: port,
+          status: _Pill(context.tr('Needs sign-in'), color: AppTokens.warning),
+          actions: [
             Tooltip(
               message: p.riskNotice,
               child: const Icon(Icons.warning_amber_rounded,
                   size: 14, color: Colors.orange),
             ),
-          ]),
-          for (final a in mine) ...[
-            const SizedBox(height: AppTokens.s8),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppTokens.s8, vertical: 4),
-              decoration: BoxDecoration(
-                color: c.bg,
-                borderRadius: BorderRadius.circular(AppTokens.rSm),
-              ),
-              // Two lines rather than one: an email plus an expiry pill plus
-              // three actions does not fit a 268pt card on one row.
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    Expanded(
-                      child: Text(a.email ?? a.label,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              TextStyle(color: c.textSecondary, fontSize: 11)),
-                    ),
-                    const SizedBox(width: 6),
-                    _expiryPill(context, a),
-                  ]),
-                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                    IconButton(
-                      tooltip: context.tr('Use as model'),
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.only(left: 8),
-                      icon: Icon(Icons.add_circle_outline,
-                          size: 15, color: c.textSecondary),
-                      onPressed: () => _useAsModel(p, a),
-                    ),
-                    IconButton(
-                      tooltip: context.tr(a.hasRefreshToken
-                          ? 'Refresh token'
-                          : 'No refresh token — reconnect by hand'),
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.only(left: 8),
-                      icon: Icon(Icons.refresh,
-                          size: 15,
-                          color: a.hasRefreshToken
-                              ? c.textSecondary
-                              : c.textMuted),
-                      onPressed:
-                          a.hasRefreshToken ? () => _refreshAccount(a) : null,
-                    ),
-                    IconButton(
-                      tooltip: context.tr('Disconnect'),
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.only(left: 8),
-                      icon: const Icon(Icons.link_off,
-                          size: 15, color: Colors.redAccent),
-                      onPressed: () => _disconnect(a),
-                    ),
-                  ]),
-                ],
-              ),
-            ),
-            if (a.lastError != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(a.lastError!,
-                    style: const TextStyle(
-                        color: Colors.redAccent, fontSize: 11)),
-              ),
+            connectButton(),
           ],
-          const SizedBox(height: AppTokens.s8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              icon: busy
-                  ? const SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.link, size: 15),
-              label: Text(context.tr(mine.isEmpty ? 'Connect' : 'Add another'),
-                  style: const TextStyle(fontSize: 12)),
-              onPressed: busy ? null : () => _connect(p),
+        ),
+      ];
+    }
+
+    return [
+      for (var i = 0; i < mine.length; i++)
+        _SignInRow(
+          logo: ProviderLogo(color: p.brandColor, mark: p.brandMark),
+          title: p.displayName,
+          detail: Text(mine[i].email ?? mine[i].label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: c.textMuted, fontSize: 12)),
+          extra: i == 0 ? port : null,
+          error: mine[i].lastError,
+          status: Row(mainAxisSize: MainAxisSize.min, children: [
+            _Pill(context.tr('Connected'), color: AppTokens.success),
+            const SizedBox(width: 4),
+            _expiryPill(context, mine[i]),
+          ]),
+          actions: [
+            IconButton(
+              tooltip: context.tr('Use as model'),
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(),
+              padding: const EdgeInsets.only(left: 8),
+              icon: Icon(Icons.add_circle_outline,
+                  size: 15, color: c.textSecondary),
+              onPressed: () => _useAsModel(p, mine[i]),
             ),
+            IconButton(
+              tooltip: context.tr(mine[i].hasRefreshToken
+                  ? 'Refresh token'
+                  : 'No refresh token — reconnect by hand'),
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(),
+              padding: const EdgeInsets.only(left: 8),
+              icon: Icon(Icons.refresh,
+                  size: 15,
+                  color: mine[i].hasRefreshToken
+                      ? c.textSecondary
+                      : c.textMuted),
+              onPressed: mine[i].hasRefreshToken
+                  ? () => _refreshAccount(mine[i])
+                  : null,
+            ),
+            IconButton(
+              tooltip: context.tr('Disconnect'),
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(),
+              padding: const EdgeInsets.only(left: 8),
+              icon: const Icon(Icons.link_off,
+                  size: 15, color: Colors.redAccent),
+              onPressed: () => _disconnect(mine[i]),
+            ),
+            if (i == mine.length - 1) ...[
+              const SizedBox(width: AppTokens.s8),
+              connectButton(),
+            ],
+          ],
+        ),
+    ];
+  }
+
+  Widget _presetRow(dynamic c, CatalogProvider p) {
+    return _SignInRow(
+      logo: ProviderLogo(color: p.brandColor, mark: p.brandMark),
+      title: p.displayName,
+      detail: Text(p.note,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: c.textMuted, fontSize: 12)),
+      status: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (!p.needsKey)
+          _Pill(context.tr('No key'), color: AppTokens.success),
+        if (p.urlPlaceholder != null) ...[
+          if (!p.needsKey) const SizedBox(width: 4),
+          _Pill(
+              context.trArgs('needs {field}', {'field': p.urlPlaceholder}),
+              color: Colors.lightBlueAccent),
+        ],
+      ]),
+      actions: [
+        if (p.signupUrl != null)
+          TextButton.icon(
+            icon: const Icon(Icons.open_in_new, size: 14),
+            label: Text(context.tr('Get key'),
+                style: const TextStyle(fontSize: 12)),
+            onPressed: () => launchUrl(Uri.parse(p.signupUrl!),
+                mode: LaunchMode.externalApplication),
           ),
-          if (p.requiresFixedPort)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(context.tr('Needs port 1455 free.'),
-                  style: TextStyle(color: c.textMuted, fontSize: 11)),
-            ),
+        const SizedBox(width: AppTokens.s8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.add, size: 14),
+          label: Text(context.tr('Add'), style: const TextStyle(fontSize: 12)),
+          onPressed: () => _addPreset(p),
+        ),
+      ],
+    );
+  }
+}
+
+/// Titled card whose children are rows separated by hairlines.
+class _SignInCard extends StatelessWidget {
+  const _SignInCard({
+    required this.title,
+    required this.children,
+    this.subtitle,
+    this.trailing,
+  });
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppTokens.rLg),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppTokens.s16),
+            child: Row(children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: TextStyle(
+                            color: c.textPrimary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700)),
+                    if (subtitle != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(subtitle!,
+                            style:
+                                TextStyle(color: c.textMuted, fontSize: 12)),
+                      ),
+                  ],
+                ),
+              ),
+              ?trailing,
+            ]),
+          ),
+          for (final w in children) ...[
+            Divider(height: 1, color: c.border),
+            w,
+          ],
         ],
       ),
     );
   }
+}
 
-  Widget _presetCard(dynamic c, CatalogProvider p) {
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ProviderLogo(color: p.brandColor, mark: p.brandMark, size: 32),
-            const SizedBox(width: AppTokens.s8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    Flexible(
-                      child: Text(p.displayName,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: c.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600)),
-                    ),
-                    if (!p.needsKey) ...[
-                      const SizedBox(width: 6),
-                      _Pill(context.tr('No key'), color: Colors.greenAccent),
-                    ],
-                    if (p.urlPlaceholder != null) ...[
-                      const SizedBox(width: 6),
-                      _Pill(
-                          context.trArgs(
-                              'needs {field}', {'field': p.urlPlaceholder}),
-                          color: Colors.lightBlueAccent),
-                    ],
-                  ]),
-                  Text(p.note,
-                      style: TextStyle(color: c.textMuted, fontSize: 11)),
-                ],
-              ),
-            ),
-          ]),
-          const SizedBox(height: AppTokens.s8),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            if (p.signupUrl != null)
-              TextButton.icon(
-                icon: const Icon(Icons.open_in_new, size: 14),
-                label: Text(context.tr('Get key'),
-                    style: const TextStyle(fontSize: 12)),
-                onPressed: () => launchUrl(Uri.parse(p.signupUrl!),
-                    mode: LaunchMode.externalApplication),
-              ),
-            const SizedBox(width: AppTokens.s8),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.add, size: 14),
-              label:
-                  Text(context.tr('Add'), style: const TextStyle(fontSize: 12)),
-              onPressed: () => _addPreset(p),
-            ),
-          ]),
-        ],
-      ),
+/// Logo, name + detail on the left; status pill and actions on the right.
+class _SignInRow extends StatelessWidget {
+  const _SignInRow({
+    required this.logo,
+    required this.title,
+    required this.detail,
+    required this.status,
+    required this.actions,
+    this.extra,
+    this.error,
+  });
+  final Widget logo;
+  final String title;
+  final Widget detail;
+  final Widget? extra;
+  final String? error;
+  final Widget status;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.s16, vertical: AppTokens.s12),
+      child: Row(children: [
+        logo,
+        const SizedBox(width: AppTokens.s12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: c.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700)),
+              detail,
+              ?extra,
+              if (error != null)
+                Text(error!,
+                    style: const TextStyle(
+                        color: Colors.redAccent, fontSize: 11)),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppTokens.s8),
+        status,
+        const SizedBox(width: AppTokens.s8),
+        ...actions,
+      ]),
     );
   }
 }

@@ -89,4 +89,16 @@ const Map<String, String> viSettingsMisc = {
   'No key': 'Không cần key',
   'needs {field}': 'cần {field}',
   'Get key': 'Lấy key',
+
+  // Providers redesign
+  'Sign in to accounts, paste API keys, and pick the default model for '
+          'each job.':
+      'Đăng nhập tài khoản, dán API key và chọn model mặc định cho từng '
+          'tác vụ.',
+  'Connected accounts': 'Tài khoản đã kết nối',
+  'Add provider': 'Thêm nhà cung cấp',
+  'Needs sign-in': 'Cần đăng nhập',
+  'Default models': 'Model mặc định',
+  'Reasoning': 'Suy luận',
+  'Endpoints': 'Điểm cuối',
 };

@@ -41,13 +41,17 @@ class ScPageHeader extends StatelessWidget {
                   color: c.textMuted, fontSize: compact ? 12 : 13, height: 1.4)),
       ],
     );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(child: text),
-        if (actions.isNotEmpty) ...[
+    if (actions.isEmpty) return text;
+    // Actions keep their natural width at the right edge; they wrap only when
+    // they would take more than 60% of the row.
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(child: text),
           const SizedBox(width: AppTokens.s12),
-          Flexible(
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
             child: Wrap(
               alignment: WrapAlignment.end,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -57,7 +61,7 @@ class ScPageHeader extends StatelessWidget {
             ),
           ),
         ],
-      ],
+      ),
     );
   }
 }

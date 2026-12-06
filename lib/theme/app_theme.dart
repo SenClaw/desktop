@@ -9,6 +9,10 @@ class AppTheme {
   static ThemeData dark() => _build(Brightness.dark, AppColors.dark);
   static ThemeData light() => _build(Brightness.light, AppColors.light);
 
+  /// Screenshot tests set this to a font they load, because the test engine
+  /// has none of the system families below. Null in the app.
+  static String? debugFontFamily;
+
   // antd default font stack.
   static const List<String> _fontStack = [
     '-apple-system',
@@ -39,6 +43,7 @@ class AppTheme {
       // Dropdown (DropdownButtonFormField) menus paint on canvasColor — keep it
       // on the container surface so popups read as cards, not the page bg.
       canvasColor: c.surface,
+      fontFamily: debugFontFamily,
       fontFamilyFallback: _fontStack,
       dividerColor: c.border,
       splashFactory: NoSplash.splashFactory, // antd has no ink ripple
@@ -96,7 +101,7 @@ class AppTheme {
               : const Color(0xFF000000).withValues(alpha: 0.85),
           borderRadius: BorderRadius.circular(AppTokens.rMd),
         ),
-        textStyle: const TextStyle(color: Colors.white, fontSize: 13),
+        textStyle: TextStyle(fontFamily: debugFontFamily, color: Colors.white, fontSize: 13),
       ),
       // antd bordered input: subtle container fill, 1px split border, 6px
       // radius, accent focus ring, comfortable ~40px control height. Labels
@@ -141,7 +146,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppTokens.rMd),
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+          textStyle: TextStyle(fontFamily: debugFontFamily, fontWeight: FontWeight.w500, fontSize: 14),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -153,7 +158,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppTokens.rMd),
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w400, fontSize: 14),
+          textStyle: TextStyle(fontFamily: debugFontFamily, fontWeight: FontWeight.w400, fontSize: 14),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -164,7 +169,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppTokens.rMd),
           ),
-          textStyle: const TextStyle(fontSize: 14),
+          textStyle: TextStyle(fontFamily: debugFontFamily, fontSize: 14),
         ),
       ),
       switchTheme: SwitchThemeData(
@@ -181,7 +186,7 @@ class AppTheme {
           side: BorderSide(color: c.border),
           borderRadius: BorderRadius.circular(AppTokens.rLg),
         ),
-        textStyle: TextStyle(color: c.textPrimary, fontSize: 14),
+        textStyle: TextStyle(fontFamily: debugFontFamily, color: c.textPrimary, fontSize: 14),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: c.surface,

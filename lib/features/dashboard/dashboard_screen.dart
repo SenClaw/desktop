@@ -21,6 +21,7 @@ import '../space/space_providers.dart';
 import '../space/space_screen.dart'
     show showCreateEventDialog, showDayEventsDialog, showCreateNoteDialog;
 import '../../widgets/embedded_web.dart';
+import '../../widgets/refresh_on_mount.dart';
 import '../../app/command_palette.dart' show showCommandPalette;
 
 /// Home: what needs you first, then today, then what to pick up again and what
@@ -41,21 +42,25 @@ class DashboardScreen extends ConsumerWidget {
     final groups = ref.watch(groupsProvider);
     final agentStates = ref.watch(agentStatesProvider);
     final dispatch = ref.watch(dispatchProvider);
-    final unreadNotifs =
-        ref.watch(notificationsProvider).where((n) => !n.read).toList();
+    final unreadNotifs = ref
+        .watch(notificationsProvider)
+        .where((n) => !n.read)
+        .toList();
     final unreadChats = groups.fold<int>(0, (sum, g) => sum + g.unread);
     final pinnedAppIds = ref.watch(pinnedAppsProvider);
     final allApps = ref.watch(spaceAppsProvider).valueOrNull ?? const [];
-    final pinnedApps =
-        allApps.where((a) => pinnedAppIds.contains(a.id)).toList();
+    final pinnedApps = allApps
+        .where((a) => pinnedAppIds.contains(a.id))
+        .toList();
     final dashWidgets = ref.watch(dashboardWidgetsProvider);
     final appsWithWidgets = allApps.where((a) => a.widgets.isNotEmpty).toList();
 
     final activeChats = agentStates.entries
         .where((e) => kActiveStates.contains(e.value))
         .length;
-    final runningDispatch =
-        dispatch.parents.where((p) => p.status == 'running').length;
+    final runningDispatch = dispatch.parents
+        .where((p) => p.status == 'running')
+        .length;
 
     void refreshAll() {
       ref.invalidate(bgStatsProvider);
@@ -67,8 +72,11 @@ class DashboardScreen extends ConsumerWidget {
     return SectionScaffold(
       title: context.tr(_greeting()),
       subtitle: activeChats > 0
-          ? context.trPlural(activeChats, '{n} agent working right now',
-              '{n} agents working right now')
+          ? context.trPlural(
+              activeChats,
+              '{n} agent working right now',
+              '{n} agents working right now',
+            )
           : context.tr('Your agents are standing by'),
       actions: [
         Tooltip(
@@ -100,79 +108,85 @@ class DashboardScreen extends ConsumerWidget {
           icon: const Icon(Icons.refresh, size: 18),
         ),
       ],
-      body: ListView(
-        padding: const EdgeInsets.all(AppTokens.s24),
-        children: [
-          // Needs you: each piece hides itself while it has nothing.
-          const BrowserApprovalsCard(),
-          const _BgAttention(),
-          if (unreadNotifs.isNotEmpty || unreadChats > 0) ...[
-            _NotificationsAlert(
-              notifs: unreadNotifs,
-              unreadChats: unreadChats,
-            ),
-            const SizedBox(height: AppTokens.s16),
-          ],
-          LayoutBuilder(
-            builder: (context, cns) {
-              // Left: today, then what to pick up again.
-              final left = Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _EventsPanel(),
-                  const SizedBox(height: AppTokens.s16),
-                  const _SchedulesPanel(),
-                  const SizedBox(height: AppTokens.s16),
-                  _RecentChats(groups: groups),
-                ],
-              );
-              // Right: what is running, then the apps and widgets you placed.
-              final right = Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _ActivityPanel(
-                    agentStates: agentStates,
-                    groups: groups,
-                    dispatch: dispatch,
-                    runningDispatch: runningDispatch,
-                  ),
-                  const SizedBox(height: AppTokens.s16),
-                  if (pinnedApps.isNotEmpty) ...[
-                    _PinnedApps(apps: pinnedApps),
-                    const SizedBox(height: AppTokens.s16),
-                  ],
-                  if (dashWidgets.isNotEmpty || appsWithWidgets.isNotEmpty) ...[
-                    _DashboardWidgets(
-                      placed: dashWidgets,
-                      allApps: allApps,
-                      appsWithWidgets: appsWithWidgets,
-                    ),
-                    const SizedBox(height: AppTokens.s16),
-                  ],
-                  const _MiniCalendar(),
-                ],
-              );
-              if (cns.maxWidth < 820) {
-                return Column(
+      // Re-read the failing background tasks each time Home opens: nothing
+      // polls them.
+      body: RefreshOnMount(
+        providers: [bgStatsProvider],
+        child: ListView(
+          padding: const EdgeInsets.all(AppTokens.s24),
+          children: [
+            // Needs you: each piece hides itself while it has nothing.
+            const BrowserApprovalsCard(),
+            const _BgAttention(),
+            if (unreadNotifs.isNotEmpty || unreadChats > 0) ...[
+              _NotificationsAlert(
+                notifs: unreadNotifs,
+                unreadChats: unreadChats,
+              ),
+              const SizedBox(height: AppTokens.s16),
+            ],
+            LayoutBuilder(
+              builder: (context, cns) {
+                // Left: today, then what to pick up again.
+                final left = Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    left,
+                    const _EventsPanel(),
                     const SizedBox(height: AppTokens.s16),
-                    right,
+                    const _SchedulesPanel(),
+                    const SizedBox(height: AppTokens.s16),
+                    _RecentChats(groups: groups),
                   ],
                 );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 3, child: left),
-                  const SizedBox(width: AppTokens.s16),
-                  Expanded(flex: 2, child: right),
-                ],
-              );
-            },
-          ),
-        ],
+                // Right: what is running, then the apps and widgets you placed.
+                final right = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _ActivityPanel(
+                      agentStates: agentStates,
+                      groups: groups,
+                      dispatch: dispatch,
+                      runningDispatch: runningDispatch,
+                    ),
+                    const SizedBox(height: AppTokens.s16),
+                    if (pinnedApps.isNotEmpty) ...[
+                      _PinnedApps(apps: pinnedApps),
+                      const SizedBox(height: AppTokens.s16),
+                    ],
+                    if (dashWidgets.isNotEmpty ||
+                        appsWithWidgets.isNotEmpty) ...[
+                      _DashboardWidgets(
+                        placed: dashWidgets,
+                        allApps: allApps,
+                        appsWithWidgets: appsWithWidgets,
+                      ),
+                      const SizedBox(height: AppTokens.s16),
+                    ],
+                    const _MiniCalendar(),
+                  ],
+                );
+                if (cns.maxWidth < 820) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      left,
+                      const SizedBox(height: AppTokens.s16),
+                      right,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 3, child: left),
+                    const SizedBox(width: AppTokens.s16),
+                    Expanded(flex: 2, child: right),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -186,7 +200,8 @@ class _BgAttention extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final items = ref.watch(bgStatsProvider).valueOrNull?.attention ??
+    final items =
+        ref.watch(bgStatsProvider).valueOrNull?.attention ??
         const <BackgroundAttention>[];
     if (items.isEmpty) return const SizedBox.shrink();
     return Container(
@@ -202,16 +217,20 @@ class _BgAttention extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.warning_amber_rounded,
-                  size: 16, color: AppTokens.danger),
+              const Icon(
+                Icons.warning_amber_rounded,
+                size: 16,
+                color: AppTokens.danger,
+              ),
               const SizedBox(width: AppTokens.s8),
               Expanded(
                 child: Text(
                   context.trArgs('Needs attention ({n})', {'n': items.length}),
                   style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700),
+                    color: c.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               TextButton(
@@ -231,15 +250,17 @@ class _BgAttention extends ConsumerWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(a.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              TextStyle(color: c.textPrimary, fontSize: 12.5)),
+                      child: Text(
+                        a.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: c.textPrimary, fontSize: 12.5),
+                      ),
                     ),
                     Text(
-                      context.trArgs(
-                          '{n}× failed', {'n': a.consecutiveFailures}),
+                      context.trArgs('{n}× failed', {
+                        'n': a.consecutiveFailures,
+                      }),
                       style: TextStyle(color: c.textMuted, fontSize: 11.5),
                     ),
                   ],
@@ -292,16 +313,26 @@ class _NotificationsAlert extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppTokens.s20, AppTokens.s12,
-                AppTokens.s12, AppTokens.s12),
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.s20,
+              AppTokens.s12,
+              AppTokens.s12,
+              AppTokens.s12,
+            ),
             child: Row(
               children: [
-                const Icon(Icons.notifications_active_outlined,
-                    size: 16, color: accent),
+                const Icon(
+                  Icons.notifications_active_outlined,
+                  size: 16,
+                  color: accent,
+                ),
                 const SizedBox(width: AppTokens.s8),
                 Text(
-                  context.trPlural(total, '{n} unread notification',
-                      '{n} unread notifications'),
+                  context.trPlural(
+                    total,
+                    '{n} unread notification',
+                    '{n} unread notifications',
+                  ),
                   style: TextStyle(
                     color: c.textPrimary,
                     fontSize: 13,
@@ -321,8 +352,11 @@ class _NotificationsAlert extends ConsumerWidget {
           if (unreadChats > 0)
             _AlertRow(
               icon: Icons.forum_outlined,
-              title: context.trPlural(unreadChats, '{n} unread chat message',
-                  '{n} unread chat messages'),
+              title: context.trPlural(
+                unreadChats,
+                '{n} unread chat message',
+                '{n} unread chat messages',
+              ),
               detail: context.tr('Across your conversations'),
               onTap: () => context.go('/chat'),
             ),
@@ -336,8 +370,12 @@ class _NotificationsAlert extends ConsumerWidget {
             ),
           if (notifs.length > 5)
             Padding(
-              padding: const EdgeInsets.fromLTRB(AppTokens.s20, 0,
-                  AppTokens.s20, AppTokens.s12),
+              padding: const EdgeInsets.fromLTRB(
+                AppTokens.s20,
+                0,
+                AppTokens.s20,
+                AppTokens.s12,
+              ),
               child: Text(
                 context.trArgs('+{n} more', {'n': notifs.length - 5}),
                 style: TextStyle(color: c.textMuted, fontSize: 12),
@@ -368,7 +406,9 @@ class _AlertRow extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.s20, vertical: AppTokens.s8),
+          horizontal: AppTokens.s20,
+          vertical: AppTokens.s8,
+        ),
         child: Row(
           children: [
             Icon(icon, size: 15, color: c.textSecondary),
@@ -426,8 +466,12 @@ class _Panel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppTokens.s20, AppTokens.s16,
-                AppTokens.s20, AppTokens.s12),
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.s20,
+              AppTokens.s16,
+              AppTokens.s20,
+              AppTokens.s12,
+            ),
             child: Row(
               children: [
                 Icon(icon, size: 16, color: c.textSecondary),
@@ -460,8 +504,7 @@ class _EmptyHint extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(AppTokens.s24),
       child: Center(
-        child: Text(text,
-            style: TextStyle(color: c.textMuted, fontSize: 12)),
+        child: Text(text, style: TextStyle(color: c.textMuted, fontSize: 12)),
       ),
     );
   }
@@ -480,7 +523,8 @@ class _PinnedApps extends ConsumerWidget {
       icon: Icons.push_pin_outlined,
       child: apps.isEmpty
           ? _EmptyHint(
-              context.tr('No pinned apps — right-click an app to pin it.'))
+              context.tr('No pinned apps — right-click an app to pin it.'),
+            )
           : Padding(
               padding: const EdgeInsets.all(AppTokens.s16),
               child: Wrap(
@@ -490,8 +534,7 @@ class _PinnedApps extends ConsumerWidget {
                   for (final app in apps)
                     _PinnedAppChip(
                       app: app,
-                      running:
-                          ref.watch(runningAppsProvider).isRunning(app.id),
+                      running: ref.watch(runningAppsProvider).isRunning(app.id),
                       onTap: () {
                         ref.read(runningAppsProvider.notifier).open(app);
                         context.go('/apps');
@@ -514,11 +557,11 @@ const _kWidgetSizes = ['small', 'medium', 'large'];
 
 /// English label for a widget size id (`context.tr` it at the usage site).
 String _sizeLabel(String s) => switch (s) {
-      'small' => 'Small',
-      'medium' => 'Medium',
-      'large' => 'Large',
-      _ => s,
-    };
+  'small' => 'Small',
+  'medium' => 'Medium',
+  'large' => 'Large',
+  _ => s,
+};
 
 class _DashboardWidgets extends ConsumerStatefulWidget {
   const _DashboardWidgets({
@@ -559,7 +602,9 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
 
     Widget body;
     if (placed.isEmpty) {
-      body = _EmptyHint(context.tr('No widgets yet — press "Add" to place one.'));
+      body = _EmptyHint(
+        context.tr('No widgets yet — press "Add" to place one.'),
+      );
     } else {
       // ONE grid for both view + edit. In edit mode each tile gains in-place
       // remove/resize controls and becomes drag-to-reorder.
@@ -594,7 +639,11 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
           // Header with title + edit toggle + add.
           Padding(
             padding: const EdgeInsets.fromLTRB(
-                AppTokens.s20, AppTokens.s8, AppTokens.s8, AppTokens.s8),
+              AppTokens.s20,
+              AppTokens.s8,
+              AppTokens.s8,
+              AppTokens.s8,
+            ),
             child: Row(
               children: [
                 Icon(Icons.widgets_outlined, size: 16, color: c.textSecondary),
@@ -614,7 +663,9 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
                   label: Text(context.tr('Add')),
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: AppTokens.s8, vertical: 2),
+                      horizontal: AppTokens.s8,
+                      vertical: 2,
+                    ),
                     minimumSize: const Size(0, 30),
                   ),
                 ),
@@ -626,7 +677,9 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
                     style: TextButton.styleFrom(
                       foregroundColor: _edit ? AppTokens.brand : null,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: AppTokens.s8, vertical: 2),
+                        horizontal: AppTokens.s8,
+                        vertical: 2,
+                      ),
                       minimumSize: const Size(0, 30),
                     ),
                   ),
@@ -650,8 +703,14 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
 
   /// One grid tile. View mode = clean live widget (no label). Edit mode = same
   /// live widget with in-place remove + resize controls, drag-to-reorder.
-  Widget _gridTile(PlacedWidget pw, int index, double colWidth, double gap,
-      String theme, AppColors c) {
+  Widget _gridTile(
+    PlacedWidget pw,
+    int index,
+    double colWidth,
+    double gap,
+    String theme,
+    AppColors c,
+  ) {
     final resolved = _resolve(pw);
     if (resolved == null) return const SizedBox.shrink();
     final app = resolved.$1;
@@ -669,8 +728,12 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
           border: Border.all(color: c.border),
           borderRadius: BorderRadius.circular(AppTokens.rLg),
         ),
-        child: embeddedWebView(widgetUrl,
-            title: wDef.name, theme: theme, instanceKey: 'widget-${pw.key}'),
+        child: embeddedWebView(
+          widgetUrl,
+          title: wDef.name,
+          theme: theme,
+          instanceKey: 'widget-${pw.key}',
+        ),
       ),
     );
 
@@ -705,7 +768,9 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(AppTokens.rLg),
                   border: Border.all(
-                      color: AppTokens.brand.withValues(alpha: 0.55), width: 2),
+                    color: AppTokens.brand.withValues(alpha: 0.55),
+                    width: 2,
+                  ),
                 ),
               ),
             ),
@@ -714,16 +779,20 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
           Positioned(
             top: 4,
             left: 4,
-            child: _circleBtn(Icons.remove, AppTokens.danger,
-                () => notifier.remove(index)),
+            child: _circleBtn(
+              Icons.remove,
+              AppTokens.danger,
+              () => notifier.remove(index),
+            ),
           ),
           // Resize (cycles small → medium → large).
           Positioned(
             bottom: 6,
             right: 6,
             child: _sizeChip(size, () {
-              final next = _kWidgetSizes[
-                  (_kWidgetSizes.indexOf(size) + 1) % _kWidgetSizes.length];
+              final next =
+                  _kWidgetSizes[(_kWidgetSizes.indexOf(size) + 1) %
+                      _kWidgetSizes.length];
               notifier.setSize(index, next);
             }),
           ),
@@ -752,78 +821,91 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
   }
 
   Widget _circleBtn(IconData icon, Color color, VoidCallback onTap) => Material(
-        color: Colors.transparent,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 3)],
-            ),
-            child: Icon(icon, size: 14, color: Colors.white),
-          ),
+    color: Colors.transparent,
+    shape: const CircleBorder(),
+    child: InkWell(
+      customBorder: const CircleBorder(),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 3)],
         ),
-      );
+        child: Icon(icon, size: 14, color: Colors.white),
+      ),
+    ),
+  );
 
   Widget _sizeChip(String size, VoidCallback onTap) => Material(
-        color: Colors.transparent,
-        child: InkWell(
+    color: Colors.transparent,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(AppTokens.rFull),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.62),
           borderRadius: BorderRadius.circular(AppTokens.rFull),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.62),
-              borderRadius: BorderRadius.circular(AppTokens.rFull),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.aspect_ratio, size: 12, color: Colors.white70),
-                const SizedBox(width: 4),
-                Text(context.tr(_sizeLabel(size)),
-                    style: const TextStyle(fontSize: 11, color: Colors.white)),
-              ],
-            ),
-          ),
         ),
-      );
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.aspect_ratio, size: 12, color: Colors.white70),
+            const SizedBox(width: 4),
+            Text(
+              context.tr(_sizeLabel(size)),
+              style: const TextStyle(fontSize: 11, color: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
-  Widget _dragFeedback(SpaceApp app, AppWidgetDef wDef, double width,
-          double height, AppColors c) =>
-      Material(
-        color: Colors.transparent,
-        child: Container(
-          width: width,
-          height: height,
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(AppTokens.rLg),
-            border: Border.all(color: AppTokens.brand, width: 2),
-            boxShadow: const [
-              BoxShadow(color: Colors.black38, blurRadius: 14, offset: Offset(0, 6)),
-            ],
+  Widget _dragFeedback(
+    SpaceApp app,
+    AppWidgetDef wDef,
+    double width,
+    double height,
+    AppColors c,
+  ) => Material(
+    color: Colors.transparent,
+    child: Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppTokens.rLg),
+        border: Border.all(color: AppTokens.brand, width: 2),
+        boxShadow: const [
+          BoxShadow(
+            color: Colors.black38,
+            blurRadius: 14,
+            offset: Offset(0, 6),
           ),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(app.icon, style: const TextStyle(fontSize: 30)),
-                const SizedBox(height: 6),
-                Text(wDef.name,
-                    style: TextStyle(
-                        color: c.textPrimary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600)),
-              ],
+        ],
+      ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(app.icon, style: const TextStyle(fontSize: 30)),
+            const SizedBox(height: 6),
+            Text(
+              wDef.name,
+              style: TextStyle(
+                color: c.textPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 
   void _showAddWidgetDialog(BuildContext context) {
     final ref = this.ref;
@@ -839,8 +921,12 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(AppTokens.s24),
-                    child: Text(ctx.tr('No widgets available.\n'
-                        'Install an app that ships widgets to get started.')),
+                    child: Text(
+                      ctx.tr(
+                        'No widgets available.\n'
+                        'Install an app that ships widgets to get started.',
+                      ),
+                    ),
                   ),
                 )
               : SingleChildScrollView(
@@ -851,18 +937,24 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
                       for (final app in appsWithWidgets) ...[
                         Padding(
                           padding: const EdgeInsets.only(
-                              top: AppTokens.s12, bottom: AppTokens.s8),
+                            top: AppTokens.s12,
+                            bottom: AppTokens.s8,
+                          ),
                           child: Row(
                             children: [
-                              Text(app.icon,
-                                  style: const TextStyle(fontSize: 16)),
+                              Text(
+                                app.icon,
+                                style: const TextStyle(fontSize: 16),
+                              ),
                               const SizedBox(width: AppTokens.s8),
-                              Text(app.name,
-                                  style: TextStyle(
-                                    color: c.textPrimary,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                  )),
+                              Text(
+                                app.name,
+                                style: TextStyle(
+                                  color: c.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -876,24 +968,37 @@ class _DashboardWidgetsState extends ConsumerState<_DashboardWidgets> {
                               size: 18,
                               color: c.textSecondary,
                             ),
-                            title: Text(w.name,
-                                style: const TextStyle(fontSize: 13)),
+                            title: Text(
+                              w.name,
+                              style: const TextStyle(fontSize: 13),
+                            ),
                             subtitle: w.description.isNotEmpty
-                                ? Text(w.description,
+                                ? Text(
+                                    w.description,
                                     style: TextStyle(
-                                        fontSize: 11, color: c.textMuted))
+                                      fontSize: 11,
+                                      color: c.textMuted,
+                                    ),
+                                  )
                                 : null,
                             trailing: Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: c.surfaceAlt,
-                                borderRadius:
-                                    BorderRadius.circular(AppTokens.rSm),
+                                borderRadius: BorderRadius.circular(
+                                  AppTokens.rSm,
+                                ),
                               ),
-                              child: Text(ctx.tr(_sizeLabel(w.size)),
-                                  style: TextStyle(
-                                      fontSize: 10, color: c.textMuted)),
+                              child: Text(
+                                ctx.tr(_sizeLabel(w.size)),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: c.textMuted,
+                                ),
+                              ),
                             ),
                             onTap: () {
                               ref
@@ -930,7 +1035,8 @@ class _MiniCalendar extends ConsumerWidget {
     final c = context.colors;
     final now = DateTime.now();
     final month = DateTime(now.year, now.month);
-    final events = ref.watch(eventsProvider).valueOrNull ?? const <SpaceEvent>[];
+    final events =
+        ref.watch(eventsProvider).valueOrNull ?? const <SpaceEvent>[];
     final eventDays = <String>{
       for (final e in events) '${e.start.year}-${e.start.month}-${e.start.day}',
     };
@@ -945,7 +1051,11 @@ class _MiniCalendar extends ConsumerWidget {
       icon: Icons.calendar_today_outlined,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-            AppTokens.s16, AppTokens.s12, AppTokens.s16, AppTokens.s16),
+          AppTokens.s16,
+          AppTokens.s12,
+          AppTokens.s16,
+          AppTokens.s16,
+        ),
         child: Column(
           children: [
             Row(
@@ -953,11 +1063,14 @@ class _MiniCalendar extends ConsumerWidget {
                 for (final d in dow)
                   Expanded(
                     child: Center(
-                      child: Text(d,
-                          style: TextStyle(
-                              color: c.textMuted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600)),
+                      child: Text(
+                        d,
+                        style: TextStyle(
+                          color: c.textMuted,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -1010,41 +1123,43 @@ class _MiniDay extends StatelessWidget {
           onTap: () => showDayEventsDialog(context, day),
           customBorder: const CircleBorder(),
           child: SizedBox(
-          width: 30,
-          height: 30,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isToday ? AppTokens.brand : Colors.transparent,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '${day.day}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: isToday ? FontWeight.w700 : FontWeight.w400,
-                    color: isToday
-                        ? Colors.white
-                        : (inMonth ? c.textSecondary : c.textMuted),
+            width: 30,
+            height: 30,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isToday ? AppTokens.brand : Colors.transparent,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '${day.day}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: isToday ? FontWeight.w700 : FontWeight.w400,
+                      color: isToday
+                          ? Colors.white
+                          : (inMonth ? c.textSecondary : c.textMuted),
+                    ),
                   ),
                 ),
-              ),
-              if (hasEvent && !isToday)
-                Positioned(
-                  bottom: 3,
-                  child: Container(
-                    width: 4,
-                    height: 4,
-                    decoration: const BoxDecoration(
-                        color: AppTokens.cyan, shape: BoxShape.circle),
+                if (hasEvent && !isToday)
+                  Positioned(
+                    bottom: 3,
+                    child: Container(
+                      width: 4,
+                      height: 4,
+                      decoration: const BoxDecoration(
+                        color: AppTokens.cyan,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );
@@ -1074,7 +1189,9 @@ class _PinnedAppChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.bg,
           border: Border.all(
-              color: running ? c.accent : c.border, width: running ? 1.5 : 1),
+            color: running ? c.accent : c.border,
+            width: running ? 1.5 : 1,
+          ),
           borderRadius: BorderRadius.circular(AppTokens.rXl),
         ),
         child: Stack(
@@ -1108,7 +1225,9 @@ class _PinnedAppChip extends StatelessWidget {
                   height: 8,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                        color: AppTokens.success, shape: BoxShape.circle),
+                      color: AppTokens.success,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
               ),
@@ -1135,15 +1254,19 @@ class _EventsPanel extends ConsumerWidget {
         padding: EdgeInsets.all(AppTokens.s24),
         child: Center(
           child: SizedBox(
-              width: 18, height: 18, child: CircularProgressIndicator()),
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(),
+          ),
         ),
       );
     } else {
       final now = DateTime.now();
-      final upcoming = (async.valueOrNull ?? const <SpaceEvent>[])
-          .where((e) => e.start.isAfter(now))
-          .toList()
-        ..sort((a, b) => a.startAt.compareTo(b.startAt));
+      final upcoming =
+          (async.valueOrNull ?? const <SpaceEvent>[])
+              .where((e) => e.start.isAfter(now))
+              .toList()
+            ..sort((a, b) => a.startAt.compareTo(b.startAt));
       final top = upcoming.take(6).toList();
       if (top.isEmpty) {
         body = _EmptyHint(context.tr('No upcoming events.'));
@@ -1169,7 +1292,9 @@ class _EventsPanel extends ConsumerWidget {
           Divider(height: 1, color: c.border),
           Padding(
             padding: const EdgeInsets.symmetric(
-                horizontal: AppTokens.s8, vertical: AppTokens.s8),
+              horizontal: AppTokens.s8,
+              vertical: AppTokens.s8,
+            ),
             child: Row(
               children: [
                 TextButton.icon(
@@ -1203,11 +1328,16 @@ class _EventRow extends StatelessWidget {
     final accent = isNext ? AppTokens.cyan : c.textMuted;
     return Padding(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s20, vertical: AppTokens.s12),
+        horizontal: AppTokens.s20,
+        vertical: AppTokens.s12,
+      ),
       child: Row(
         children: [
-          Icon(isNext ? Icons.event_available : Icons.event,
-              size: 16, color: isNext ? AppTokens.cyan : AppTokens.brandAlt),
+          Icon(
+            isNext ? Icons.event_available : Icons.event,
+            size: 16,
+            color: isNext ? AppTokens.cyan : AppTokens.brandAlt,
+          ),
           const SizedBox(width: AppTokens.s12),
           Expanded(
             child: Column(
@@ -1226,7 +1356,7 @@ class _EventRow extends StatelessWidget {
                 Text(
                   event.allDay
                       ? context.trArgs('{date} · All day', {
-                          'date': DateFormat('EEE d MMM').format(event.start)
+                          'date': DateFormat('EEE d MMM').format(event.start),
                         })
                       : DateFormat('EEE d MMM · HH:mm').format(event.start),
                   style: TextStyle(color: c.textMuted, fontSize: 12),
@@ -1237,7 +1367,9 @@ class _EventRow extends StatelessWidget {
           const SizedBox(width: AppTokens.s8),
           Container(
             padding: const EdgeInsets.symmetric(
-                horizontal: AppTokens.s8, vertical: 2),
+              horizontal: AppTokens.s8,
+              vertical: 2,
+            ),
             decoration: BoxDecoration(
               color: accent.withValues(alpha: isNext ? 0.16 : 0.0),
               borderRadius: BorderRadius.circular(AppTokens.rFull),
@@ -1245,9 +1377,10 @@ class _EventRow extends StatelessWidget {
             child: Text(
               _untilLabel(context, event.start),
               style: TextStyle(
-                  color: accent,
-                  fontSize: 11,
-                  fontWeight: isNext ? FontWeight.w700 : FontWeight.w400),
+                color: accent,
+                fontSize: 11,
+                fontWeight: isNext ? FontWeight.w700 : FontWeight.w400,
+              ),
             ),
           ),
         ],
@@ -1272,13 +1405,17 @@ class _SchedulesPanel extends ConsumerWidget {
         padding: EdgeInsets.all(AppTokens.s24),
         child: Center(
           child: SizedBox(
-              width: 18, height: 18, child: CircularProgressIndicator()),
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(),
+          ),
         ),
       );
     } else {
       final list = async.valueOrNull ?? const <SpaceSchedule>[];
       // Sort by next-run ascending; un-parseable / no next-run sink to bottom.
-      final sorted = [...list]..sort((a, b) {
+      final sorted = [...list]
+        ..sort((a, b) {
           final da = _parseTs(a.nextRun);
           final db = _parseTs(b.nextRun);
           if (da == null && db == null) return 0;
@@ -1289,7 +1426,8 @@ class _SchedulesPanel extends ConsumerWidget {
       final top = sorted.take(6).toList();
       if (top.isEmpty) {
         body = _EmptyHint(
-            context.tr('No schedules — create one in Automations › Schedules.'));
+          context.tr('No schedules — create one in Automations › Schedules.'),
+        );
       } else {
         body = Column(
           children: [
@@ -1342,11 +1480,16 @@ class _ScheduleRow extends StatelessWidget {
     final accent = isNext ? AppTokens.brand : c.textMuted;
     return Padding(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s20, vertical: AppTokens.s12),
+        horizontal: AppTokens.s20,
+        vertical: AppTokens.s12,
+      ),
       child: Row(
         children: [
-          Icon(isNext ? Icons.alarm : Icons.schedule,
-              size: 16, color: isNext ? AppTokens.brand : AppTokens.brandAlt),
+          Icon(
+            isNext ? Icons.alarm : Icons.schedule,
+            size: 16,
+            color: isNext ? AppTokens.brand : AppTokens.brandAlt,
+          ),
           const SizedBox(width: AppTokens.s12),
           Expanded(
             child: Column(
@@ -1375,7 +1518,9 @@ class _ScheduleRow extends StatelessWidget {
           if (next != null)
             Container(
               padding: const EdgeInsets.symmetric(
-                  horizontal: AppTokens.s8, vertical: 2),
+                horizontal: AppTokens.s8,
+                vertical: 2,
+              ),
               decoration: BoxDecoration(
                 color: accent.withValues(alpha: isNext ? 0.16 : 0.0),
                 borderRadius: BorderRadius.circular(AppTokens.rFull),
@@ -1383,9 +1528,10 @@ class _ScheduleRow extends StatelessWidget {
               child: Text(
                 _untilLabel(context, next),
                 style: TextStyle(
-                    color: accent,
-                    fontSize: 11,
-                    fontWeight: isNext ? FontWeight.w700 : FontWeight.w400),
+                  color: accent,
+                  fontSize: 11,
+                  fontWeight: isNext ? FontWeight.w700 : FontWeight.w400,
+                ),
               ),
             ),
         ],
@@ -1432,7 +1578,8 @@ class _RecentChats extends ConsumerWidget {
       icon: Icons.forum_outlined,
       child: top.isEmpty
           ? _EmptyHint(
-              context.tr('No chats yet — start one from the Chat tab.'))
+              context.tr('No chats yet — start one from the Chat tab.'),
+            )
           : Column(
               children: [
                 for (var i = 0; i < top.length; i++) ...[
@@ -1440,8 +1587,7 @@ class _RecentChats extends ConsumerWidget {
                   _ChatRow(
                     group: top[i],
                     onTap: () {
-                      ref.read(selectedJidProvider.notifier).state =
-                          top[i].jid;
+                      ref.read(selectedJidProvider.notifier).state = top[i].jid;
                       context.go('/chat');
                     },
                   ),
@@ -1465,7 +1611,9 @@ class _ChatRow extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.s20, vertical: AppTokens.s12),
+          horizontal: AppTokens.s20,
+          vertical: AppTokens.s12,
+        ),
         child: Row(
           children: [
             Container(
@@ -1511,7 +1659,9 @@ class _ChatRow extends StatelessWidget {
             if (group.unread > 0)
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: AppTokens.s6, vertical: 1),
+                  horizontal: AppTokens.s6,
+                  vertical: 1,
+                ),
                 decoration: BoxDecoration(
                   color: AppTokens.brand,
                   borderRadius: BorderRadius.circular(AppTokens.rFull),
@@ -1519,9 +1669,10 @@ class _ChatRow extends StatelessWidget {
                 child: Text(
                   '${group.unread}',
                   style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700),
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               )
             else
@@ -1565,9 +1716,12 @@ class _ActivityPanel extends StatelessWidget {
     final active = agentStates.entries
         .where((e) => kActiveStates.contains(e.value))
         .toList();
-    String nameFor(String jid) =>
-        groups.firstWhere((g) => g.jid == jid,
-            orElse: () => GroupInfo(jid: jid, name: jid)).name;
+    String nameFor(String jid) => groups
+        .firstWhere(
+          (g) => g.jid == jid,
+          orElse: () => GroupInfo(jid: jid, name: jid),
+        )
+        .name;
 
     return _Panel(
       title: context.tr('Live activity'),
@@ -1588,9 +1742,10 @@ class _ActivityPanel extends StatelessWidget {
               _ActivityRow(
                 color: AppTokens.brandAlt,
                 label: context.trPlural(
-                    runningDispatch,
-                    '{n} dispatch run in progress',
-                    '{n} dispatch runs in progress'),
+                  runningDispatch,
+                  '{n} dispatch run in progress',
+                  '{n} dispatch runs in progress',
+                ),
                 state: context.tr('running'),
               ),
           ],
@@ -1627,7 +1782,9 @@ class _ActivityRow extends StatelessWidget {
     final c = context.colors;
     return Padding(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s20, vertical: AppTokens.s12),
+        horizontal: AppTokens.s20,
+        vertical: AppTokens.s12,
+      ),
       child: Row(
         children: [
           _PulseDot(color: color),
@@ -1640,8 +1797,7 @@ class _ActivityRow extends StatelessWidget {
               style: TextStyle(color: c.textPrimary, fontSize: 13),
             ),
           ),
-          Text(state,
-              style: TextStyle(color: color, fontSize: 11)),
+          Text(state, style: TextStyle(color: color, fontSize: 11)),
         ],
       ),
     );
@@ -1650,7 +1806,7 @@ class _ActivityRow extends StatelessWidget {
 
 /// English label for a raw agent state (`context.tr` it at the usage site).
 String _prettyState(String s) => switch (s) {
-      'waiting_permission' => 'needs approval',
-      'waiting_question' => 'needs input',
-      _ => s,
-    };
+  'waiting_permission' => 'needs approval',
+  'waiting_question' => 'needs input',
+  _ => s,
+};

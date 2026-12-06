@@ -13,13 +13,19 @@ import 'nav.dart';
 
 /// One thing the palette can open.
 class PaletteEntry {
-  const PaletteEntry(this.title, this.kind, this.icon, this.run,
-      {this.extra = ''});
+  const PaletteEntry(
+    this.title,
+    this.kind,
+    this.icon,
+    this.run, {
+    this.extra = '',
+  });
   final String title;
 
   /// Shown on the right: Page, Settings, Session…
   final String kind;
   final IconData icon;
+
   /// Runs after the palette closed, so it gets the router and the provider
   /// container rather than the palette's own (disposed) context.
   final void Function(GoRouter router, ProviderContainer container) run;
@@ -50,23 +56,40 @@ List<PaletteEntry> _entries(BuildContext context, WidgetRef ref) {
   final t = context.tr;
   return [
     for (final s in [...navSections, ...navFooterSections, navSettings])
-      PaletteEntry(t(s.label), t('Page'), s.icon,
-          (r, _) => r.go(s.path),
-          extra: s.label),
-    PaletteEntry(t('Status'), t('Page'), Icons.circle_outlined,
-        (r, _) => r.go('/status'),
-        extra: 'status daemon diagnostics logs'),
+      PaletteEntry(
+        t(s.label),
+        t('Page'),
+        s.icon,
+        (r, _) => r.go(s.path),
+        extra: s.label,
+      ),
+    PaletteEntry(
+      t('Status'),
+      t('Page'),
+      Icons.circle_outlined,
+      (r, _) => r.go('/status'),
+      extra: 'status daemon diagnostics logs',
+    ),
     for (final (path, hub, tab) in _hubTabs)
-      PaletteEntry('${t(hub)} › ${t(tab)}', t('Page'), Icons.tab_outlined,
-          (r, _) => r.go(path),
-          extra: '$hub $tab'),
+      PaletteEntry(
+        '${t(hub)} › ${t(tab)}',
+        t('Page'),
+        Icons.tab_outlined,
+        (r, _) => r.go(path),
+        extra: '$hub $tab',
+      ),
     for (final (group, items) in settingsGroups)
       for (final item in items)
-        PaletteEntry('${t('Settings')} › ${t(item.label)}', t('Settings'),
-            item.icon, (r, c) {
-          c.read(settingsSectionProvider.notifier).state = item.firstKey;
-          r.go('/settings');
-        }, extra: '$group ${item.label} ${item.keywords}'),
+        PaletteEntry(
+          '${t('Settings')} › ${t(item.label)}',
+          t('Settings'),
+          item.icon,
+          (r, c) {
+            c.read(settingsSectionProvider.notifier).state = item.firstKey;
+            r.go('/settings');
+          },
+          extra: '$group ${item.label} ${item.keywords}',
+        ),
     for (final g in ref.read(groupsProvider))
       PaletteEntry(g.name, t('Session'), Icons.forum_outlined, (r, c) {
         c.read(selectedJidProvider.notifier).state = g.jid;
@@ -78,10 +101,10 @@ List<PaletteEntry> _entries(BuildContext context, WidgetRef ref) {
 /// ⌘K / Ctrl+K: type to find any page, hub tab, settings section or session
 /// and open it. Enter opens the highlighted row; ↑/↓ move.
 Future<void> showCommandPalette(BuildContext context) => showDialog<void>(
-      context: context,
-      barrierColor: Colors.black38,
-      builder: (_) => const _CommandPalette(),
-    );
+  context: context,
+  barrierColor: Colors.black38,
+  builder: (_) => const _CommandPalette(),
+);
 
 class _CommandPalette extends ConsumerStatefulWidget {
   const _CommandPalette();
@@ -96,12 +119,42 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
 
   List<PaletteEntry> _matches(List<PaletteEntry> all) {
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return all.where((e) => e.kind == context.tr('Page')).toList();
+    if (q.isEmpty) {
+      return all.where((e) => e.kind == context.tr('Page')).toList();
+    }
     return all
-        .where((e) =>
-            e.title.toLowerCase().contains(q) || e.extra.toLowerCase().contains(q))
+        .where(
+          (e) =>
+              e.title.toLowerCase().contains(q) ||
+              e.extra.toLowerCase().contains(q),
+        )
         .take(40)
         .toList();
+  }
+
+  final _scroll = ScrollController();
+  static const _rowHeight = 36.0;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Moves the highlight (nothing to move with no matches) and scrolls the
+  /// highlighted row into view.
+  void _move(int to, int count) {
+    if (count == 0) return;
+    final i = to.clamp(0, count - 1);
+    setState(() => _index = i);
+    if (!_scroll.hasClients) return;
+    final pos = _scroll.position;
+    final top = i * _rowHeight;
+    if (top < pos.pixels) {
+      _scroll.jumpTo(top);
+    } else if (top + _rowHeight > pos.pixels + pos.viewportDimension) {
+      _scroll.jumpTo(top + _rowHeight - pos.viewportDimension);
+    }
   }
 
   void _open(PaletteEntry e) {
@@ -131,9 +184,9 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
               CallbackShortcuts(
                 bindings: {
                   const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-                      setState(() => _index = (sel + 1).clamp(0, shown.length - 1)),
+                      _move(sel + 1, shown.length),
                   const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-                      setState(() => _index = (sel - 1).clamp(0, shown.length - 1)),
+                      _move(sel - 1, shown.length),
                 },
                 child: TextField(
                   key: const ValueKey('command-palette-field'),
@@ -152,7 +205,9 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
                     prefixIcon: Icon(Icons.search, color: c.textMuted),
                     border: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(
-                        vertical: AppTokens.s16, horizontal: AppTokens.s8),
+                      vertical: AppTokens.s16,
+                      horizontal: AppTokens.s8,
+                    ),
                   ),
                 ),
               ),
@@ -161,14 +216,16 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
                 child: shown.isEmpty
                     ? Padding(
                         padding: const EdgeInsets.all(AppTokens.s24),
-                        child: Text(context.tr('Nothing matches'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: c.textMuted)),
+                        child: Text(
+                          context.tr('Nothing matches'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: c.textMuted),
+                        ),
                       )
                     : ListView.builder(
+                        controller: _scroll,
+                        itemExtent: _rowHeight,
                         shrinkWrap: true,
-                        padding:
-                            const EdgeInsets.symmetric(vertical: AppTokens.s6),
                         itemCount: shown.length,
                         itemBuilder: (_, i) {
                           final e = shown[i];
@@ -178,25 +235,36 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
                             child: Container(
                               color: on ? c.accentSoft : Colors.transparent,
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: AppTokens.s16,
-                                  vertical: AppTokens.s8),
-                              child: Row(children: [
-                                Icon(e.icon,
+                                horizontal: AppTokens.s16,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    e.icon,
                                     size: 16,
-                                    color: on ? c.accent : c.textMuted),
-                                const SizedBox(width: AppTokens.s12),
-                                Expanded(
-                                  child: Text(e.title,
+                                    color: on ? c.accent : c.textMuted,
+                                  ),
+                                  const SizedBox(width: AppTokens.s12),
+                                  Expanded(
+                                    child: Text(
+                                      e.title,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                          color: on ? c.accent : c.textPrimary,
-                                          fontSize: 13.5)),
-                                ),
-                                Text(e.kind,
+                                        color: on ? c.accent : c.textPrimary,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    e.kind,
                                     style: TextStyle(
-                                        color: c.textMuted, fontSize: 11.5)),
-                              ]),
+                                      color: c.textMuted,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           );
                         },

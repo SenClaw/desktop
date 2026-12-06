@@ -6,7 +6,9 @@ import '../../theme/tokens.dart';
 import '../dock/right_dock.dart' show dockTabProvider, dockVisibleProvider;
 import '../dock/todo_group.dart' show TodoPhase, todoPhase;
 import '../dock/todos_provider.dart';
+import '../file_pane/file_pane_provider.dart' show filePaneProvider;
 import 'agents_provider.dart' show selectedJidProvider;
+import 'mini_chat_screen.dart' show subWindowIdProvider;
 
 /// The todo the agent is on: the one in progress, else the first not done.
 /// Returns its 1-based position too, or null when every item is done.
@@ -22,8 +24,8 @@ import 'agents_provider.dart' show selectedJidProvider;
 
 String _label(AgentTodo t) =>
     todoPhase(t) == TodoPhase.running && t.activeForm.isNotEmpty
-        ? t.activeForm
-        : t.content;
+    ? t.activeForm
+    : t.content;
 
 /// This chat's agent todo list (TodoWrite) above the composer: how far along
 /// it is and what it is on, opening into every item. The same list the dock's
@@ -49,7 +51,11 @@ class _ChatTodoStripState extends ConsumerState<ChatTodoStrip> {
     final cur = currentTodo(todos);
     return Container(
       margin: const EdgeInsets.fromLTRB(
-          AppTokens.s24, 0, AppTokens.s24, AppTokens.s6),
+        AppTokens.s24,
+        0,
+        AppTokens.s24,
+        AppTokens.s6,
+      ),
       decoration: BoxDecoration(
         color: c.surface,
         borderRadius: BorderRadius.circular(AppTokens.rMd),
@@ -64,18 +70,23 @@ class _ChatTodoStripState extends ConsumerState<ChatTodoStrip> {
             onTap: () => setState(() => _open = !_open),
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                  horizontal: AppTokens.s12, vertical: AppTokens.s8),
+                horizontal: AppTokens.s12,
+                vertical: AppTokens.s8,
+              ),
               child: Row(
                 children: [
                   Icon(Icons.checklist, size: 15, color: c.accent),
                   const SizedBox(width: AppTokens.s8),
                   Text(
-                    context.trArgs('Todo {done}/{total}',
-                        {'done': done, 'total': todos.length}),
+                    context.trArgs('Todo {done}/{total}', {
+                      'done': done,
+                      'total': todos.length,
+                    }),
                     style: TextStyle(
-                        color: c.textPrimary,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600),
+                      color: c.textPrimary,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(width: AppTokens.s8),
                   Expanded(
@@ -101,8 +112,11 @@ class _ChatTodoStripState extends ConsumerState<ChatTodoStrip> {
                     ),
                   ),
                   const SizedBox(width: AppTokens.s8),
-                  Icon(_open ? Icons.expand_more : Icons.expand_less,
-                      size: 16, color: c.textMuted),
+                  Icon(
+                    _open ? Icons.expand_more : Icons.expand_less,
+                    size: 16,
+                    color: c.textMuted,
+                  ),
                 ],
               ),
             ),
@@ -111,22 +125,33 @@ class _ChatTodoStripState extends ConsumerState<ChatTodoStrip> {
             Container(height: 1, color: c.border),
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                  AppTokens.s12, AppTokens.s8, AppTokens.s12, AppTokens.s4),
+                AppTokens.s12,
+                AppTokens.s8,
+                AppTokens.s12,
+                AppTokens.s4,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (var i = 0; i < todos.length; i++)
                     _TodoLine(index: i + 1, todo: todos[i]),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () {
-                        ref.read(dockTabProvider.notifier).state = 0;
-                        ref.read(dockVisibleProvider.notifier).state = true;
-                      },
-                      child: Text(context.tr('Open in Activity')),
+                  // The mini window has no dock to open.
+                  if (ref.watch(subWindowIdProvider) == null)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () {
+                          // An open file takes the dock's place; close it so
+                          // the dock shows, as the dock toggle does.
+                          ref
+                              .read(filePaneProvider(widget.jid).notifier)
+                              .hide();
+                          ref.read(dockTabProvider.notifier).state = 0;
+                          ref.read(dockVisibleProvider.notifier).state = true;
+                        },
+                        child: Text(context.tr('Open in Activity')),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -167,10 +192,12 @@ class _TodoLine extends StatelessWidget {
               style: TextStyle(
                 color: phase == TodoPhase.done ? c.textMuted : c.textPrimary,
                 fontSize: 12.5,
-                fontWeight:
-                    phase == TodoPhase.running ? FontWeight.w600 : FontWeight.w400,
-                decoration:
-                    phase == TodoPhase.done ? TextDecoration.lineThrough : null,
+                fontWeight: phase == TodoPhase.running
+                    ? FontWeight.w600
+                    : FontWeight.w400,
+                decoration: phase == TodoPhase.done
+                    ? TextDecoration.lineThrough
+                    : null,
               ),
             ),
           ),
@@ -190,13 +217,17 @@ class LiveTodoChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final jid = ref.watch(selectedJidProvider);
-    final todos =
-        jid == null ? const <AgentTodo>[] : ref.watch(agentTodosProvider)[jid] ?? const [];
+    final todos = jid == null
+        ? const <AgentTodo>[]
+        : ref.watch(agentTodosProvider)[jid] ?? const [];
     final cur = currentTodo(todos);
     if (cur == null) return const SizedBox.shrink();
     return Container(
       constraints: const BoxConstraints(maxWidth: 280),
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s8, vertical: 1),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTokens.s8,
+        vertical: 1,
+      ),
       decoration: BoxDecoration(
         color: c.accentSoft,
         borderRadius: BorderRadius.circular(AppTokens.rFull),

@@ -43,40 +43,57 @@ class HubPage extends StatelessWidget {
   /// The `?tab=` value; an unknown or missing one falls back to the first tab.
   final String? current;
 
+  /// The header (title, subtitle line, tab row) plus its bottom border. Fixed,
+  /// so what the shell lays over a hub's body — a running Space App — can
+  /// leave the header and its tabs reachable.
+  static const double headerHeight = 104;
+
   /// Reads the `?tab=` query parameter of the current route.
   static String? tabOf(GoRouterState state) => state.uri.queryParameters['tab'];
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final active =
-        tabs.firstWhere((t) => t.key == current, orElse: () => tabs.first);
+    final active = tabs.firstWhere(
+      (t) => t.key == current,
+      orElse: () => tabs.first,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
           color: c.bg,
+          height: headerHeight - 1,
           padding: const EdgeInsets.fromLTRB(
-              AppTokens.s24, AppTokens.s16, AppTokens.s24, 0),
+            AppTokens.s24,
+            AppTokens.s16,
+            AppTokens.s24,
+            0,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700)),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               if (subtitle != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: Text(subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: c.textMuted, fontSize: 12)),
+                  child: Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: c.textMuted, fontSize: 12),
+                  ),
                 ),
-              const SizedBox(height: AppTokens.s8),
+              const Spacer(),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -108,8 +125,11 @@ class HubPage extends StatelessWidget {
 }
 
 class _HubTabButton extends StatelessWidget {
-  const _HubTabButton(
-      {required this.tab, required this.active, required this.onTap});
+  const _HubTabButton({
+    required this.tab,
+    required this.active,
+    required this.onTap,
+  });
   final HubTab tab;
   final bool active;
   final VoidCallback onTap;
@@ -121,21 +141,28 @@ class _HubTabButton extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.s12, vertical: AppTokens.s8),
+          horizontal: AppTokens.s12,
+          vertical: AppTokens.s8,
+        ),
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-                color: active ? c.accent : Colors.transparent, width: 2),
+              color: active ? c.accent : Colors.transparent,
+              width: 2,
+            ),
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(context.tr(tab.label),
-                style: TextStyle(
-                    color: active ? c.accent : c.textSecondary,
-                    fontSize: 13,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w400)),
+            Text(
+              context.tr(tab.label),
+              style: TextStyle(
+                color: active ? c.accent : c.textSecondary,
+                fontSize: 13,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
             if (tab.badge > 0) ...[
               const SizedBox(width: AppTokens.s6),
               Container(
@@ -144,11 +171,14 @@ class _HubTabButton extends StatelessWidget {
                   color: AppTokens.success.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(AppTokens.rFull),
                 ),
-                child: Text('${tab.badge}',
-                    style: const TextStyle(
-                        color: AppTokens.success,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600)),
+                child: Text(
+                  '${tab.badge}',
+                  style: const TextStyle(
+                    color: AppTokens.success,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ],

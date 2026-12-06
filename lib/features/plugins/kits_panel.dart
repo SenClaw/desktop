@@ -21,6 +21,7 @@ import '../../core/i18n/l10n.dart';
 import '../../core/transport/api_client.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import 'plugins_screen.dart' show ExtFilterChip, ExtPill, ExtTabHeader;
 import 'kit_install_dialog.dart';
 import 'kit_params_form.dart';
 
@@ -548,54 +549,43 @@ class _KitsPanelState extends ConsumerState<KitsPanel> {
   Widget build(BuildContext context) {
     final c = context.colors;
 
+    final installedCount = ref.watch(kitsProvider).valueOrNull?.length ?? 0;
+    final offeredCount =
+        ref.watch(availableKitsProvider).valueOrNull?.length ?? 0;
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppTokens.s16, AppTokens.s12, AppTokens.s16, 0),
-          child: Row(
-            children: [
-              Icon(Icons.card_giftcard_outlined, size: 18, color: c.accent),
-              const SizedBox(width: AppTokens.s8),
-              Text('Kits',
-                  style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700)),
-              const Spacer(),
-              IconButton(
-                tooltip: context.tr('Reload'),
-                icon: const Icon(Icons.refresh, size: 18),
-                onPressed: () {
-                  ref.invalidate(kitsProvider);
-                  ref.invalidate(availableKitsProvider);
-                },
-              ),
-              const SizedBox(width: AppTokens.s8),
-              FilledButton.icon(
-                onPressed: () => _openInstall(),
-                icon: const Icon(Icons.rocket_launch_outlined, size: 16),
-                label: Text(context.tr('Install kit')),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppTokens.s16, AppTokens.s12, AppTokens.s16, 0),
-          child: Row(children: [
-            _TabButton(
+        ExtTabHeader(
+          title: context.tr('Kits'),
+          purpose: context.tr('Bundles of skills, agents and MCP you install once'),
+          chips: [
+            ExtFilterChip(
               label: context.tr('Installed'),
-              active: _tab == 0,
+              count: installedCount,
+              selected: _tab == 0,
               onTap: () => setState(() => _tab = 0),
             ),
-            const SizedBox(width: AppTokens.s8),
-            _TabButton(
+            ExtFilterChip(
               label: context.tr('Marketplace'),
-              active: _tab == 1,
+              count: offeredCount,
+              selected: _tab == 1,
               onTap: () => setState(() => _tab = 1),
             ),
-          ]),
+          ],
+          actions: [
+            IconButton(
+              tooltip: context.tr('Reload'),
+              icon: const Icon(Icons.refresh, size: 18),
+              onPressed: () {
+                ref.invalidate(kitsProvider);
+                ref.invalidate(availableKitsProvider);
+              },
+            ),
+            FilledButton.icon(
+              onPressed: () => _openInstall(),
+              icon: const Icon(Icons.rocket_launch_outlined, size: 16),
+              label: Text(context.tr('Install kit')),
+            ),
+          ],
         ),
         Expanded(
           child: ListView(
@@ -672,57 +662,37 @@ class _KitsPanelState extends ConsumerState<KitsPanel> {
                       'Marketplace page.'),
                   style: TextStyle(color: c.textMuted, fontSize: 12)),
             )
-          : Column(
-              children: [
-                for (final k in list)
-                  _MarketKitRow(
-                    kit: k,
-                    onInstall: () => _openInstall(
-                      source: KitInstallSource.market(
-                        sourceId: k.sourceId,
-                        sourceName: k.sourceName,
-                        name: k.name,
+          : LayoutBuilder(builder: (context, box) {
+              const gap = AppTokens.s12;
+              final cols =
+                  ((box.maxWidth + gap) / (300 + gap)).floor().clamp(1, 4);
+              final w = (box.maxWidth - gap * (cols - 1)) / cols;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final k in list)
+                    SizedBox(
+                      width: w,
+                      child: _MarketKitRow(
+                        kit: k,
+                        onInstall: () => _openInstall(
+                          source: KitInstallSource.market(
+                            sourceId: k.sourceId,
+                            sourceName: k.sourceName,
+                            name: k.name,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              );
+            }),
     );
   }
 }
 
-// ── Tab + hàng marketplace ──────────────────────────────────────────────────
-
-class _TabButton extends StatelessWidget {
-  const _TabButton(
-      {required this.label, required this.active, required this.onTap});
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppTokens.rSm),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.s12, vertical: AppTokens.s6),
-        decoration: BoxDecoration(
-          color: active ? c.accent.withValues(alpha: 0.12) : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppTokens.rSm),
-        ),
-        child: Text(label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active ? c.accent : c.textSecondary,
-            )),
-      ),
-    );
-  }
-}
+// ── Hàng marketplace ────────────────────────────────────────────────────────
 
 class _MarketKitRow extends StatelessWidget {
   const _MarketKitRow({required this.kit, required this.onInstall});
@@ -732,79 +702,93 @@ class _MarketKitRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final installed = kit.installedVersion != null;
+    final letter =
+        kit.name.isEmpty ? '?' : kit.name.substring(0, 1).toUpperCase();
     return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.s8),
       padding: const EdgeInsets.all(AppTokens.s12),
       decoration: BoxDecoration(
         color: c.surface,
         border: Border.all(color: c.border),
         borderRadius: BorderRadius.circular(AppTokens.rMd),
       ),
-      child: Row(children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                Flexible(
-                  child: Text(kit.name,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Container(
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.accentSoft,
+                borderRadius: BorderRadius.circular(AppTokens.rMd),
+              ),
+              child: Text(letter,
+                  style: TextStyle(
+                      color: c.accent,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(width: AppTokens.s8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(kit.name,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
+                          fontFamily: AppTokens.fontMono,
                           color: c.textPrimary)),
-                ),
-                const SizedBox(width: AppTokens.s8),
-                if (kit.installedVersion != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppTokens.s6, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: AppTokens.success.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppTokens.rSm),
-                    ),
-                    child: Text(context.tr('installed'),
-                        style: const TextStyle(
-                            fontSize: 10,
-                            color: AppTokens.success,
-                            fontWeight: FontWeight.w600)),
+                  Text(
+                    [
+                      kit.sourceName,
+                      if (kit.version.isNotEmpty) 'v${kit.version}',
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: c.textMuted),
                   ),
-              ]),
-              const SizedBox(height: 2),
-              Text(
-                [
-                  kit.sourceName,
-                  if (kit.version.isNotEmpty) 'v${kit.version}',
-                ].join(' · '),
-                style: TextStyle(fontSize: 11, color: c.textMuted),
+                ],
               ),
-              if (kit.description.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(kit.description,
-                    style: TextStyle(fontSize: 11, color: c.textSecondary)),
-              ],
-            ],
+            ),
+            if (installed) ExtPill(context.tr('installed'), AppTokens.success),
+          ]),
+          const SizedBox(height: AppTokens.s8),
+          SizedBox(
+            height: 48,
+            child: Text(kit.description,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    TextStyle(fontSize: 12, height: 1.35, color: c.textMuted)),
           ),
-        ),
-        const SizedBox(width: AppTokens.s12),
-        Tooltip(
-          message: kit.installable
-              ? ''
-              : context
-                  .tr('The catalog entry declares no file to download.'),
-          child: OutlinedButton.icon(
-            onPressed: kit.installable ? onInstall : null,
-            icon: const Icon(Icons.cloud_download_outlined, size: 15),
-            label: Text(kit.installedVersion != null
-                ? context.tr('Reinstall')
-                : context.tr('Install')),
+          const SizedBox(height: AppTokens.s4),
+          Tooltip(
+            message: kit.installable
+                ? ''
+                : context
+                    .tr('The catalog entry declares no file to download.'),
+            child: installed
+                ? OutlinedButton.icon(
+                    onPressed: kit.installable ? onInstall : null,
+                    icon: const Icon(Icons.refresh, size: 15),
+                    label: Text(context.tr('Reinstall')),
+                  )
+                : FilledButton.icon(
+                    onPressed: kit.installable ? onInstall : null,
+                    icon: const Icon(Icons.cloud_download_outlined, size: 15),
+                    label: Text(context.tr('Install')),
+                  ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }
-
 
 // ── Hàng kit đã cài ─────────────────────────────────────────────────────────
 

@@ -366,4 +366,17 @@ const Map<String, String> viPluginsScreen = {
   'Tools from servers the agents can call':
       'Công cụ từ các server mà agent có thể gọi',
   'No tools': 'Không có công cụ',
+  'Commands that run automatically around tool use and turn end':
+      'Lệnh chạy tự động khi agent dùng công cụ hoặc kết thúc lượt',
+  'Search hooks…': 'Tìm hook…',
+  'No hooks match "{q}"': 'Không có hook nào khớp "{q}"',
+  'Search aliases…': 'Tìm bí danh…',
+  'Short names that expand to a tool, command or prompt':
+      'Tên gõ tắt mở rộng thành công cụ, lệnh hoặc prompt',
+  'Browse plugins, skills and apps from your marketplace sources':
+      'Duyệt plugin, skill và ứng dụng từ các nguồn marketplace',
+  'What the code executor can run, and the sandbox that confines it':
+      'Những gì trình chạy code thực thi được và sandbox giới hạn nó',
+  'Bundles of skills, agents and MCP you install once':
+      'Gói skill, agent và MCP cài một lần',
 };

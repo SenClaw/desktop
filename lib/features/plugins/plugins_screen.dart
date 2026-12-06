@@ -403,6 +403,10 @@ final pluginsSectionProvider = StateProvider<String>((ref) => 'skills');
 final _skillsSearchProvider = StateProvider<String>((_) => '');
 final _subagentsSearchProvider = StateProvider<String>((_) => '');
 final _mcpSearchProvider = StateProvider<String>((_) => '');
+final _hooksSearchProvider = StateProvider<String>((_) => '');
+final _hooksFilterProvider = StateProvider<String?>((_) => null);
+final _aliasSearchProvider = StateProvider<String>((_) => '');
+final _aliasFilterProvider = StateProvider<String?>((_) => null);
 
 bool _matchesQuery(String query, List<String?> fields) {
   final q = query.trim().toLowerCase();
@@ -559,6 +563,11 @@ class _CodeExecution extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ExtTabHeader(
+            title: context.tr('Code execution'),
+            purpose: context
+                .tr('What the code executor can run, and the sandbox that confines it'),
+          ),
           Container(
             decoration:
                 BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
@@ -1404,7 +1413,7 @@ class _SubagentsTab extends ConsumerWidget {
     final on = all.where((s) => s.enabled).length;
     return Column(
       children: [
-        _TabHeader(
+        ExtTabHeader(
           title: context.tr('Subagents'),
           purpose: context.tr('Personas the main agent can delegate work to'),
           search: _TabSearchField(
@@ -1482,15 +1491,15 @@ class _SubagentRow extends StatelessWidget {
       description:
           s.description.isEmpty ? context.tr('No description') : s.description,
       pills: [
-        _Pill(context.trArgs('max {n}', {'n': s.maxConcurrent}),
+        ExtPill(context.trArgs('max {n}', {'n': s.maxConcurrent}),
             AppTokens.brandAlt),
         if (s.model != null && s.model!.isNotEmpty)
-          _Pill(s.model!, AppTokens.brand, mono: true),
+          ExtPill(s.model!, AppTokens.brand, mono: true),
         if (s.tools.isNotEmpty)
-          _Pill(context.trArgs('{n} tools', {'n': s.tools.length}),
+          ExtPill(context.trArgs('{n} tools', {'n': s.tools.length}),
               const Color(0xFF8A8A99)),
       ],
-      status: s.enabled ? null : _Pill(context.tr('off'), AppTokens.danger),
+      status: s.enabled ? null : ExtPill(context.tr('off'), AppTokens.danger),
       actions: [
         IconButton(
           tooltip: 'README',
@@ -1516,17 +1525,18 @@ class _SubagentRow extends StatelessWidget {
 // ── Table-style list chrome shared by Skills / Subagents / MCP ──────────────
 /// Page header: title + one-line purpose, then search + filter chips on the
 /// left and the primary actions on the right.
-class _TabHeader extends StatelessWidget {
-  const _TabHeader({
+class ExtTabHeader extends StatelessWidget {
+  const ExtTabHeader({
+    super.key,
     required this.title,
     required this.purpose,
-    required this.search,
+    this.search,
     this.chips = const [],
     this.actions = const [],
   });
   final String title;
   final String purpose;
-  final Widget search;
+  final Widget? search;
   final List<Widget> chips;
   final List<Widget> actions;
 
@@ -1566,7 +1576,7 @@ class _TabHeader extends StatelessWidget {
                   spacing: AppTokens.s8,
                   runSpacing: AppTokens.s8,
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [search, ...chips],
+                  children: [?search, ...chips],
                 ),
               ),
               if (actions.isNotEmpty) ...[
@@ -1590,8 +1600,9 @@ class _TabHeader extends StatelessWidget {
 }
 
 /// Filter chip with a count: "Bundled 12".
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
+class ExtFilterChip extends StatelessWidget {
+  const ExtFilterChip({
+    super.key,
     required this.label,
     required this.count,
     required this.selected,
@@ -1640,13 +1651,13 @@ List<Widget> _filterChips(
   final sel = ref.watch(provider);
   final active = items.any((i) => i.$1 == sel) ? sel : null;
   return [
-    _FilterChip(
+    ExtFilterChip(
         label: context.tr('All'),
         count: total,
         selected: active == null,
         onTap: () => ref.read(provider.notifier).state = null),
     for (final i in items)
-      _FilterChip(
+      ExtFilterChip(
           label: i.$2,
           count: i.$3,
           selected: active == i.$1,
@@ -1655,8 +1666,8 @@ List<Widget> _filterChips(
 }
 
 /// Small bordered pill (source / scope / status).
-class _Pill extends StatelessWidget {
-  const _Pill(this.label, this.color, {this.mono = false});
+class ExtPill extends StatelessWidget {
+  const ExtPill(this.label, this.color, {this.mono = false, super.key});
   final String label;
   final Color color;
   final bool mono;
@@ -1969,7 +1980,7 @@ class _SkillsTab extends ConsumerWidget {
     ];
     return Column(
       children: [
-        _TabHeader(
+        ExtTabHeader(
           title: context.tr('Skills'),
           purpose:
               context.tr('Reusable instructions agents load when a task matches'),
@@ -2064,7 +2075,7 @@ class _SkillRow extends StatelessWidget {
       name: s.name,
       description: s.description,
       pills: [
-        _Pill(context.tr(src.label), src.color),
+        ExtPill(context.tr(src.label), src.color),
         if (s.shadows.isNotEmpty)
           Tooltip(
             message: context.trArgs(
@@ -2085,7 +2096,7 @@ class _SkillRow extends StatelessWidget {
             ),
           ),
       ],
-      status: s.enabled ? null : _Pill(context.tr('off'), AppTokens.danger),
+      status: s.enabled ? null : ExtPill(context.tr('off'), AppTokens.danger),
       actions: [
         // A Space App's skills change with the app: they have no history here.
         if (!s.source.startsWith('app:'))
@@ -2213,7 +2224,7 @@ class _McpTab extends ConsumerWidget {
     ].where((s) => s.$3 > 0).toList();
     return Column(
       children: [
-        _TabHeader(
+        ExtTabHeader(
           title: context.tr('MCP servers'),
           purpose: context.tr('Tools from servers the agents can call'),
           search: _TabSearchField(
@@ -2350,23 +2361,23 @@ class _McpRowState extends ConsumerState<_McpRow> {
     final allAuto = _autoAccepted(rules);
     final tools = server.tools.length;
     final Widget status = !server.enabled
-        ? _Pill(context.tr('Disabled'), const Color(0xFF8A8A99))
+        ? ExtPill(context.tr('Disabled'), const Color(0xFF8A8A99))
         : tools > 0
-            ? _Pill(context.trArgs('{n} tools', {'n': tools}),
+            ? ExtPill(context.trArgs('{n} tools', {'n': tools}),
                 AppTokens.success)
-            : _Pill(context.tr('No tools'), const Color(0xFF8A8A99));
+            : ExtPill(context.tr('No tools'), const Color(0xFF8A8A99));
     final head = _TRow(
       name: server.name,
       description: server.description,
       onTap: () => setState(() => _expanded = !_expanded),
       pills: [
         if (server.builtin)
-          _Pill(context.tr('built-in'), AppTokens.brandAlt)
+          ExtPill(context.tr('built-in'), AppTokens.brandAlt)
         else if (server.fromSpaceApp)
-          _Pill('app: ${server.appId}', AppTokens.cyan)
+          ExtPill('app: ${server.appId}', AppTokens.cyan)
         else
-          _Pill(context.tr('Custom'), AppTokens.warning),
-        _Pill(server.transport, const Color(0xFF8A8A99), mono: true),
+          ExtPill(context.tr('Custom'), AppTokens.warning),
+        ExtPill(server.transport, const Color(0xFF8A8A99), mono: true),
       ],
       status: status,
       actions: [
@@ -2948,35 +2959,62 @@ class _AliasTab extends ConsumerWidget {
         ref.watch(knownToolNamesProvider).value ?? const <String>{};
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppTokens.s16, AppTokens.s12, AppTokens.s16, 0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              IconButton(
-                tooltip: context.tr('Reload'),
-                icon: const Icon(Icons.refresh, size: 18),
-                onPressed: () {
-                  ref.invalidate(toolAliasesProvider);
-                  ref.invalidate(mcpServersProvider);
-                },
-              ),
-              const SizedBox(width: AppTokens.s4),
-              FilledButton.icon(
-                onPressed: () => showDialog(
-                    context: context, builder: (_) => const _AliasEditor()),
-                icon: const Icon(Icons.add, size: 16),
-                label: Text(context.tr('Add alias')),
-              ),
-            ],
-          ),
+        ExtTabHeader(
+          title: context.tr('Aliases'),
+          purpose: context
+              .tr('Short names that expand to a tool, command or prompt'),
+          search: _TabSearchField(
+              provider: _aliasSearchProvider,
+              hint: context.tr('Search aliases…')),
+          chips: aliases.hasValue
+              ? _filterChips(context, ref, _aliasFilterProvider,
+                  aliases.value!.length, [
+                  if (aliases.value!.any((a) => known.contains(a.alias)))
+                    (
+                      'override',
+                      context.tr('override'),
+                      aliases.value!.where((a) => known.contains(a.alias)).length
+                    ),
+                  if (aliases.value!.any((a) => !known.contains(a.alias)))
+                    (
+                      'new',
+                      context.tr('new name'),
+                      aliases.value!.where((a) => !known.contains(a.alias)).length
+                    ),
+                ])
+              : const [],
+          actions: [
+            IconButton(
+              tooltip: context.tr('Reload'),
+              icon: const Icon(Icons.refresh, size: 18),
+              onPressed: () {
+                ref.invalidate(toolAliasesProvider);
+                ref.invalidate(mcpServersProvider);
+              },
+            ),
+            FilledButton.icon(
+              onPressed: () => showDialog(
+                  context: context, builder: (_) => const _AliasEditor()),
+              icon: const Icon(Icons.add, size: 16),
+              label: Text(context.tr('Add alias')),
+            ),
+          ],
         ),
         Expanded(
           child: aliases.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('$e')),
-            data: (list) => ListView(
+            data: (all) {
+              final query = ref.watch(_aliasSearchProvider);
+              final filter = ref.watch(_aliasFilterProvider);
+              final list = all
+                  .where((a) =>
+                      (filter == null ||
+                          (filter == 'override') == known.contains(a.alias)) &&
+                      _matchesQuery(
+                          query, [a.alias, a.target, a.description, a.appId]))
+                  .toList();
+              return ListView(
               padding: const EdgeInsets.all(AppTokens.s16),
               children: [
                 _Card(
@@ -3018,9 +3056,16 @@ class _AliasTab extends ConsumerWidget {
                           style: TextStyle(color: c.textMuted)),
                     ),
                   ),
-                for (final a in list) _AliasRow(alias: a, known: known),
+                if (list.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppTokens.s12),
+                    child: _TableCard(rows: [
+                      for (final a in list) _AliasRow(alias: a, known: known),
+                    ]),
+                  ),
               ],
-            ),
+            );
+            },
           ),
         ),
       ],
@@ -3083,81 +3128,45 @@ class _AliasRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final isOverride = known.contains(alias.alias);
-    return _Card(
-      child: Row(
-        children: [
-          Icon(Icons.sell_outlined, size: 18, color: c.accent),
-          const SizedBox(width: AppTokens.s12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(alias.alias,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                              fontFamily: AppTokens.fontMono)),
-                    ),
-                    const SizedBox(width: AppTokens.s8),
-                    _MiniTag(context.tr(isOverride ? 'override' : 'new name'),
-                        isOverride ? AppTokens.warning : AppTokens.brand),
-                    const SizedBox(width: AppTokens.s6),
-                    _MiniTag(
-                        alias.isUser
-                            ? context.tr('user')
-                            : 'app: ${alias.appId}',
-                        alias.isUser ? AppTokens.cyan : AppTokens.brandAlt),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text('→ ${alias.target}',
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: c.textSecondary,
-                        fontSize: 12,
-                        fontFamily: AppTokens.fontMono)),
-                if (alias.description.isNotEmpty)
-                  Text(alias.description,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: c.textMuted, fontSize: 12)),
-              ],
-            ),
-          ),
-          // App-owned rows keep their target managed by the manifest — only
-          // the enable toggle (the approval gate) + delete are offered.
-          if (alias.isUser)
-            IconButton(
-              tooltip: context.tr('Edit'),
-              icon: const Icon(Icons.edit_outlined, size: 16),
-              onPressed: () => showDialog(
-                  context: context,
-                  builder: (_) => _AliasEditor(existing: alias)),
-            ),
+    final row = _TRow(
+      name: alias.alias,
+      description: '→ ${alias.target}',
+      pills: [
+        ExtPill(context.tr(isOverride ? 'override' : 'new name'),
+            isOverride ? AppTokens.warning : AppTokens.brand),
+        ExtPill(alias.isUser ? context.tr('user') : 'app: ${alias.appId}',
+            alias.isUser ? AppTokens.cyan : AppTokens.brandAlt),
+      ],
+      actions: [
+        // App-owned rows keep their target managed by the manifest — only
+        // the enable toggle (the approval gate) + delete are offered.
+        if (alias.isUser)
           IconButton(
-            tooltip: context.tr('Delete'),
-            icon: const Icon(Icons.delete_outline,
-                size: 16, color: AppTokens.danger),
-            onPressed: () => _delete(ref, context),
+            tooltip: context.tr('Edit'),
+            icon: const Icon(Icons.edit_outlined, size: 16),
+            onPressed: () => showDialog(
+                context: context,
+                builder: (_) => _AliasEditor(existing: alias)),
           ),
-          const SizedBox(width: AppTokens.s4),
-          Tooltip(
-            message: context.tr(alias.enabled ? 'Disable' : 'Enable'),
-            child: Switch(
-              value: alias.enabled,
-              onChanged: (v) => _setEnabled(ref, context, v),
-            ),
+        IconButton(
+          tooltip: context.tr('Delete'),
+          icon: const Icon(Icons.delete_outline,
+              size: 16, color: AppTokens.danger),
+          onPressed: () => _delete(ref, context),
+        ),
+        Tooltip(
+          message: context.tr(alias.enabled ? 'Disable' : 'Enable'),
+          child: Switch(
+            value: alias.enabled,
+            onChanged: (v) => _setEnabled(ref, context, v),
           ),
-        ],
-      ),
+        ),
+      ],
     );
+    return alias.description.isEmpty
+        ? row
+        : Tooltip(message: alias.description, child: row);
   }
 }
 
@@ -3473,8 +3482,8 @@ class _MarketplaceTabState extends ConsumerState<_MarketplaceTab> {
     ('installed', 'Installed'),
   ];
 
-  bool _matches(Map<String, dynamic> p) {
-    switch (_kind) {
+  bool _matches(Map<String, dynamic> p, [String? kind]) {
+    switch (kind ?? _kind) {
       // A plugin matches by what it *contains*; a registry package matches by
       // what it *is*. A published skill carries no skillCount — it is not a
       // plugin with skills inside it — so counting alone would hide it here.
@@ -3518,77 +3527,65 @@ class _MarketplaceTabState extends ConsumerState<_MarketplaceTab> {
     final sourceCount = sources.valueOrNull?.length ?? 0;
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppTokens.s16, AppTokens.s12, AppTokens.s16, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 36,
-                  child: TextField(
-                    onChanged: (v) => setState(() {
-                      _query = v;
-                      _page = 0;
-                    }),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      prefixIcon: const Icon(Icons.search, size: 18),
-                      hintText:
-                          context.tr('Search skills, subagents, MCP servers…'),
-                      hintStyle: TextStyle(color: c.textMuted, fontSize: 13),
-                      contentPadding:
-                          const EdgeInsets.symmetric(vertical: AppTokens.s8),
-                    ),
-                    style:
-                        TextStyle(color: c.textPrimary, fontSize: 13),
-                  ),
-                ),
+        ExtTabHeader(
+          title: context.tr('Discover'),
+          purpose: context
+              .tr('Browse plugins, skills and apps from your marketplace sources'),
+          search: SizedBox(
+            width: 260,
+            height: 30,
+            child: TextField(
+              onChanged: (v) => setState(() {
+                _query = v;
+                _page = 0;
+              }),
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: Icon(Icons.search, size: 14, color: c.textMuted),
+                prefixIconConstraints:
+                    const BoxConstraints(minWidth: 28, minHeight: 14),
+                hintText: context.tr('Search skills, subagents, MCP servers…'),
+                hintStyle: TextStyle(color: c.textMuted, fontSize: 12),
+                contentPadding:
+                    const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTokens.rMd),
+                    borderSide: BorderSide(color: c.border)),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTokens.rMd),
+                    borderSide: BorderSide(color: c.border)),
               ),
-              const SizedBox(width: AppTokens.s8),
-              OutlinedButton.icon(
-                onPressed: () => _showSourcesDialog(context),
-                icon: const Icon(Icons.settings_outlined, size: 16),
-                label: Text(
-                    context.trArgs('Sources ({n})', {'n': sourceCount})),
-              ),
-              const SizedBox(width: AppTokens.s8),
-              FilledButton.icon(
-                onPressed: () => _addSource(context, ref),
-                icon: const Icon(Icons.add, size: 16),
-                label: Text(context.tr('Add source')),
-              ),
-            ],
+              style: TextStyle(color: c.textPrimary, fontSize: 12),
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppTokens.s16, AppTokens.s8, AppTokens.s16, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: AppTokens.s6,
-                  children: [
-                    for (final (id, label) in _kinds)
-                      ChoiceChip(
-                        label: Text(context.tr(label),
-                            style: const TextStyle(fontSize: 12)),
-                        selected: _kind == id,
-                        showCheckmark: false,
-                        visualDensity: VisualDensity.compact,
-                        onSelected: (_) => setState(() {
-                          _kind = id;
-                          _page = 0;
-                        }),
-                      ),
-                  ],
-                ),
+          chips: [
+            for (final (id, label) in _kinds)
+              ExtFilterChip(
+                label: context.tr(label),
+                count: (catalog.valueOrNull ?? const [])
+                    .where((e) => _matches(e.$2, id))
+                    .length,
+                selected: _kind == id,
+                onTap: () => setState(() {
+                  _kind = id;
+                  _page = 0;
+                }),
               ),
-              const SizedBox(width: AppTokens.s8),
-              _authorFilter(catalog.valueOrNull ?? const []),
-            ],
-          ),
+            _authorFilter(catalog.valueOrNull ?? const []),
+          ],
+          actions: [
+            OutlinedButton.icon(
+              onPressed: () => _showSourcesDialog(context),
+              icon: const Icon(Icons.settings_outlined, size: 16),
+              label:
+                  Text(context.trArgs('Sources ({n})', {'n': sourceCount})),
+            ),
+            FilledButton.icon(
+              onPressed: () => _addSource(context, ref),
+              icon: const Icon(Icons.add, size: 16),
+              label: Text(context.tr('Add source')),
+            ),
+          ],
         ),
         Expanded(
           child: catalog.when(
@@ -3899,12 +3896,30 @@ class _HooksTab extends ConsumerWidget {
     final hooksAsync = ref.watch(hooksProvider);
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppTokens.s16, AppTokens.s12, AppTokens.s16, 0),
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton.icon(
+        ExtTabHeader(
+          title: context.tr('Hooks'),
+          purpose: context
+              .tr('Commands that run automatically around tool use and turn end'),
+          search: _TabSearchField(
+              provider: _hooksSearchProvider,
+              hint: context.tr('Search hooks…')),
+          chips: hooksAsync.hasValue
+              ? _filterChips(
+                  context,
+                  ref,
+                  _hooksFilterProvider,
+                  _hookEvents.fold<int>(
+                      0,
+                      (n, e) =>
+                          n + ((hooksAsync.value![e] as List?)?.length ?? 0)),
+                  [
+                      for (final e in _hookEvents)
+                        if (((hooksAsync.value![e] as List?)?.length ?? 0) > 0)
+                          (e, e, (hooksAsync.value![e] as List).length),
+                    ])
+              : const [],
+          actions: [
+            FilledButton.icon(
               onPressed: () async {
                 final hooks = {...(hooksAsync.valueOrNull ?? const {})};
                 final added = await showDialog<Map<String, dynamic>>(
@@ -3924,50 +3939,38 @@ class _HooksTab extends ConsumerWidget {
               icon: const Icon(Icons.add, size: 16),
               label: Text(context.tr('Add hook')),
             ),
-          ),
+          ],
         ),
         Expanded(
           child: hooksAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('$e')),
             data: (hooks) {
-              final events =
-                  _hookEvents.where((e) => (hooks[e] as List?)?.isNotEmpty ?? false);
+              final query = ref.watch(_hooksSearchProvider);
+              final filter = ref.watch(_hooksFilterProvider);
+              final events = _hookEvents.where((e) =>
+                  ((hooks[e] as List?)?.isNotEmpty ?? false) &&
+                  (filter == null || filter == e));
               if (events.isEmpty) {
                 return Center(
                     child: Text(context.tr('No hooks configured'),
                         style: TextStyle(color: c.textMuted)));
               }
+              final rows = <Widget>[
+                for (final ev in events)
+                  for (var gi = 0; gi < (hooks[ev] as List).length; gi++)
+                    if (_matchesQuery(query, [ev, _hookText(hooks, ev, gi)]))
+                      _hookGroup(context, ref, hooks, ev, gi),
+              ];
+              if (rows.isEmpty) {
+                return Center(
+                    child: Text(
+                        context.trArgs('No hooks match "{q}"', {'q': query}),
+                        style: TextStyle(color: c.textMuted)));
+              }
               return ListView(
                 padding: const EdgeInsets.all(AppTokens.s16),
-                children: [
-                  for (final ev in events) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(
-                          top: AppTokens.s8, bottom: AppTokens.s4),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                                color: _hookEventMeta(ev).$1,
-                                shape: BoxShape.circle),
-                          ),
-                          const SizedBox(width: AppTokens.s8),
-                          Text(ev.toUpperCase(),
-                              style: TextStyle(
-                                  color: c.textMuted,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1)),
-                        ],
-                      ),
-                    ),
-                    for (var gi = 0; gi < (hooks[ev] as List).length; gi++)
-                      _hookGroup(context, ref, hooks, ev, gi),
-                  ],
-                ],
+                children: [_TableCard(rows: rows)],
               );
             },
           ),
@@ -3976,9 +3979,16 @@ class _HooksTab extends ConsumerWidget {
     );
   }
 
+  static String _hookText(Map<String, dynamic> hooks, String ev, int gi) {
+    final g = ((hooks[ev] as List)[gi] as Map).cast<String, dynamic>();
+    final cmds = ((g['hooks'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((h) => '${h['command'] ?? h['prompt'] ?? ''}');
+    return '${g['matcher'] ?? '*'} ${cmds.join(' ')}';
+  }
+
   Widget _hookGroup(BuildContext context, WidgetRef ref,
       Map<String, dynamic> hooks, String ev, int gi) {
-    final c = context.colors;
     final g = ((hooks[ev] as List)[gi] as Map).cast<String, dynamic>();
     final matcher = '${g['matcher'] ?? '*'}';
     final cmds = ((g['hooks'] as List?) ?? const [])
@@ -3986,27 +3996,11 @@ class _HooksTab extends ConsumerWidget {
         .map((h) => '${h['command'] ?? h['prompt'] ?? ''}')
         .where((s) => s.isNotEmpty)
         .toList();
-    return _Card(
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('matcher: $matcher',
-                    style: TextStyle(
-                        color: c.textPrimary, fontWeight: FontWeight.w600)),
-                for (final cmd in cmds)
-                  Text('\$ $cmd',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: c.textMuted,
-                          fontSize: 12,
-                          fontFamily: AppTokens.fontMono)),
-              ],
-            ),
-          ),
+    return _TRow(
+      name: matcher,
+      description: cmds.isEmpty ? '' : cmds.map((x) => '\$ $x').join('  '),
+      pills: [ExtPill(ev, _hookEventMeta(ev).$1, mono: true)],
+      actions: [
           IconButton(
             tooltip: context.tr('Edit'),
             icon: const Icon(Icons.edit_outlined, size: 16),
@@ -4058,8 +4052,7 @@ class _HooksTab extends ConsumerWidget {
               await _save(ref, next);
             },
           ),
-        ],
-      ),
+      ],
     );
   }
 }

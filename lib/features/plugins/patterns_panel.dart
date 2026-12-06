@@ -29,6 +29,7 @@ import 'package:http/http.dart' as http;
 import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import 'plugins_screen.dart' show ExtPill, ExtTabHeader;
 
 const _userSource = 'user';
 
@@ -277,13 +278,14 @@ class _SourceChip extends StatelessWidget {
     final chip = Opacity(
       opacity: dimmed ? 0.5 : 1,
       child: InkWell(
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
+        borderRadius: BorderRadius.circular(AppTokens.rLg),
         onTap: onTap,
         child: Container(
-          padding: EdgeInsets.fromLTRB(AppTokens.s12, AppTokens.s4,
-              actions == null ? AppTokens.s12 : AppTokens.s4, AppTokens.s4),
+          constraints: const BoxConstraints(minHeight: 30),
+          padding: EdgeInsets.fromLTRB(AppTokens.s12, AppTokens.s2,
+              actions == null ? AppTokens.s12 : AppTokens.s4, AppTokens.s2),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppTokens.rMd),
+            borderRadius: BorderRadius.circular(AppTokens.rLg),
             color: active ? c.accentSoft : Colors.transparent,
             border: Border.all(color: active ? c.accent : c.border),
           ),
@@ -450,40 +452,79 @@ class _PatternsPanelState extends ConsumerState<PatternsPanel> {
               p.description.toLowerCase().contains(q);
         }).toList();
 
-        return ListView(
-          padding: const EdgeInsets.all(AppTokens.s20),
+        return Column(
           children: [
-            _header(context),
-            const SizedBox(height: AppTokens.s16),
-            // Màn hình rỗng phải trả lời "cài cái gì", không phải báo "0 pattern".
-            if (data.patterns.isEmpty && data.catalog.isNotEmpty) ...[
-              _catalogCard(context, data),
-              const SizedBox(height: AppTokens.s16),
-            ],
-            _sourcesCard(context, data),
-            const SizedBox(height: AppTokens.s16),
-            _listCard(context, data, visible),
+            _header(context, data),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(AppTokens.s16),
+                children: [
+                  // Màn hình rỗng phải trả lời "cài cái gì", không phải báo "0 pattern".
+                  if (data.patterns.isEmpty && data.catalog.isNotEmpty) ...[
+                    _catalogCard(context, data),
+                    const SizedBox(height: AppTokens.s16),
+                  ],
+                  _grid(context, data, visible),
+                ],
+              ),
+            ),
           ],
         );
       },
     );
   }
 
-  Widget _header(BuildContext context) {
+  Widget _header(BuildContext context, PatternsView data) {
     final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(context.tr('Patterns'),
-            style: TextStyle(
-                color: c.textPrimary,
-                fontSize: 18,
-                fontWeight: FontWeight.w700)),
-        const SizedBox(height: AppTokens.s4),
-        Text(
-          context.tr(
-              'A named prompt for one text transform: text in, text out, one model call, no tools. Agents reach them through pattern_run.'),
-          style: TextStyle(color: c.textSecondary, fontSize: 12),
+    return ExtTabHeader(
+      title: context.tr('Patterns'),
+      purpose: context.tr(
+          'A named prompt for one text transform: text in, text out, one model call, no tools. Agents reach them through pattern_run.'),
+      search: SizedBox(
+        width: 230,
+        height: 30,
+        child: TextField(
+          style: TextStyle(fontSize: 12, color: c.textPrimary),
+          decoration: InputDecoration(
+            isDense: true,
+            prefixIcon: Icon(Icons.search, size: 14, color: c.textMuted),
+            prefixIconConstraints:
+                const BoxConstraints(minWidth: 28, minHeight: 14),
+            hintText: context.tr('Search name or description'),
+            hintStyle: TextStyle(fontSize: 12, color: c.textMuted),
+            contentPadding:
+                const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppTokens.rMd),
+                borderSide: BorderSide(color: c.border)),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppTokens.rMd),
+                borderSide: BorderSide(color: c.border)),
+          ),
+          onChanged: (v) => setState(() => _query = v),
+        ),
+      ),
+      chips: _sourceChips(context, data),
+      actions: [
+        IconButton(
+          tooltip: context.tr('Reload'),
+          icon: const Icon(Icons.refresh, size: 18),
+          onPressed: () => ref.invalidate(patternsProvider),
+        ),
+        IconButton(
+          tooltip: context.tr('Import a .zip of pattern folders'),
+          icon: const Icon(Icons.inbox_outlined, size: 18),
+          onPressed: _importZip,
+        ),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.cloud_download_outlined, size: 16),
+          label: Text(context.tr('Add git source')),
+          onPressed: _addSource,
+        ),
+        FilledButton.icon(
+          icon: const Icon(Icons.add, size: 16),
+          label: Text(context.tr('New pattern')),
+          onPressed: _newPattern,
         ),
       ],
     );
@@ -548,25 +589,9 @@ class _PatternsPanelState extends ConsumerState<PatternsPanel> {
 
   // ── Nguồn ─────────────────────────────────────────────────────────────────
 
-  Widget _sourcesCard(BuildContext context, PatternsView data) {
-    return _Card(
-      title: context.tr('Sources'),
-      actions: [
-        TextButton.icon(
-          icon: const Icon(Icons.refresh, size: 16),
-          label: Text(context.tr('Reload')),
-          onPressed: () => ref.invalidate(patternsProvider),
-        ),
-        FilledButton.icon(
-          icon: const Icon(Icons.cloud_download_outlined, size: 16),
-          label: Text(context.tr('Add git source')),
-          onPressed: _addSource,
-        ),
-      ],
-      child: Wrap(
-        spacing: AppTokens.s8,
-        runSpacing: AppTokens.s8,
-        children: [
+  List<Widget> _sourceChips(BuildContext context, PatternsView data) {
+    return [
+
           _SourceChip(
             label: context.tr('All sources'),
             count: data.patterns.length,
@@ -624,66 +649,48 @@ class _PatternsPanelState extends ConsumerState<PatternsPanel> {
                     ])
                   : null,
             ),
-        ],
-      ),
-    );
+    ];
   }
 
   // ── Danh sách ─────────────────────────────────────────────────────────────
 
-  Widget _listCard(
+  Widget _grid(
       BuildContext context, PatternsView data, List<PatternRow> visible) {
     final c = context.colors;
-    return _Card(
-      title: '${visible.length} pattern',
-      actions: [
-        SizedBox(
-          width: 200,
-          child: TextField(
-            decoration: InputDecoration(
-              isDense: true,
-              prefixIcon: const Icon(Icons.search, size: 16),
-              hintText: context.tr('Search name or description'),
-              border: const OutlineInputBorder(),
-            ),
-            onChanged: (v) => setState(() => _query = v),
+    if (visible.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppTokens.s24),
+        child: Center(
+          child: Text(
+            data.patterns.isEmpty
+                ? context.tr(
+                    'No patterns yet — add a git source (Fabric, for example) or write one')
+                : context.tr('Nothing matches the filter'),
+            style: TextStyle(color: c.textMuted),
           ),
         ),
-        TextButton.icon(
-          icon: const Icon(Icons.add, size: 16),
-          label: Text(context.tr('New pattern')),
-          onPressed: _newPattern,
-        ),
-        IconButton(
-          tooltip: context.tr('Import a .zip of pattern folders'),
-          icon: const Icon(Icons.inbox_outlined, size: 18),
-          onPressed: _importZip,
-        ),
-      ],
-      child: visible.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppTokens.s24),
-              child: Center(
-                child: Text(
-                  data.patterns.isEmpty
-                      ? context.tr(
-                          'No patterns yet — add a git source (Fabric, for example) or write one')
-                      : context.tr('Nothing matches the filter'),
-                  style: TextStyle(color: c.textMuted),
-                ),
+      );
+    }
+    return LayoutBuilder(builder: (context, box) {
+      const gap = AppTokens.s12;
+      final cols = ((box.maxWidth + gap) / (300 + gap)).floor().clamp(1, 4);
+      final w = (box.maxWidth - gap * (cols - 1)) / cols;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final p in visible)
+            SizedBox(
+              width: w,
+              child: _PatternTile(
+                row: p,
+                onOpen: () => _openPattern(p, data.strategies),
+                onDelete: p.writable ? () => _deletePattern(p) : null,
               ),
-            )
-          : Column(
-              children: [
-                for (final p in visible)
-                  _PatternTile(
-                    row: p,
-                    onOpen: () => _openPattern(p, data.strategies),
-                    onDelete: p.writable ? () => _deletePattern(p) : null,
-                  ),
-              ],
             ),
-    );
+        ],
+      );
+    });
   }
 
   // ── Hành động ─────────────────────────────────────────────────────────────
@@ -879,63 +886,82 @@ class _PatternTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return InkWell(
-      onTap: onOpen,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-            vertical: AppTokens.s8, horizontal: AppTokens.s4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 2,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(row.name,
+    return Material(
+      color: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTokens.rMd),
+        side: BorderSide(color: c.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(AppTokens.s12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Expanded(
+                  child: Text(row.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          color: c.accent, fontWeight: FontWeight.w600)),
-                  if (row.shadowedIn.isNotEmpty)
-                    Tooltip(
-                      message: context.trArgs(
-                          'Also in: {others} — the copy in "{winner}" is the one used',
-                          {
-                            'others': row.shadowedIn.join(', '),
-                            'winner': row.source
-                          }),
-                      child: Text(
-                          context.trArgs('shadows {n} other source(s)',
-                              {'n': row.shadowedIn.length}),
-                          style: TextStyle(color: c.textMuted, fontSize: 11)),
-                    ),
-                ],
+                          color: c.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          fontFamily: AppTokens.fontMono)),
+                ),
+                const SizedBox(width: AppTokens.s8),
+                ExtPill(row.source, AppTokens.brandAlt),
+              ]),
+              const SizedBox(height: AppTokens.s6),
+              SizedBox(
+                height: 48,
+                child: Text(row.description,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: c.textMuted, fontSize: 12, height: 1.35)),
               ),
-            ),
-            Expanded(
-              flex: 5,
-              child: Text(row.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: c.textSecondary, fontSize: 12)),
-            ),
-            const SizedBox(width: AppTokens.s8),
-            _Chip(label: row.source),
-            SizedBox(
-              width: 44,
-              child: onDelete == null
-                  ? Tooltip(
-                      message: context.tr(
-                          'Git source — to change it, save your own copy under the same name; it takes priority'),
-                      child:
-                          Icon(Icons.lock_outline, size: 16, color: c.textMuted),
-                    )
-                  : IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 16),
-                      color: Colors.red.shade400,
-                      onPressed: onDelete,
-                    ),
-            ),
-          ],
+              if (row.shadowedIn.isNotEmpty)
+                Tooltip(
+                  message: context.trArgs(
+                      'Also in: {others} — the copy in "{winner}" is the one used',
+                      {
+                        'others': row.shadowedIn.join(', '),
+                        'winner': row.source
+                      }),
+                  child: Text(
+                      context.trArgs('shadows {n} other source(s)',
+                          {'n': row.shadowedIn.length}),
+                      style: TextStyle(color: c.textMuted, fontSize: 11)),
+                ),
+              const SizedBox(height: AppTokens.s4),
+              Row(children: [
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact),
+                  onPressed: onOpen,
+                  child: Text(context.tr('Run')),
+                ),
+                const Spacer(),
+                if (onDelete == null)
+                  Tooltip(
+                    message: context.tr(
+                        'Git source — to change it, save your own copy under the same name; it takes priority'),
+                    child:
+                        Icon(Icons.lock_outline, size: 16, color: c.textMuted),
+                  )
+                else
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.delete_outline, size: 16),
+                    color: Colors.red.shade400,
+                    onPressed: onDelete,
+                  ),
+              ]),
+            ],
+          ),
         ),
       ),
     );
@@ -1420,11 +1446,10 @@ class _NewPatternDialogState extends ConsumerState<_NewPatternDialog> {
 // ── Vụn ─────────────────────────────────────────────────────────────────────
 
 class _Card extends StatelessWidget {
-  const _Card({required this.title, required this.child, this.actions});
+  const _Card({required this.title, required this.child});
 
   final String title;
   final Widget child;
-  final List<Widget>? actions;
 
   @override
   Widget build(BuildContext context) {
@@ -1445,12 +1470,6 @@ class _Card extends StatelessWidget {
                   style: TextStyle(
                       color: c.textPrimary, fontWeight: FontWeight.w600)),
             ),
-            if (actions != null)
-              Wrap(
-                spacing: AppTokens.s8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: actions!,
-              ),
           ]),
           const SizedBox(height: AppTokens.s12),
           child,

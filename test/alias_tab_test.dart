@@ -243,4 +243,37 @@ void main() {
         'mcp__senclaw-browser__browser_navigate');
     expect(find.text('Tool exists on a connected MCP server.'), findsOneWidget);
   });
+
+  testWidgets('hooks tab lists a hook as a table row with its event pill',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        apiClientProvider.overrideWithValue(_RecordingApi()),
+        pluginsSectionProvider.overrideWith((ref) => 'hooks'),
+        hooksProvider.overrideWith((ref) async => {
+              'PreToolUse': [
+                {
+                  'matcher': 'Bash',
+                  'hooks': [
+                    {'type': 'command', 'command': 'guard.sh'}
+                  ],
+                }
+              ],
+            }),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        home: const Scaffold(body: PluginsScreen()),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Bash'), findsOneWidget);
+    expect(find.text('PreToolUse'), findsOneWidget);
+    expect(find.text('\$ guard.sh'), findsOneWidget);
+    expect(find.byTooltip('Edit'), findsOneWidget);
+  });
 }

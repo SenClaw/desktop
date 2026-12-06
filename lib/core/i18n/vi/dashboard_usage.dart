@@ -143,4 +143,14 @@ const Map<String, String> viDashboardUsage = {
   'Model id plus In and Out prices (numbers) are required.':
       'Cần model id cùng giá Vào và Ra (dạng số).',
   'Save failed: {e}': 'Lưu thất bại: {e}',
+
+  // ── Usage: restyled layout ─────────────────────────────────────────────
+  '7 days': '7 ngày',
+  '30 days': '30 ngày',
+  'Tokens per day': 'Token mỗi ngày',
+  'By model': 'Theo model',
+  'By app': 'Theo app',
+  'Last 7 days': '7 ngày qua',
+  'Model pricing': 'Bảng giá model',
+  '{n} calls': '{n} lượt gọi',
 };

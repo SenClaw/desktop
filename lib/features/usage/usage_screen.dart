@@ -44,14 +44,14 @@ class UsageTotals {
   });
 
   factory UsageTotals.fromJson(Map<String, dynamic> j) => UsageTotals(
-        calls: (j['calls'] as num?)?.toInt() ?? 0,
-        inputTokens: (j['inputTokens'] as num?)?.toInt() ?? 0,
-        outputTokens: (j['outputTokens'] as num?)?.toInt() ?? 0,
-        cacheCreationTokens: (j['cacheCreationTokens'] as num?)?.toInt() ?? 0,
-        cacheReadTokens: (j['cacheReadTokens'] as num?)?.toInt() ?? 0,
-        estCostUsd: (j['estCostUsd'] as num?)?.toDouble() ?? 0,
-        unpricedTokens: (j['unpricedTokens'] as num?)?.toInt() ?? 0,
-      );
+    calls: (j['calls'] as num?)?.toInt() ?? 0,
+    inputTokens: (j['inputTokens'] as num?)?.toInt() ?? 0,
+    outputTokens: (j['outputTokens'] as num?)?.toInt() ?? 0,
+    cacheCreationTokens: (j['cacheCreationTokens'] as num?)?.toInt() ?? 0,
+    cacheReadTokens: (j['cacheReadTokens'] as num?)?.toInt() ?? 0,
+    estCostUsd: (j['estCostUsd'] as num?)?.toDouble() ?? 0,
+    unpricedTokens: (j['unpricedTokens'] as num?)?.toInt() ?? 0,
+  );
 
   /// Total billed input: prompt + cache writes + cache reads.
   int get totalIn => inputTokens + cacheCreationTokens + cacheReadTokens;
@@ -73,12 +73,12 @@ class PricingRow {
   });
 
   factory PricingRow.fromJson(Map<String, dynamic> j) => PricingRow(
-        model: j['model'] as String? ?? '',
-        inputPer1m: (j['inputPer1m'] as num?)?.toDouble() ?? 0,
-        outputPer1m: (j['outputPer1m'] as num?)?.toDouble() ?? 0,
-        cacheReadPer1m: (j['cacheReadPer1m'] as num?)?.toDouble(),
-        cacheWritePer1m: (j['cacheWritePer1m'] as num?)?.toDouble(),
-      );
+    model: j['model'] as String? ?? '',
+    inputPer1m: (j['inputPer1m'] as num?)?.toDouble() ?? 0,
+    outputPer1m: (j['outputPer1m'] as num?)?.toDouble() ?? 0,
+    cacheReadPer1m: (j['cacheReadPer1m'] as num?)?.toDouble(),
+    cacheWritePer1m: (j['cacheWritePer1m'] as num?)?.toDouble(),
+  );
 }
 
 Map<String, dynamic> _asMap(dynamic v) =>
@@ -86,39 +86,40 @@ Map<String, dynamic> _asMap(dynamic v) =>
 
 List<Map<String, dynamic>> _asRows(dynamic v) =>
     (v is Map ? v['rows'] : null) is List
-        ? (v['rows'] as List).whereType<Map<String, dynamic>>().toList()
-        : const [];
+    ? (v['rows'] as List).whereType<Map<String, dynamic>>().toList()
+    : const [];
 
 final usageOverviewProvider =
     FutureProvider.autoDispose<Map<String, UsageTotals>>((ref) async {
-  final r = await ref.read(apiClientProvider).get('/api/usage/overview');
-  final m = _asMap(r);
-  return {
-    for (final k in ['today', 'week', 'month'])
-      k: UsageTotals.fromJson(_asMap(m[k])),
-  };
-});
+      final r = await ref.read(apiClientProvider).get('/api/usage/overview');
+      final m = _asMap(r);
+      return {
+        for (final k in ['today', 'week', 'month'])
+          k: UsageTotals.fromJson(_asMap(m[k])),
+      };
+    });
 
 /// Daily rollup rows, oldest first: `[{date, ...totals}]`.
 final usageDailyProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-  final r = await ref
-      .read(apiClientProvider)
-      .get('/api/usage/daily', query: {'days': 30});
-  return _asRows(r);
-});
+      final r = await ref
+          .read(apiClientProvider)
+          .get('/api/usage/daily', query: {'days': 30});
+      return _asRows(r);
+    });
 
 /// Breakdown rows for one dimension (`model` / `app`), 7 days.
 final usageBreakdownProvider = FutureProvider.autoDispose
     .family<List<Map<String, dynamic>>, String>((ref, by) async {
-  final r = await ref
-      .read(apiClientProvider)
-      .get('/api/usage/breakdown', query: {'by': by, 'days': 7});
-  return _asRows(r);
-});
+      final r = await ref
+          .read(apiClientProvider)
+          .get('/api/usage/breakdown', query: {'by': by, 'days': 7});
+      return _asRows(r);
+    });
 
-final usagePricingProvider =
-    FutureProvider.autoDispose<List<PricingRow>>((ref) async {
+final usagePricingProvider = FutureProvider.autoDispose<List<PricingRow>>((
+  ref,
+) async {
   final r = await ref.read(apiClientProvider).get('/api/usage/pricing');
   return _asRows(r).map(PricingRow.fromJson).toList();
 });
@@ -150,10 +151,10 @@ double _niceStep(double raw) {
   final mult = norm <= 1
       ? 1.0
       : norm <= 2
-          ? 2.0
-          : norm <= 5
-              ? 5.0
-              : 10.0;
+      ? 2.0
+      : norm <= 5
+      ? 5.0
+      : 10.0;
   return mult * mag;
 }
 
@@ -181,14 +182,24 @@ class UsageScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final overview = ref.watch(usageOverviewProvider).valueOrNull;
     final today = overview?['today'];
-    final cacheShare = (today != null && today.totalIn > 0)
-        ? (today.cacheReadTokens * 100 / today.totalIn).round()
-        : 0;
+    final week = overview?['week'];
+    final month = overview?['month'];
+
+    String total(UsageTotals? t) =>
+        t == null ? '—' : _fmtTokens(t.totalIn + t.outputTokens);
+    String? split(UsageTotals? t) => t == null
+        ? null
+        : context.trArgs('{n} in · {m} out', {
+            'n': _fmtTokens(t.totalIn),
+            'm': _fmtTokens(t.outputTokens),
+          });
 
     return SectionScaffold(
       title: context.tr('Token Usage'),
-      subtitle: context.tr('Token in/out and estimated cost — agents, '
-          'Space Apps, cognitive, embeddings'),
+      subtitle: context.tr(
+        'Token in/out and estimated cost — agents, '
+        'Space Apps, cognitive, embeddings',
+      ),
       actions: [
         OutlinedButton.icon(
           onPressed: () => _refresh(ref),
@@ -207,68 +218,69 @@ class UsageScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _StatGrid(children: [
-                    _UsageStat(
-                      label: context.tr('Tokens in (today)'),
-                      value: today == null ? '—' : _fmtTokens(today.totalIn),
-                      icon: Icons.south_west,
-                      accent: _cIn,
-                    ),
-                    _UsageStat(
-                      label: context.tr('Tokens out (today)'),
-                      value:
-                          today == null ? '—' : _fmtTokens(today.outputTokens),
-                      icon: Icons.north_east,
-                      accent: _cOut,
-                    ),
-                    _UsageStat(
-                      label: context.tr('Est. cost (today)'),
-                      value: _fmtCost(today),
-                      icon: Icons.attach_money,
-                      accent: AppTokens.brand,
-                      footnote: (today != null && today.unpricedTokens > 0)
-                          ? context.trArgs('+{n} tokens unpriced',
-                              {'n': _fmtTokens(today.unpricedTokens)})
-                          : null,
-                    ),
-                    _UsageStat(
-                      label: context.tr('Cache-read (today)'),
-                      value: '$cacheShare%',
-                      icon: Icons.storage_outlined,
-                      accent: AppTokens.cyan,
-                    ),
-                  ]),
+                  _StatGrid(
+                    children: [
+                      _UsageStat(
+                        label: context.tr('Today'),
+                        value: total(today),
+                        sub: split(today),
+                      ),
+                      _UsageStat(
+                        label: context.tr('7 days'),
+                        value: total(week),
+                        sub: split(week),
+                      ),
+                      _UsageStat(
+                        label: context.tr('30 days'),
+                        value: total(month),
+                        sub: split(month),
+                      ),
+                      _UsageStat(
+                        label: context.tr('Cost (30 days)'),
+                        value: _fmtCost(month),
+                        sub: (month != null && month.unpricedTokens > 0)
+                            ? context.trArgs('+{n} tokens unpriced', {
+                                'n': _fmtTokens(month.unpricedTokens),
+                              })
+                            : null,
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: AppTokens.s16),
                   const _DailyChartCard(),
                   const SizedBox(height: AppTokens.s16),
-                  LayoutBuilder(builder: (context, cns) {
-                    const gap =
-                        SizedBox(width: AppTokens.s16, height: AppTokens.s16);
-                    final model = _BreakdownCard(
-                        title: context.tr('By model — 7 days'),
+                  LayoutBuilder(
+                    builder: (context, cns) {
+                      const gap = SizedBox(
+                        width: AppTokens.s16,
+                        height: AppTokens.s16,
+                      );
+                      final model = _BreakdownCard(
+                        title: context.tr('By model'),
                         by: 'model',
-                        keyLabel: context.tr('Model'),
-                        mono: true);
-                    final app = _BreakdownCard(
-                        title: context.tr('By Space App — 7 days'),
+                        mono: true,
+                      );
+                      final app = _BreakdownCard(
+                        title: context.tr('By app'),
                         by: 'app',
-                        keyLabel: context.tr('App'));
-                    if (cns.maxWidth < 760) {
-                      return Column(children: [model, gap, app]);
-                    }
-                    // Stretch so the two cards share a baseline even when one
-                    // has fewer rows than the other.
-                    return IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(child: model),
-                          gap,
-                          Expanded(child: app),
-                        ],
-                      ),
-                    );
-                  }),
+                      );
+                      if (cns.maxWidth < 760) {
+                        return Column(children: [model, gap, app]);
+                      }
+                      // Stretch so the two cards share a baseline even when one
+                      // has fewer rows than the other.
+                      return IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: model),
+                            gap,
+                            Expanded(child: app),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                   const SizedBox(height: AppTokens.s16),
                   const _PricingCard(),
                 ],
@@ -292,62 +304,62 @@ class _StatGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, cns) {
-      final perRow = cns.maxWidth >= 940
-          ? 4
-          : cns.maxWidth >= 520
-              ? 2
-              : 1;
-      final rows = <Widget>[];
-      for (var i = 0; i < children.length; i += perRow) {
-        final slice = children.skip(i).take(perRow).toList();
-        rows.add(IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var j = 0; j < perRow; j++) ...[
-                if (j > 0) const SizedBox(width: AppTokens.s16),
-                Expanded(
-                    child: j < slice.length ? slice[j] : const SizedBox()),
-              ],
+    return LayoutBuilder(
+      builder: (context, cns) {
+        final perRow = cns.maxWidth >= 940
+            ? 4
+            : cns.maxWidth >= 520
+            ? 2
+            : 1;
+        final rows = <Widget>[];
+        for (var i = 0; i < children.length; i += perRow) {
+          final slice = children.skip(i).take(perRow).toList();
+          rows.add(
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var j = 0; j < perRow; j++) ...[
+                    if (j > 0) const SizedBox(width: AppTokens.s16),
+                    Expanded(
+                      child: j < slice.length ? slice[j] : const SizedBox(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppTokens.s16),
+              rows[i],
             ],
-          ),
-        ));
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) const SizedBox(height: AppTokens.s16),
-            rows[i],
           ],
-        ],
-      );
-    });
+        );
+      },
+    );
   }
 }
 
 // ── stat card ──────────────────────────────────────────────────────────────
 
+/// Same card look as Status › Overview: muted title, big number, one muted
+/// line under it. The line is always reserved so a row of cards stays level.
 class _UsageStat extends StatelessWidget {
-  const _UsageStat({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.accent,
-    this.footnote,
-  });
+  const _UsageStat({required this.label, required this.value, this.sub});
 
   final String label;
   final String value;
-  final IconData icon;
-  final Color accent;
-  final String? footnote;
+  final String? sub;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(AppTokens.s16),
       decoration: BoxDecoration(
         color: c.surface,
@@ -357,47 +369,30 @@ class _UsageStat extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Container(
-              padding: const EdgeInsets.all(AppTokens.s6),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(AppTokens.rMd),
-              ),
-              child: Icon(icon, color: accent, size: 16),
-            ),
-            const SizedBox(width: AppTokens.s8),
-            Expanded(
-              child: Text(label,
-                  style: TextStyle(color: c.textMuted, fontSize: 12),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis),
-            ),
-          ]),
-          const SizedBox(height: AppTokens.s12),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(value,
-                style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 26,
-                    height: 1.1,
-                    letterSpacing: -0.5,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: _figures)),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: c.textSecondary, fontSize: 12),
           ),
-          // Always reserve the footnote line: without it the one card that has
-          // a footnote grows taller and the row of numbers goes ragged.
-          const SizedBox(height: AppTokens.s4),
-          SizedBox(
-            height: 14,
-            child: footnote == null
-                ? null
-                : Text(footnote!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: c.textMuted, fontSize: 11)),
+          const SizedBox(height: AppTokens.s8),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: c.textPrimary,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              fontFeatures: _figures,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            sub ?? ' ',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: c.textMuted, fontSize: 12),
           ),
         ],
       ),
@@ -407,14 +402,23 @@ class _UsageStat extends StatelessWidget {
 
 // ── daily chart ────────────────────────────────────────────────────────────
 
-class _DailyChartCard extends ConsumerWidget {
+class _DailyChartCard extends ConsumerStatefulWidget {
   const _DailyChartCard();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_DailyChartCard> createState() => _DailyChartCardState();
+}
+
+class _DailyChartCardState extends ConsumerState<_DailyChartCard> {
+  /// 7 or 30 — both are slices of the one 30-day daily rollup.
+  int _days = 30;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final async = ref.watch(usageDailyProvider);
-    final rows = async.valueOrNull ?? const [];
+    final all = async.valueOrNull ?? const <Map<String, dynamic>>[];
+    final rows = all.length > _days ? all.sublist(all.length - _days) : all;
 
     Widget child;
     if (async.isLoading && rows.isEmpty) {
@@ -423,7 +427,8 @@ class _DailyChartCard extends ConsumerWidget {
       child = _PanelPlaceholder(
         height: 220,
         message: context.tr(
-            'No data yet — numbers appear after the first LLM calls.'),
+          'No data yet — numbers appear after the first LLM calls.',
+        ),
       );
     } else {
       final inSpots = <FlSpot>[];
@@ -433,8 +438,11 @@ class _DailyChartCard extends ConsumerWidget {
         final t = UsageTotals.fromJson(rows[i]);
         inSpots.add(FlSpot(i.toDouble(), t.totalIn.toDouble()));
         outSpots.add(FlSpot(i.toDouble(), t.outputTokens.toDouble()));
-        peak = [peak, t.totalIn.toDouble(), t.outputTokens.toDouble()]
-            .reduce((a, b) => a > b ? a : b);
+        peak = [
+          peak,
+          t.totalIn.toDouble(),
+          t.outputTokens.toDouble(),
+        ].reduce((a, b) => a > b ? a : b);
       }
       String dateAt(int i) {
         final d = rows[i]['date'] as String? ?? '';
@@ -448,27 +456,36 @@ class _DailyChartCard extends ConsumerWidget {
       final step = _niceStep(peak / 4);
       final maxY = peak <= 0 ? step * 4 : (peak / step).ceilToDouble() * step;
 
-      LineChartBarData bar(List<FlSpot> spots, Color color) =>
-          LineChartBarData(
-            spots: spots,
+      LineChartBarData bar(List<FlSpot> spots, Color color) => LineChartBarData(
+        spots: spots,
+        color: color,
+        barWidth: 2,
+        isCurved: true,
+        curveSmoothness: 0.2,
+        preventCurveOverShooting: true,
+        // Only the latest day gets a dot — it is the one to read first.
+        dotData: FlDotData(
+          show: true,
+          checkToShowDot: (spot, _) => spot.x == spots.last.x,
+          getDotPainter: (spot, _, _, _) => FlDotCirclePainter(
+            radius: 4,
             color: color,
-            barWidth: 2,
-            isCurved: true,
-            curveSmoothness: 0.2,
-            preventCurveOverShooting: true,
-            dotData: FlDotData(show: spots.length <= 24),
-            belowBarData: BarAreaData(
-              show: true,
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  color.withValues(alpha: 0.18),
-                  color.withValues(alpha: 0.01),
-                ],
-              ),
-            ),
-          );
+            strokeWidth: 2,
+            strokeColor: c.surface,
+          ),
+        ),
+        belowBarData: BarAreaData(
+          show: true,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              color.withValues(alpha: 0.18),
+              color.withValues(alpha: 0.01),
+            ],
+          ),
+        ),
+      );
 
       child = SizedBox(
         height: 240,
@@ -481,15 +498,19 @@ class _DailyChartCard extends ConsumerWidget {
               show: true,
               drawVerticalLine: false,
               horizontalInterval: step,
-              getDrawingHorizontalLine: (_) =>
-                  FlLine(color: c.border, strokeWidth: 1),
+              getDrawingHorizontalLine: (_) => FlLine(
+                color: c.border.withValues(alpha: 0.5),
+                strokeWidth: 1,
+              ),
             ),
             borderData: FlBorderData(show: false),
             titlesData: FlTitlesData(
-              topTitles:
-                  const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-              rightTitles:
-                  const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              topTitles: const AxisTitles(
+                sideTitles: SideTitles(showTitles: false),
+              ),
+              rightTitles: const AxisTitles(
+                sideTitles: SideTitles(showTitles: false),
+              ),
               leftTitles: AxisTitles(
                 sideTitles: SideTitles(
                   showTitles: true,
@@ -497,12 +518,15 @@ class _DailyChartCard extends ConsumerWidget {
                   interval: step,
                   getTitlesWidget: (v, _) => Padding(
                     padding: const EdgeInsets.only(right: AppTokens.s8),
-                    child: Text(_fmtTokens(v),
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                            color: c.textMuted,
-                            fontSize: 10,
-                            fontFeatures: _figures)),
+                    child: Text(
+                      _fmtTokens(v),
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        color: c.textMuted,
+                        fontSize: 10,
+                        fontFeatures: _figures,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -516,11 +540,14 @@ class _DailyChartCard extends ConsumerWidget {
                     if (i < 0 || i >= rows.length) return const SizedBox();
                     return Padding(
                       padding: const EdgeInsets.only(top: AppTokens.s8),
-                      child: Text(dateAt(i),
-                          style: TextStyle(
-                              color: c.textMuted,
-                              fontSize: 10,
-                              fontFeatures: _figures)),
+                      child: Text(
+                        dateAt(i),
+                        style: TextStyle(
+                          color: c.textMuted,
+                          fontSize: 10,
+                          fontFeatures: _figures,
+                        ),
+                      ),
                     );
                   },
                 ),
@@ -536,28 +563,31 @@ class _DailyChartCard extends ConsumerWidget {
               ],
               touchTooltipData: LineTouchTooltipData(
                 getTooltipColor: (_) => c.surfaceAlt,
-                tooltipBorderRadius:
-                    BorderRadius.circular(AppTokens.rMd),
+                tooltipBorderRadius: BorderRadius.circular(AppTokens.rMd),
                 tooltipPadding: const EdgeInsets.symmetric(
-                    horizontal: AppTokens.s12, vertical: AppTokens.s8),
+                  horizontal: AppTokens.s12,
+                  vertical: AppTokens.s8,
+                ),
                 getTooltipItems: (spots) => [
                   for (var k = 0; k < spots.length; k++)
                     LineTooltipItem(
                       // Date once, on the first row of the tooltip.
                       k == 0 ? '${dateAt(spots[k].x.toInt())}\n' : '',
                       TextStyle(
-                          color: c.textMuted,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w400),
+                        color: c.textMuted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w400,
+                      ),
                       children: [
                         TextSpan(
                           text:
                               '${context.tr(spots[k].barIndex == 0 ? 'In' : 'Out')} '
                               '${_fmtTokens(spots[k].y)}',
                           style: TextStyle(
-                              color: spots[k].barIndex == 0 ? _cIn : _cOut,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600),
+                            color: spots[k].barIndex == 0 ? _cIn : _cOut,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
@@ -570,25 +600,86 @@ class _DailyChartCard extends ConsumerWidget {
     }
 
     return _Panel(
-      title: context.tr('Tokens per day — 30 days'),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        _legendDot(_cIn, context.tr('Tokens in'), c.textMuted),
-        const SizedBox(width: AppTokens.s12),
-        _legendDot(_cOut, context.tr('Tokens out'), c.textMuted),
-      ]),
+      title: context.tr('Tokens per day'),
+      trailing: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppTokens.s12,
+        runSpacing: AppTokens.s8,
+        children: [
+          _legendDot(_cIn, context.tr('Tokens in'), c.textMuted),
+          _legendDot(_cOut, context.tr('Tokens out'), c.textMuted),
+          _PeriodSwitch(
+            value: _days,
+            onChanged: (v) => setState(() => _days = v),
+          ),
+        ],
+      ),
       child: child,
     );
   }
 
-  Widget _legendDot(Color color, String label, Color ink) =>
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        const SizedBox(width: AppTokens.s4),
-        Text(label, style: TextStyle(color: ink, fontSize: 11)),
-      ]);
+  Widget _legendDot(Color color, String label, Color ink) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: AppTokens.s4),
+      Text(label, style: TextStyle(color: ink, fontSize: 11)),
+    ],
+  );
+}
+
+/// 7 / 30 day switch for the chart.
+class _PeriodSwitch extends StatelessWidget {
+  const _PeriodSwitch({required this.value, required this.onChanged});
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget seg(int days, String label) {
+      final on = value == days;
+      return InkWell(
+        onTap: () => onChanged(days),
+        borderRadius: BorderRadius.circular(AppTokens.rMd),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(
+            color: on ? c.surfaceAlt : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppTokens.rMd),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: on ? c.textPrimary : c.textMuted,
+              fontSize: 11,
+              fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(AppTokens.rMd + 2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          seg(7, context.tr('7 days')),
+          seg(30, context.tr('30 days')),
+        ],
+      ),
+    );
+  }
 }
 
 // ── breakdown card ─────────────────────────────────────────────────────────
@@ -597,13 +688,11 @@ class _BreakdownCard extends ConsumerWidget {
   const _BreakdownCard({
     required this.title,
     required this.by,
-    required this.keyLabel,
     this.mono = false,
   });
 
   final String title;
   final String by;
-  final String keyLabel;
 
   /// Model ids are machine strings — mono keeps the shared `mlx-community/`
   /// prefixes visually aligned so the differing tail stands out.
@@ -611,128 +700,173 @@ class _BreakdownCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final async = ref.watch(usageBreakdownProvider(by));
     final rows = async.valueOrNull ?? const [];
+    int volume(Map<String, dynamic> r) {
+      final t = UsageTotals.fromJson(r);
+      return t.totalIn + t.outputTokens;
+    }
+
     final visible =
-        rows.where((r) => (r['key'] as String? ?? '') != '').take(6).toList();
+        rows.where((r) => (r['key'] as String? ?? '') != '').toList()
+          ..sort((a, b) => volume(b).compareTo(volume(a)));
+    final shown = visible.take(6).toList();
+    // Bars are relative to the biggest row in view: it fills the track.
+    final peak = shown.fold<int>(0, (m, r) => math.max(m, volume(r)));
 
-    // Largest input volume in view — the share bars are relative to it, so the
-    // top row always fills the track and the rest read as a fraction of it.
-    final peak = visible.fold<int>(
-        0, (m, r) => math.max(m, UsageTotals.fromJson(r).totalIn));
-
-    final head = TextStyle(
-        color: c.textMuted, fontSize: 11, fontWeight: FontWeight.w500);
-    final cell =
-        TextStyle(color: c.textPrimary, fontSize: 12, fontFeatures: _figures);
-    final keyStyle = TextStyle(
-        color: c.textPrimary,
-        fontSize: 12,
-        fontFamily: mono ? AppTokens.fontMono : null);
-
-    Widget body;
-    if (async.isLoading && visible.isEmpty) {
+    final Widget body;
+    if (async.isLoading && shown.isEmpty) {
       body = const _PanelPlaceholder(height: 132, spinner: true);
-    } else if (visible.isEmpty) {
-      body = _PanelPlaceholder(
-          height: 132, message: context.tr('No data yet'));
+    } else if (shown.isEmpty) {
+      body = _PanelPlaceholder(height: 132, message: context.tr('No data yet'));
     } else {
-      body = Table(
-        columnWidths: const {
-          0: FlexColumnWidth(),
-          1: IntrinsicColumnWidth(),
-          2: IntrinsicColumnWidth(),
-          3: IntrinsicColumnWidth(),
-          4: IntrinsicColumnWidth(),
-        },
-        border: TableBorder(
-            horizontalInside: BorderSide(color: c.border, width: 1)),
-        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      body = Column(
         children: [
-          TableRow(children: [
-            _pad(Text(keyLabel, style: head)),
-            _num(context.tr('Calls'), head),
-            _num(context.tr('In'), head),
-            _num(context.tr('Out'), head),
-            _num(context.tr('Cost'), head),
-          ]),
-          for (final r in visible)
-            TableRow(children: [
-              _pad(_keyCell(context, r, keyStyle, peak)),
-              _num('${(r['calls'] as num?) ?? 0}', cell),
-              _num(_fmtTokens(UsageTotals.fromJson(r).totalIn), cell),
-              _num(_fmtTokens((r['outputTokens'] as num?) ?? 0), cell),
-              _num(_fmtCost(UsageTotals.fromJson(r)), cell),
-            ]),
+          for (var i = 0; i < shown.length; i++) ...[
+            if (i > 0) SizedBox(height: AppTokens.s12),
+            _rankRow(
+              context,
+              i + 1,
+              shown[i],
+              peak == 0 ? 0 : volume(shown[i]) / peak,
+            ),
+          ],
         ],
       );
     }
-    return _Panel(title: title, child: body);
+    return _Panel(
+      title: title,
+      subtitle: context.tr('Last 7 days'),
+      child: body,
+    );
   }
 
-  /// Name plus a hairline share bar — turns a column of numbers into a shape
-  /// you can rank at a glance.
-  Widget _keyCell(BuildContext context, Map<String, dynamic> r,
-      TextStyle style, int peak) {
+  Widget _rankRow(
+    BuildContext context,
+    int rank,
+    Map<String, dynamic> r,
+    double share,
+  ) {
     final c = context.colors;
-    final share =
-        peak <= 0 ? 0.0 : UsageTotals.fromJson(r).totalIn / peak;
+    final t = UsageTotals.fromJson(r);
+    final calls = (r['calls'] as num?)?.toInt() ?? 0;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(r['key'] as String? ?? '',
-            style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            SizedBox(
+              width: 18,
+              child: Text(
+                '$rank',
+                style: TextStyle(
+                  color: c.textMuted,
+                  fontSize: 11,
+                  fontFeatures: _figures,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                r['key'] as String? ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontSize: 12,
+                  fontFamily: mono ? AppTokens.fontMono : null,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppTokens.s12),
+            Text(
+              _fmtTokens(t.totalIn + t.outputTokens),
+              style: TextStyle(
+                color: c.textPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                fontFeatures: _figures,
+              ),
+            ),
+            const SizedBox(width: AppTokens.s12),
+            SizedBox(
+              width: 56,
+              child: Text(
+                _fmtCost(t),
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  color: c.textSecondary,
+                  fontSize: 12,
+                  fontFeatures: _figures,
+                ),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: AppTokens.s4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppTokens.rFull),
-          child: LinearProgressIndicator(
-            value: share.clamp(0.0, 1.0),
-            minHeight: 3,
-            backgroundColor: c.border,
-            valueColor: AlwaysStoppedAnimation(_cIn.withValues(alpha: 0.55)),
+        Padding(
+          padding: const EdgeInsets.only(left: 18),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppTokens.rFull),
+            child: LinearProgressIndicator(
+              value: share.clamp(0.0, 1.0),
+              minHeight: 3,
+              backgroundColor: c.border,
+              valueColor: AlwaysStoppedAnimation(_cIn.withValues(alpha: 0.7)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Padding(
+          padding: const EdgeInsets.only(left: 18),
+          child: Text(
+            '${context.trArgs('{n} calls', {'n': calls})} · '
+            '${context.trArgs('{n} in · {m} out', {'n': _fmtTokens(t.totalIn), 'm': _fmtTokens(t.outputTokens)})}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: c.textMuted, fontSize: 11),
           ),
         ),
       ],
     );
   }
-
-  Widget _pad(Widget child) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppTokens.s8),
-        child: Padding(
-            padding: const EdgeInsets.only(right: AppTokens.s12),
-            child: child),
-      );
-
-  Widget _num(String s, TextStyle style) => Padding(
-        padding: const EdgeInsets.only(left: AppTokens.s16, top: AppTokens.s8,
-            bottom: AppTokens.s8),
-        child: Text(s, style: style, textAlign: TextAlign.right),
-      );
 }
 
 // ── pricing editor ─────────────────────────────────────────────────────────
 
-class _PricingCard extends ConsumerWidget {
+class _PricingCard extends ConsumerStatefulWidget {
   const _PricingCard();
 
-  Future<void> _delete(
-      BuildContext context, WidgetRef ref, PricingRow row) async {
+  @override
+  ConsumerState<_PricingCard> createState() => _PricingCardState();
+}
+
+class _PricingCardState extends ConsumerState<_PricingCard> {
+  bool _open = false;
+
+  Future<void> _delete(PricingRow row) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(ctx.tr('Delete model pricing')),
-        content: Text(ctx.trArgs(
+        content: Text(
+          ctx.trArgs(
             'Drop the price list for "{model}"? Tokens for this model are '
             'then counted as "unpriced" (not \$0).',
-            {'model': row.model})),
+            {'model': row.model},
+          ),
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(ctx.tr('Cancel'))),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.tr('Cancel')),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(ctx.tr('Delete'))),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(ctx.tr('Delete')),
+          ),
         ],
       ),
     );
@@ -744,25 +878,37 @@ class _PricingCard extends ConsumerWidget {
       ref.invalidate(usagePricingProvider);
       ref.invalidate(usageOverviewProvider);
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(context.trArgs('Delete failed: {e}', {'e': e}))));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.trArgs('Delete failed: {e}', {'e': e})),
+          ),
+        );
       }
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final c = context.colors;
     final async = ref.watch(usagePricingProvider);
     final rows = async.valueOrNull ?? const <PricingRow>[];
 
     final head = TextStyle(
-        color: c.textMuted, fontSize: 11, fontWeight: FontWeight.w500);
-    final cell =
-        TextStyle(color: c.textPrimary, fontSize: 12, fontFeatures: _figures);
+      color: c.textMuted,
+      fontSize: 11,
+      fontWeight: FontWeight.w500,
+    );
+    final cell = TextStyle(
+      color: c.textPrimary,
+      fontSize: 12,
+      fontFeatures: _figures,
+    );
     final mono = TextStyle(
-        color: c.textPrimary, fontSize: 12, fontFamily: AppTokens.fontMono);
+      color: c.textPrimary,
+      fontSize: 12,
+      fontFamily: AppTokens.fontMono,
+    );
 
     // Trim float artifacts (0.30000000000000004 → 0.3) and integer noise
     // (5.0 → 5) without forcing a fixed decimal count.
@@ -774,19 +920,35 @@ class _PricingCard extends ConsumerWidget {
     }
 
     return _Panel(
-      title: context.tr('Model pricing (USD / 1M tokens)'),
-      subtitle: context.tr('Exact id match first, then prefix. A model with '
-          'no price is reported as "unpriced", never billed as \$0.'),
+      title: context.tr('Model pricing'),
+      subtitle: context.tr('Model pricing (USD / 1M tokens)'),
+      collapsed: !_open,
+      onToggle: () => setState(() => _open = !_open),
       trailing: OutlinedButton.icon(
         onPressed: () => showPricingDialog(context, ref),
         icon: const Icon(Icons.add, size: 14),
         label: Text(context.tr('Add model')),
       ),
-      child: async.isLoading && rows.isEmpty
-          ? const _PanelPlaceholder(height: 120, spinner: true)
-          : rows.isEmpty
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppTokens.s8),
+            child: Text(
+              context.tr(
+                'Exact id match first, then prefix. A model with '
+                'no price is reported as "unpriced", never billed as \$0.',
+              ),
+              style: TextStyle(color: c.textMuted, fontSize: 11),
+            ),
+          ),
+          async.isLoading && rows.isEmpty
+              ? const _PanelPlaceholder(height: 120, spinner: true)
+              : rows.isEmpty
               ? _PanelPlaceholder(
-                  height: 120, message: context.tr('No pricing rows yet'))
+                  height: 120,
+                  message: context.tr('No pricing rows yet'),
+                )
               : Table(
                   columnWidths: const {
                     0: FlexColumnWidth(),
@@ -797,65 +959,88 @@ class _PricingCard extends ConsumerWidget {
                     5: IntrinsicColumnWidth(),
                   },
                   border: TableBorder(
-                      horizontalInside: BorderSide(color: c.border, width: 1)),
+                    horizontalInside: BorderSide(color: c.border, width: 1),
+                  ),
                   defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                   children: [
-                    TableRow(children: [
-                      _pad(Text(context.tr('Model (prefix match)'),
-                          style: head)),
-                      _num(context.tr('In'), head),
-                      _num(context.tr('Out'), head),
-                      _num(context.tr('Cache R'), head),
-                      _num(context.tr('Cache W'), head),
-                      const SizedBox(),
-                    ]),
-                    for (final r in rows)
-                      TableRow(children: [
-                        _pad(Text(r.model,
-                            style: mono,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis)),
-                        _num(p(r.inputPer1m), cell),
-                        _num(p(r.outputPer1m), cell),
-                        _num(p(r.cacheReadPer1m), cell),
-                        _num(p(r.cacheWritePer1m), cell),
-                        Padding(
-                          padding:
-                              const EdgeInsets.only(left: AppTokens.s16),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            _RowAction(
-                              icon: Icons.edit_outlined,
-                              tooltip: context.tr('Edit'),
-                              color: c.textMuted,
-                              onPressed: () =>
-                                  showPricingDialog(context, ref, existing: r),
-                            ),
-                            const SizedBox(width: AppTokens.s4),
-                            _RowAction(
-                              icon: Icons.delete_outline,
-                              tooltip: context.tr('Delete'),
-                              color: AppTokens.danger,
-                              onPressed: () => _delete(context, ref, r),
-                            ),
-                          ]),
+                    TableRow(
+                      children: [
+                        _pad(
+                          Text(context.tr('Model (prefix match)'), style: head),
                         ),
-                      ]),
+                        _num(context.tr('In'), head),
+                        _num(context.tr('Out'), head),
+                        _num(context.tr('Cache R'), head),
+                        _num(context.tr('Cache W'), head),
+                        const SizedBox(),
+                      ],
+                    ),
+                    for (final r in rows)
+                      TableRow(
+                        children: [
+                          _pad(
+                            Text(
+                              r.model,
+                              style: mono,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          _num(p(r.inputPer1m), cell),
+                          _num(p(r.outputPer1m), cell),
+                          _num(p(r.cacheReadPer1m), cell),
+                          _num(p(r.cacheWritePer1m), cell),
+                          Padding(
+                            padding: const EdgeInsets.only(left: AppTokens.s16),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _RowAction(
+                                  icon: Icons.edit_outlined,
+                                  tooltip: context.tr('Edit'),
+                                  color: c.textMuted,
+                                  onPressed: () => showPricingDialog(
+                                    context,
+                                    ref,
+                                    existing: r,
+                                  ),
+                                ),
+                                const SizedBox(width: AppTokens.s4),
+                                _RowAction(
+                                  icon: Icons.delete_outline,
+                                  tooltip: context.tr('Delete'),
+                                  color: AppTokens.danger,
+                                  onPressed: () => _delete(r),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                   ],
                 ),
+        ],
+      ),
     );
   }
 
   Widget _pad(Widget child) => Padding(
-        padding: const EdgeInsets.only(
-            top: AppTokens.s8, bottom: AppTokens.s8, right: AppTokens.s12),
-        child: child,
-      );
+    padding: const EdgeInsets.only(
+      top: AppTokens.s8,
+      bottom: AppTokens.s8,
+      right: AppTokens.s12,
+    ),
+    child: child,
+  );
 
   Widget _num(String s, TextStyle style) => Padding(
-        padding: const EdgeInsets.only(
-            left: AppTokens.s16, top: AppTokens.s8, bottom: AppTokens.s8),
-        child: Text(s, style: style, textAlign: TextAlign.right),
-      );
+    padding: const EdgeInsets.only(
+      left: AppTokens.s16,
+      top: AppTokens.s8,
+      bottom: AppTokens.s8,
+    ),
+    child: Text(s, style: style, textAlign: TextAlign.right),
+  );
 }
 
 /// Compact 24px row action. `IconButton`'s default 48px hit box added ~16px of
@@ -875,16 +1060,16 @@ class _RowAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: tooltip,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(AppTokens.rMd),
-          child: Padding(
-            padding: const EdgeInsets.all(AppTokens.s4),
-            child: Icon(icon, size: 16, color: color),
-          ),
-        ),
-      );
+    message: tooltip,
+    child: InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(AppTokens.rMd),
+      child: Padding(
+        padding: const EdgeInsets.all(AppTokens.s4),
+        child: Icon(icon, size: 16, color: color),
+      ),
+    ),
+  );
 }
 
 /// Shared empty / loading body for the cards, so the page keeps its shape
@@ -911,28 +1096,39 @@ class _PanelPlaceholder extends StatelessWidget {
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2, color: c.textMuted),
+                  strokeWidth: 2,
+                  color: c.textMuted,
+                ),
               )
-            : Text(message ?? '',
+            : Text(
+                message ?? '',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: c.textMuted, fontSize: 12)),
+                style: TextStyle(color: c.textMuted, fontSize: 12),
+              ),
       ),
     );
   }
 }
 
 /// Add/edit one pricing row. `existing` locks the model id (edit mode).
-Future<void> showPricingDialog(BuildContext context, WidgetRef ref,
-    {PricingRow? existing}) async {
+Future<void> showPricingDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  PricingRow? existing,
+}) async {
   final model = TextEditingController(text: existing?.model ?? '');
-  final input =
-      TextEditingController(text: existing?.inputPer1m.toString() ?? '');
-  final output =
-      TextEditingController(text: existing?.outputPer1m.toString() ?? '');
-  final cacheR =
-      TextEditingController(text: existing?.cacheReadPer1m?.toString() ?? '');
-  final cacheW =
-      TextEditingController(text: existing?.cacheWritePer1m?.toString() ?? '');
+  final input = TextEditingController(
+    text: existing?.inputPer1m.toString() ?? '',
+  );
+  final output = TextEditingController(
+    text: existing?.outputPer1m.toString() ?? '',
+  );
+  final cacheR = TextEditingController(
+    text: existing?.cacheReadPer1m?.toString() ?? '',
+  );
+  final cacheW = TextEditingController(
+    text: existing?.cacheWritePer1m?.toString() ?? '',
+  );
 
   double? numOf(TextEditingController c) =>
       double.tryParse(c.text.trim().replaceAll(',', '.'));
@@ -942,91 +1138,129 @@ Future<void> showPricingDialog(BuildContext context, WidgetRef ref,
     context: context,
     builder: (ctx) {
       String? error;
-      return StatefulBuilder(builder: (ctx, setState) {
-        InputDecoration dec(String label, {String? hint}) =>
-            InputDecoration(labelText: label, hintText: hint, isDense: true);
-        return AlertDialog(
-          title: Text(ctx.tr(
-              existing == null ? 'Add model pricing' : 'Edit model pricing')),
-          content: SizedBox(
-            width: 380,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(
-                controller: model,
-                enabled: existing == null,
-                decoration: dec(ctx.tr('Model id (prefix match)'),
-                    hint: ctx.tr('e.g. gpt-5.2')),
+      return StatefulBuilder(
+        builder: (ctx, setState) {
+          InputDecoration dec(String label, {String? hint}) =>
+              InputDecoration(labelText: label, hintText: hint, isDense: true);
+          return AlertDialog(
+            title: Text(
+              ctx.tr(
+                existing == null ? 'Add model pricing' : 'Edit model pricing',
               ),
-              const SizedBox(height: AppTokens.s12),
-              Row(children: [
-                Expanded(
-                    child: TextField(
-                        controller: input,
-                        decoration: dec(ctx.tr('In \$/1M')),
-                        keyboardType: TextInputType.number)),
-                const SizedBox(width: AppTokens.s12),
-                Expanded(
-                    child: TextField(
-                        controller: output,
-                        decoration: dec(ctx.tr('Out \$/1M')),
-                        keyboardType: TextInputType.number)),
-              ]),
-              const SizedBox(height: AppTokens.s12),
-              Row(children: [
-                Expanded(
-                    child: TextField(
-                        controller: cacheR,
-                        decoration: dec(ctx.tr('Cache read \$/1M (optional)')),
-                        keyboardType: TextInputType.number)),
-                const SizedBox(width: AppTokens.s12),
-                Expanded(
-                    child: TextField(
-                        controller: cacheW,
-                        decoration: dec(ctx.tr('Cache write \$/1M (optional)')),
-                        keyboardType: TextInputType.number)),
-              ]),
-              if (error != null) ...[
-                const SizedBox(height: AppTokens.s12),
-                Text(error!,
-                    style: const TextStyle(
-                        color: AppTokens.danger, fontSize: 12)),
-              ],
-            ]),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(ctx.tr('Cancel'))),
-            FilledButton(
-              onPressed: () async {
-                final m = model.text.trim();
-                final inP = numOf(input);
-                final outP = numOf(output);
-                if (m.isEmpty || inP == null || outP == null) {
-                  setState(() => error = ctx
-                      .tr('Model id plus In and Out prices (numbers) are '
-                          'required.'));
-                  return;
-                }
-                try {
-                  await api.put('/api/usage/pricing', body: {
-                    'model': m,
-                    'inputPer1m': inP,
-                    'outputPer1m': outP,
-                    'cacheReadPer1m': numOf(cacheR),
-                    'cacheWritePer1m': numOf(cacheW),
-                  });
-                  if (ctx.mounted) Navigator.pop(ctx, true);
-                } catch (e) {
-                  setState(() =>
-                      error = ctx.trArgs('Save failed: {e}', {'e': e}));
-                }
-              },
-              child: Text(ctx.tr('Save')),
             ),
-          ],
-        );
-      });
+            content: SizedBox(
+              width: 380,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: model,
+                    enabled: existing == null,
+                    decoration: dec(
+                      ctx.tr('Model id (prefix match)'),
+                      hint: ctx.tr('e.g. gpt-5.2'),
+                    ),
+                  ),
+                  const SizedBox(height: AppTokens.s12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: input,
+                          decoration: dec(ctx.tr('In \$/1M')),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                      const SizedBox(width: AppTokens.s12),
+                      Expanded(
+                        child: TextField(
+                          controller: output,
+                          decoration: dec(ctx.tr('Out \$/1M')),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppTokens.s12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: cacheR,
+                          decoration: dec(
+                            ctx.tr('Cache read \$/1M (optional)'),
+                          ),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                      const SizedBox(width: AppTokens.s12),
+                      Expanded(
+                        child: TextField(
+                          controller: cacheW,
+                          decoration: dec(
+                            ctx.tr('Cache write \$/1M (optional)'),
+                          ),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: AppTokens.s12),
+                    Text(
+                      error!,
+                      style: const TextStyle(
+                        color: AppTokens.danger,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(ctx.tr('Cancel')),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  final m = model.text.trim();
+                  final inP = numOf(input);
+                  final outP = numOf(output);
+                  if (m.isEmpty || inP == null || outP == null) {
+                    setState(
+                      () => error = ctx.tr(
+                        'Model id plus In and Out prices (numbers) are '
+                        'required.',
+                      ),
+                    );
+                    return;
+                  }
+                  try {
+                    await api.put(
+                      '/api/usage/pricing',
+                      body: {
+                        'model': m,
+                        'inputPer1m': inP,
+                        'outputPer1m': outP,
+                        'cacheReadPer1m': numOf(cacheR),
+                        'cacheWritePer1m': numOf(cacheW),
+                      },
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx, true);
+                  } catch (e) {
+                    setState(
+                      () => error = ctx.trArgs('Save failed: {e}', {'e': e}),
+                    );
+                  }
+                },
+                child: Text(ctx.tr('Save')),
+              ),
+            ],
+          );
+        },
+      );
     },
   );
   if (saved == true) {
@@ -1044,12 +1278,18 @@ class _Panel extends StatelessWidget {
     required this.child,
     this.subtitle,
     this.trailing,
+    this.collapsed,
+    this.onToggle,
   });
 
   final String title;
   final String? subtitle;
   final Widget? trailing;
   final Widget child;
+
+  /// Non-null makes the header a toggle (chevron + tap) that hides `child`.
+  final bool? collapsed;
+  final VoidCallback? onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -1064,29 +1304,72 @@ class _Panel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: TextStyle(
-                          color: c.textSecondary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600)),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(subtitle!,
-                        style:
-                            TextStyle(color: c.textMuted, fontSize: 11)),
-                  ],
-                ],
+          Row(
+            children: [
+              Expanded(
+                child: MouseRegion(
+                  cursor: collapsed == null
+                      ? MouseCursor.defer
+                      : SystemMouseCursors.click,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: collapsed == null ? null : onToggle,
+                    child: Row(
+                      children: [
+                        if (collapsed != null) ...[
+                          Icon(
+                            collapsed!
+                                ? Icons.keyboard_arrow_right
+                                : Icons.keyboard_arrow_down,
+                            size: 18,
+                            color: c.textMuted,
+                          ),
+                          const SizedBox(width: AppTokens.s4),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                style: TextStyle(
+                                  color: c.textSecondary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (subtitle != null) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  subtitle!,
+                                  style: TextStyle(
+                                    color: c.textMuted,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ),
-            ?trailing,
-          ]),
-          const SizedBox(height: AppTokens.s12),
-          child,
+              if (trailing != null)
+                Flexible(
+                  flex: 2,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: trailing,
+                  ),
+                ),
+            ],
+          ),
+          if (collapsed != true) ...[
+            const SizedBox(height: AppTokens.s12),
+            child,
+          ],
         ],
       ),
     );

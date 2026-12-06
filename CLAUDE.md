@@ -103,8 +103,10 @@ Linux `~/.config/autostart`). Settings → General → Startup
   starts with `_mainShown = false`. The native runners keep the window hidden
   for that launch (macOS `MainFlutterWindow.order`, Windows
   `FlutterWindow::OnCreate`, Linux `first_frame_cb`) — change one, change all.
-- **macOS 13 is the floor** (`SMAppService`); older systems report
-  `unsupported` and the row is hidden. `requiresApproval` means the user
+- **macOS 13 is the floor** (`SMAppService`), and the app's deployment
+  target (`MACOSX_DEPLOYMENT_TARGET` in the Runner project and `Podfile`, which
+  also forces it on every pod) — Xcode 27 refuses the plugins' own 10.13/10.15.
+  A system that still reports `unsupported` gets the row hidden. `requiresApproval` means the user
   switched the item off in System Settings — only they can switch it back on,
   so the UI links there instead of retrying.
 - `win32_registry` is `dart:ffi`: it is imported only through

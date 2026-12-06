@@ -19,6 +19,7 @@ import '../browser/browser_provider.dart';
 import '../dock/dispatch_provider.dart';
 import 'dispatch_ownership.dart';
 import '../dock/todos_provider.dart';
+import 'todo_strip.dart' show ChatTodoStrip;
 import '../file_pane/file_pane_provider.dart';
 import 'agent_usage_provider.dart';
 import 'audio_service.dart';
@@ -556,6 +557,7 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> {
         ),
         // Composer: input on top, action row (mode/model/attach/mic/send)
         // underneath — Claude-style.
+        ChatTodoStrip(jid: widget.jid),
         WatchStrip(jid: widget.jid),
         BgProcessStrip(
           jid: widget.jid,

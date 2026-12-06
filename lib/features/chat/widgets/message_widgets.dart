@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../todo_strip.dart' show LiveTodoChip;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/i18n/l10n.dart';
@@ -95,6 +96,7 @@ class _TextBubble extends StatelessWidget {
     if (thinks.isNotEmpty && body.isEmpty && message.attachments.isEmpty) {
       return _ThinkLine(
         text: thinks.join('\n\n'),
+        live: message.streaming,
         tokens: message.streaming
             ? '…'
             : message.tokens == null
@@ -210,7 +212,10 @@ class _TextBubble extends StatelessWidget {
     );
     if (thinks.isEmpty) return bubble;
     return Column(
-      children: [_ThinkLine(text: thinks.join('\n\n')), bubble],
+      children: [
+        _ThinkLine(text: thinks.join('\n\n'), live: message.streaming),
+        bubble,
+      ],
     );
   }
 }
@@ -414,8 +419,11 @@ List<_Part> _splitThink(String text) {
 /// caret, closed; opened, the same rounded box a tool group opens into. It is never
 /// part of a message bubble and never counted in a tool group.
 class _ThinkLine extends StatefulWidget {
-  const _ThinkLine({required this.text, this.tokens});
+  const _ThinkLine({required this.text, this.tokens, this.live = false});
   final String text;
+
+  /// Still streaming: the line also says which todo the agent is on.
+  final bool live;
 
   /// The reasoning's own size, for a message that is nothing but reasoning.
   final String? tokens;
@@ -439,6 +447,10 @@ class _ThinkLineState extends State<_ThinkLine> {
           // tool group at a glance.
           leading: Icon(Icons.lightbulb, size: 14, color: c.accent),
           trailing: [
+            if (widget.live) ...[
+              const SizedBox(width: AppTokens.s8),
+              const Flexible(child: LiveTodoChip()),
+            ],
             if (widget.tokens != null) ...[
               const SizedBox(width: AppTokens.s8),
               Text(widget.tokens!,

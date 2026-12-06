@@ -1224,7 +1224,14 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
   }
 }
 
-/// 💬 Chat / ⌨️ Code / 👥 Cowork kind selector (web top segmented + Cowork).
+/// Session kinds behind the selector's More menu: (kind, label).
+const _moreKinds = [
+  ('cowork', '👥 Cowork'),
+  ('schedule', '🕐 Schedule'),
+  ('workflow', '🔁 Workflow'),
+];
+
+/// 💬 Chat / ⌨️ Code, plus More ▾ for Cowork / Schedule / Workflow.
 class _KindSegmented extends StatelessWidget {
   const _KindSegmented({required this.kind, required this.onChanged});
   final String kind;
@@ -1232,6 +1239,7 @@ class _KindSegmented extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final other = _moreKinds.where((k) => k.$1 == kind).firstOrNull;
     Widget seg(String label, String value) => GestureDetector(
           onTap: () => onChanged(value),
           child: AnimatedContainer(
@@ -1257,12 +1265,31 @@ class _KindSegmented extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppTokens.rXl),
         border: Border.all(color: c.border),
       ),
+      // Chat and Code are conversations; the rest create something that runs
+      // on its own (a team, a schedule, a workflow), so they sit behind More —
+      // where the picked one then shows as the selected segment.
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         seg(context.tr('💬 Chat'), 'chat'),
         seg(context.tr('⌨️ Code'), 'code'),
-        seg(context.tr('👥 Cowork'), 'cowork'),
-        seg(context.tr('🕐 Schedule'), 'schedule'),
-        seg(context.tr('🔁 Workflow'), 'workflow'),
+        if (other != null) seg(context.tr(other.$2), other.$1),
+        PopupMenuButton<String>(
+          key: const ValueKey('new-session-more-kinds'),
+          tooltip: context.tr('More session kinds'),
+          onSelected: onChanged,
+          itemBuilder: (_) => [
+            for (final (value, label) in _moreKinds)
+              PopupMenuItem(value: value, child: Text(context.tr(label))),
+          ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppTokens.s12, vertical: AppTokens.s6),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(context.tr('More'),
+                  style: TextStyle(color: c.textSecondary, fontSize: 13)),
+              Icon(Icons.arrow_drop_down, size: 18, color: c.textSecondary),
+            ]),
+          ),
+        ),
       ]),
     );
   }

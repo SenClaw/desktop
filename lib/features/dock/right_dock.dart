@@ -23,7 +23,7 @@ import '../browser/browser_tab.dart';
 
 /// Whether the right dock is shown, and which tab is active.
 final dockVisibleProvider = StateProvider<bool>((ref) => false);
-final dockTabProvider = StateProvider<int>((ref) => 0); // 0=Console 1=Browser
+final dockTabProvider = StateProvider<int>((ref) => 0); // 0=Activity 1=Browser
 
 /// Index of the Terminal tab in [dockTabProvider].
 const _terminalTab = 4;
@@ -150,23 +150,22 @@ class RightDock extends ConsumerWidget {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        _Tab(label: context.tr('Console'), active: tab == 0, onTap: () =>
+                        _Tab(label: context.tr('Activity'), active: tab == 0, onTap: () =>
                             ref.read(dockTabProvider.notifier).state = 0),
                         const SizedBox(width: AppTokens.s8),
-                        _Tab(label: context.tr('Browser'), active: tab == 1, onTap: () =>
-                            ref.read(dockTabProvider.notifier).state = 1),
-                        const SizedBox(width: AppTokens.s8),
-                        _Tab(label: context.tr('Files'), active: tab == 2, onTap: () =>
+                        // Files holds the changed-files view too (tab 5 is
+                        // still where "open Changes" lands; it shows as Files).
+                        _Tab(label: context.tr('Files'), active: tab == 2 || tab == 5, onTap: () =>
                             ref.read(dockTabProvider.notifier).state = 2),
-                        const SizedBox(width: AppTokens.s8),
-                        _Tab(label: context.tr('Apps'), active: tab == 3, onTap: () =>
-                            ref.read(dockTabProvider.notifier).state = 3),
                         const SizedBox(width: AppTokens.s8),
                         _Tab(label: context.tr('Terminal'), active: tab == 4, onTap: () =>
                             ref.read(dockTabProvider.notifier).state = 4),
                         const SizedBox(width: AppTokens.s8),
-                        _Tab(label: context.tr('Changes'), active: tab == 5, onTap: () =>
-                            ref.read(dockTabProvider.notifier).state = 5),
+                        _Tab(label: context.tr('Browser'), active: tab == 1, onTap: () =>
+                            ref.read(dockTabProvider.notifier).state = 1),
+                        const SizedBox(width: AppTokens.s8),
+                        _Tab(label: context.tr('Apps'), active: tab == 3, onTap: () =>
+                            ref.read(dockTabProvider.notifier).state = 3),
                       ],
                     ),
                   ),
@@ -203,9 +202,8 @@ class RightDock extends ConsumerWidget {
               child: switch (tab) {
                 0 => const _ConsoleTab(),
                 1 => BrowserTab(key: ValueKey(jid), jid: jid),
-                2 => _FilesTab(jid: jid),
                 3 => const _AppsDockTab(),
-                _ => ChangesTab(key: ValueKey(jid), jid: jid),
+                _ => _FilesAndChanges(jid: jid, changes: tab == 5),
               },
             ),
           ),
@@ -213,6 +211,55 @@ class RightDock extends ConsumerWidget {
       ),
       ),
     ]);
+  }
+}
+
+/// The dock's Files tab: the workspace tree, or with "Changes" the files this
+/// chat's agent changed. One tab, two views; tab index 5 is the Changes view.
+class _FilesAndChanges extends ConsumerWidget {
+  const _FilesAndChanges({required this.jid, required this.changes});
+  final String jid;
+  final bool changes;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    Widget seg(String label, bool on, int tab) => InkWell(
+          onTap: () => ref.read(dockTabProvider.notifier).state = tab,
+          borderRadius: BorderRadius.circular(AppTokens.rSm),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppTokens.s12, vertical: AppTokens.s4),
+            decoration: BoxDecoration(
+              color: on ? c.accentSoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppTokens.rSm),
+            ),
+            child: Text(context.tr(label),
+                style: TextStyle(
+                    color: on ? c.accent : c.textSecondary,
+                    fontSize: 12,
+                    fontWeight: on ? FontWeight.w600 : FontWeight.w400)),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppTokens.s12, AppTokens.s8, AppTokens.s12, AppTokens.s4),
+          child: Row(children: [
+            seg('Files', !changes, 2),
+            const SizedBox(width: AppTokens.s4),
+            seg('Changes', changes, 5),
+          ]),
+        ),
+        Expanded(
+          child: changes
+              ? ChangesTab(key: ValueKey('changes-$jid'), jid: jid)
+              : _FilesTab(jid: jid),
+        ),
+      ],
+    );
   }
 }
 

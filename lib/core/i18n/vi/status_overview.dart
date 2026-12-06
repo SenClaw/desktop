@@ -1,0 +1,20 @@
+/// Status hub → Overview tab.
+const Map<String, String> viStatusOverview = {
+  'Tokens today': 'Token hôm nay',
+  'Cost (30 days)': 'Chi phí (30 ngày)',
+  'Local runtimes': 'Runtime cục bộ',
+  '{n} in · {m} out': '{n} vào · {m} ra',
+  '{n} installed · {m} selected': '{n} đã cài · {m} đã chọn',
+  'Ports': 'Cổng',
+  'Versions': 'Phiên bản',
+  'Recent log': 'Nhật ký gần đây',
+  'UI port': 'Cổng UI',
+  'WebSocket port': 'Cổng WebSocket',
+  'In use': 'Đang dùng',
+  'Desktop app': 'Ứng dụng desktop',
+  'Core daemon': 'Daemon lõi',
+  'Same build': 'Khớp bản',
+  'Different build': 'Khác bản',
+  'Daemon is not running': 'Daemon chưa chạy',
+  'Could not load': 'Không tải được',
+};

@@ -7,6 +7,7 @@ import '../features/background/bg_processes.dart'
 import '../features/cognitive/cognitive_screen.dart' show CognitiveScreen;
 import '../features/datagen/datagen_screen.dart';
 import '../features/diagnostics/diagnostics_screen.dart';
+import '../features/diagnostics/status_overview.dart';
 import '../features/kanban/kanban_screen.dart';
 import '../features/kanban/kanban_templates_panel.dart'
     show KanbanTemplatesPanel;
@@ -185,6 +186,10 @@ class StatusHub extends StatelessWidget {
         basePath: '/status',
         current: tab,
         tabs: [
+          HubTab(
+              key: 'overview',
+              label: 'Overview',
+              builder: (_) => const StatusOverview()),
           HubTab(
               key: 'daemon',
               label: 'Daemon',

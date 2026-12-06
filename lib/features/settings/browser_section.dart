@@ -49,7 +49,7 @@ class BrowserSection extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _EngineStatusCard(view: view),
-              const _ApprovalsCard(),
+              const BrowserApprovalsCard(),
               _SettingsFormCard(
                 view: view,
                 onSaved: () => ref.invalidate(browserSettingsProvider),
@@ -271,13 +271,16 @@ class _DecisionModelNoticeState extends ConsumerState<_DecisionModelNotice> {
 
 // ── Waiting for your approval (never starts the runtime) ────────────────
 
-class _ApprovalsCard extends ConsumerStatefulWidget {
-  const _ApprovalsCard();
+/// Browser actions a task paused on for the person, with Approve/Decline.
+/// Hidden while there are none. Shown in Settings → Browser and in Home's
+/// "Needs you" band — the same card, so both stay in step.
+class BrowserApprovalsCard extends ConsumerStatefulWidget {
+  const BrowserApprovalsCard({super.key});
   @override
-  ConsumerState<_ApprovalsCard> createState() => _ApprovalsCardState();
+  ConsumerState<BrowserApprovalsCard> createState() => BrowserApprovalsCardState();
 }
 
-class _ApprovalsCardState extends ConsumerState<_ApprovalsCard> {
+class BrowserApprovalsCardState extends ConsumerState<BrowserApprovalsCard> {
   Timer? _poll;
 
   /// The approval an Approve/Decline POST is in flight for.

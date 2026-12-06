@@ -4,8 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../models/space_models.dart';
 import '../../core/i18n/l10n.dart';
-import '../../core/transport/connection.dart';
-import '../../core/transport/ws_client.dart';
 import '../../models/group.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/section_scaffold.dart';
@@ -14,49 +12,41 @@ import '../chat/agents_provider.dart';
 import '../chat/groups_provider.dart';
 import '../chat/notifications.dart';
 import '../chat/voice_chat_overlay.dart';
-import '../cognitive/cognitive_screen.dart' show cogStatsProvider;
 import '../dock/dispatch_provider.dart';
-import '../plugins/plugins_screen.dart'
-    show skillsProvider, mcpServersProvider, pluginsSectionProvider;
+import '../background/background_providers.dart'
+    show bgStatsProvider, bgSelectedTaskProvider;
+import '../settings/browser_section.dart' show BrowserApprovalsCard;
+import '../../models/background_models.dart' show BackgroundAttention;
 import '../space/space_providers.dart';
 import '../space/space_screen.dart'
     show showCreateEventDialog, showDayEventsDialog, showCreateNoteDialog;
 import '../../widgets/embedded_web.dart';
 
-/// Total wiki documents (sum of per-category counts from /api/wiki/stats).
-final wikiDocCountProvider = FutureProvider<int>((ref) async {
-  final r = await ref.read(apiClientProvider).get('/api/wiki/stats');
-  final cats = (r is Map ? r['byCategory'] : null) as List? ?? const [];
-  return cats
-      .whereType<Map>()
-      .fold<int>(0, (sum, c) => sum + ((c['count'] as num?)?.toInt() ?? 0));
-});
-
+/// Home: what needs you first, then today, then what to pick up again and what
+/// is running. No vanity counts — each figure lives on the page that owns it.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
+  static String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 5) return 'Good night';
+    if (h < 12) return 'Good morning';
+    if (h < 18) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final status = ref.watch(wsStatusProvider).value ?? WsStatus.disconnected;
-    final online = status == WsStatus.connected;
     final groups = ref.watch(groupsProvider);
-    final agents = ref.watch(agentsProvider).where((a) => !a.isSchedule).length;
-    final wikiDocs = ref.watch(wikiDocCountProvider).valueOrNull;
-    final memNodes =
-        ref.watch(cogStatsProvider).valueOrNull?['nodes_total'] as num?;
-    final skills = ref.watch(skillsProvider).valueOrNull?.length;
-    final mcp = ref.watch(mcpServersProvider).valueOrNull?.length;
     final agentStates = ref.watch(agentStatesProvider);
     final dispatch = ref.watch(dispatchProvider);
     final unreadNotifs =
         ref.watch(notificationsProvider).where((n) => !n.read).toList();
-    final unreadChats =
-        groups.fold<int>(0, (sum, g) => sum + g.unread);
+    final unreadChats = groups.fold<int>(0, (sum, g) => sum + g.unread);
     final pinnedAppIds = ref.watch(pinnedAppsProvider);
     final allApps = ref.watch(spaceAppsProvider).valueOrNull ?? const [];
-    final pinnedApps = allApps
-        .where((a) => pinnedAppIds.contains(a.id))
-        .toList();
+    final pinnedApps =
+        allApps.where((a) => pinnedAppIds.contains(a.id)).toList();
     final dashWidgets = ref.watch(dashboardWidgetsProvider);
     final appsWithWidgets = allApps.where((a) => a.widgets.isNotEmpty).toList();
 
@@ -67,71 +57,81 @@ class DashboardScreen extends ConsumerWidget {
         dispatch.parents.where((p) => p.status == 'running').length;
 
     void refreshAll() {
-      ref.invalidate(wikiDocCountProvider);
-      ref.invalidate(cogStatsProvider);
-      ref.invalidate(skillsProvider);
-      ref.invalidate(mcpServersProvider);
+      ref.invalidate(bgStatsProvider);
       // Reload installed apps so widget URLs pick up any port/registration
       // changes (a stale URL renders a blank widget).
       ref.invalidate(spaceAppsProvider);
     }
 
     return SectionScaffold(
-      title: context.tr('Dashboard'),
-      subtitle: context.tr('Overview of your SenClaw agents and activity'),
+      title: context.tr(_greeting()),
+      subtitle: activeChats > 0
+          ? context.trPlural(activeChats, '{n} agent working right now',
+              '{n} agents working right now')
+          : context.tr('Your agents are standing by'),
       actions: [
         FilledButton.icon(
+          onPressed: () => context.go('/chat'),
+          icon: const Icon(Icons.add_comment_outlined, size: 16),
+          label: Text(context.tr('New chat')),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => showCreateNoteDialog(context),
+          icon: const Icon(Icons.note_add_outlined, size: 16),
+          label: Text(context.tr('New note')),
+        ),
+        OutlinedButton.icon(
           onPressed: () => showDefaultVoiceChat(context, ref),
           icon: const Icon(Icons.graphic_eq, size: 16),
           label: Text(context.tr('Voice chat')),
         ),
-        OutlinedButton.icon(
+        IconButton(
+          tooltip: context.tr('Refresh'),
           onPressed: refreshAll,
-          icon: const Icon(Icons.refresh, size: 16),
-          label: Text(context.tr('Refresh')),
+          icon: const Icon(Icons.refresh, size: 18),
         ),
       ],
       body: ListView(
         padding: const EdgeInsets.all(AppTokens.s24),
         children: [
-          _HeroBanner(
-            online: online,
-            activeChats: activeChats,
-          ),
+          // Needs you: each piece hides itself while it has nothing.
+          const BrowserApprovalsCard(),
+          const _BgAttention(),
           if (unreadNotifs.isNotEmpty || unreadChats > 0) ...[
-            const SizedBox(height: AppTokens.s16),
             _NotificationsAlert(
               notifs: unreadNotifs,
               unreadChats: unreadChats,
             ),
+            const SizedBox(height: AppTokens.s16),
           ],
-          const SizedBox(height: AppTokens.s24),
-          _StatsGrid(
-            cards: [
-              _StatData(context.tr('Active agents'), '$agents',
-                  Icons.badge_outlined, AppTokens.brand, '/chat'),
-              _StatData(context.tr('Total chats'), '${groups.length}',
-                  Icons.forum_outlined, AppTokens.brandAlt, '/chat'),
-              _StatData(context.tr('Wiki documents'),
-                  wikiDocs?.toString() ?? '…',
-                  Icons.menu_book_outlined, AppTokens.cyan, '/wiki'),
-              _StatData(context.tr('Knowledge nodes'),
-                  memNodes?.toString() ?? '…',
-                  Icons.hub_outlined, AppTokens.success, '/cognitive'),
-              _StatData(context.tr('Skills'), skills?.toString() ?? '…',
-                  Icons.bolt_outlined, AppTokens.warning, '/plugins'),
-              _StatData(context.tr('MCP servers'), mcp?.toString() ?? '…',
-                  Icons.dns_outlined, AppTokens.brand, '/plugins'),
-            ],
-          ),
-          const SizedBox(height: AppTokens.s24),
           LayoutBuilder(
             builder: (context, cns) {
-              // Left column: Pinned apps → Recent chats → Schedules.
+              // Left: today, then what to pick up again.
               final left = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Widgets sit ABOVE pinned apps (user preference).
+                  const _EventsPanel(),
+                  const SizedBox(height: AppTokens.s16),
+                  const _SchedulesPanel(),
+                  const SizedBox(height: AppTokens.s16),
+                  _RecentChats(groups: groups),
+                ],
+              );
+              // Right: what is running, then the apps and widgets you placed.
+              final right = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _ActivityPanel(
+                    agentStates: agentStates,
+                    groups: groups,
+                    dispatch: dispatch,
+                    runningDispatch: runningDispatch,
+                  ),
+                  const SizedBox(height: AppTokens.s16),
+                  if (pinnedApps.isNotEmpty) ...[
+                    _PinnedApps(apps: pinnedApps),
+                    const SizedBox(height: AppTokens.s16),
+                  ],
                   if (dashWidgets.isNotEmpty || appsWithWidgets.isNotEmpty) ...[
                     _DashboardWidgets(
                       placed: dashWidgets,
@@ -140,29 +140,7 @@ class DashboardScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppTokens.s16),
                   ],
-                  if (pinnedApps.isNotEmpty) ...[
-                    _PinnedApps(apps: pinnedApps),
-                    const SizedBox(height: AppTokens.s16),
-                  ],
-                  _RecentChats(groups: groups),
-                  const SizedBox(height: AppTokens.s16),
-                  const _SchedulesPanel(),
-                ],
-              );
-              // Right column: Mini calendar → Events → Live activity.
-              final right = Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
                   const _MiniCalendar(),
-                  const SizedBox(height: AppTokens.s16),
-                  const _EventsPanel(),
-                  const SizedBox(height: AppTokens.s16),
-                  _ActivityPanel(
-                    agentStates: agentStates,
-                    groups: groups,
-                    dispatch: dispatch,
-                    runningDispatch: runningDispatch,
-                  ),
                 ],
               );
               if (cns.maxWidth < 820) {
@@ -191,125 +169,74 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-// ── Hero banner ────────────────────────────────────────────────────────────
-
-class _HeroBanner extends StatelessWidget {
-  const _HeroBanner({
-    required this.online,
-    required this.activeChats,
-  });
-  final bool online;
-  final int activeChats;
-
-  String get _greeting {
-    final h = DateTime.now().hour;
-    if (h < 5) return 'Good night';
-    if (h < 12) return 'Good morning';
-    if (h < 18) return 'Good afternoon';
-    return 'Good evening';
-  }
+/// Background tasks that keep failing — the same list Automations → Background
+/// leads with, so a broken task is seen without opening that page.
+class _BgAttention extends ConsumerWidget {
+  const _BgAttention();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    final items = ref.watch(bgStatsProvider).valueOrNull?.attention ??
+        const <BackgroundAttention>[];
+    if (items.isEmpty) return const SizedBox.shrink();
     return Container(
-      padding: const EdgeInsets.all(AppTokens.s24),
+      margin: const EdgeInsets.only(bottom: AppTokens.s16),
+      padding: const EdgeInsets.all(AppTokens.s12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppTokens.rXl),
-        border: Border.all(color: c.border),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppTokens.brand.withValues(alpha: 0.18),
-            AppTokens.brandAlt.withValues(alpha: 0.10),
-            c.surface,
-          ],
-        ),
+        color: AppTokens.danger.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppTokens.rLg),
+        border: Border.all(color: AppTokens.danger.withValues(alpha: 0.35)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${context.tr(_greeting)} 👋',
+          Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded,
+                  size: 16, color: AppTokens.danger),
+              const SizedBox(width: AppTokens.s8),
+              Expanded(
+                child: Text(
+                  context.trArgs('Needs attention ({n})', {'n': items.length}),
                   style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                  ),
+                      color: c.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(height: AppTokens.s4),
-                Text(
-                  activeChats > 0
-                      ? context.trPlural(
-                          activeChats,
-                          '{n} agent working right now',
-                          '{n} agents working right now')
-                      : context.tr('Your agents are standing by'),
-                  style: TextStyle(color: c.textSecondary, fontSize: 13),
-                ),
-                const SizedBox(height: AppTokens.s16),
-                Row(
+              ),
+              TextButton(
+                onPressed: () => context.go('/automations?tab=background'),
+                child: Text(context.tr('Open Automations')),
+              ),
+            ],
+          ),
+          for (final a in items.take(5))
+            InkWell(
+              onTap: () {
+                ref.read(bgSelectedTaskProvider.notifier).state = a.taskId;
+                context.go('/automations?tab=background');
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppTokens.s4),
+                child: Row(
                   children: [
-                    FilledButton.icon(
-                      onPressed: () => context.go('/chat'),
-                      icon: const Icon(Icons.add_comment_outlined, size: 16),
-                      label: Text(context.tr('New chat')),
+                    Expanded(
+                      child: Text(a.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              TextStyle(color: c.textPrimary, fontSize: 12.5)),
                     ),
-                    const SizedBox(width: AppTokens.s8),
-                    OutlinedButton.icon(
-                      onPressed: () => showCreateNoteDialog(context),
-                      icon: const Icon(Icons.note_add_outlined, size: 16),
-                      label: Text(context.tr('New note')),
-                    ),
-                    const SizedBox(width: AppTokens.s8),
-                    OutlinedButton.icon(
-                      onPressed: () => context.go('/wiki'),
-                      icon: const Icon(Icons.menu_book_outlined, size: 16),
-                      label: Text(context.tr('Open wiki')),
+                    Text(
+                      context.trArgs(
+                          '{n}× failed', {'n': a.consecutiveFailures}),
+                      style: TextStyle(color: c.textMuted, fontSize: 11.5),
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: AppTokens.s16),
-          _StatusPill(online: online),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.online});
-  final bool online;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final color = online ? AppTokens.success : AppTokens.danger;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s16, vertical: AppTokens.s12),
-      decoration: BoxDecoration(
-        color: c.surface.withValues(alpha: 0.6),
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _PulseDot(color: color),
-          const SizedBox(width: AppTokens.s8),
-          Text(
-            context.tr(online ? 'Online' : 'Offline'),
-            style:
-                TextStyle(color: c.textPrimary, fontWeight: FontWeight.w600),
-          ),
         ],
       ),
     );
@@ -334,8 +261,6 @@ class _PulseDot extends StatelessWidget {
     );
   }
 }
-
-// ── Unread notifications alert ──────────────────────────────────────────────
 
 class _NotificationsAlert extends ConsumerWidget {
   const _NotificationsAlert({required this.notifs, required this.unreadChats});
@@ -472,130 +397,6 @@ class _AlertRow extends StatelessWidget {
 }
 
 // ── Stats grid ───────────────────────────────────────────────────────────
-
-class _StatData {
-  const _StatData(this.label, this.value, this.icon, this.accent, this.route);
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color accent;
-  final String route;
-}
-
-class _StatsGrid extends StatelessWidget {
-  const _StatsGrid({required this.cards});
-  final List<_StatData> cards;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, cns) {
-        const gap = AppTokens.s12;
-        const minWidth = 128.0; // shrink to one row until cards hit this floor
-        final n = cards.length;
-        // Pick the most columns (up to n) that keep each card ≥ minWidth, so all
-        // cards stay on a single row as long as they can shrink to fit.
-        var cols = n;
-        while (cols > 1 &&
-            (cns.maxWidth - gap * (cols - 1)) / cols < minWidth) {
-          cols--;
-        }
-        final width = (cns.maxWidth - gap * (cols - 1)) / cols;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final d in cards)
-              SizedBox(width: width, child: _StatCard(data: d)),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _StatCard extends StatefulWidget {
-  const _StatCard({required this.data});
-  final _StatData data;
-  @override
-  State<_StatCard> createState() => _StatCardState();
-}
-
-class _StatCardState extends State<_StatCard> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final d = widget.data;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: () => context.go(d.route),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.all(AppTokens.s16),
-          decoration: BoxDecoration(
-            color: c.surface,
-            border: Border.all(color: _hover ? d.accent : c.border),
-            borderRadius: BorderRadius.circular(AppTokens.rLg),
-            boxShadow: _hover
-                ? [
-                    BoxShadow(
-                      color: d.accent.withValues(alpha: 0.18),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(AppTokens.s8),
-                    decoration: BoxDecoration(
-                      color: d.accent.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(AppTokens.rMd),
-                    ),
-                    child: Icon(d.icon, color: d.accent, size: 18),
-                  ),
-                  const Spacer(),
-                  Icon(Icons.arrow_outward,
-                      size: 14,
-                      color: _hover ? d.accent : c.textMuted),
-                ],
-              ),
-              const SizedBox(height: AppTokens.s12),
-              Text(
-                d.value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: c.textPrimary,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                d.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: c.textMuted, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Panel chrome ───────────────────────────────────────────────────────────
 
 class _Panel extends StatelessWidget {
   const _Panel({required this.title, required this.icon, required this.child});
@@ -1363,7 +1164,7 @@ class _EventsPanel extends ConsumerWidget {
             child: Row(
               children: [
                 TextButton.icon(
-                  onPressed: () => context.go('/calendar'),
+                  onPressed: () => context.go('/space?tab=calendar'),
                   icon: const Icon(Icons.calendar_month_outlined, size: 14),
                   label: Text(context.tr('Open calendar')),
                 ),
@@ -1479,7 +1280,7 @@ class _SchedulesPanel extends ConsumerWidget {
       final top = sorted.take(6).toList();
       if (top.isEmpty) {
         body = _EmptyHint(
-            context.tr('No schedules — create one in Space › Schedules.'));
+            context.tr('No schedules — create one in Automations › Schedules.'));
       } else {
         body = Column(
           children: [
@@ -1506,8 +1307,7 @@ class _SchedulesPanel extends ConsumerWidget {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: () {
-                  ref.read(pluginsSectionProvider.notifier).state = 'schedules';
-                  context.go('/plugins');
+                  context.go('/automations?tab=schedules');
                 },
                 icon: const Icon(Icons.open_in_new, size: 14),
                 label: Text(context.tr('Manage schedules')),

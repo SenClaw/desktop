@@ -54,42 +54,37 @@ import '../plugins/space_app_sandbox_dialog.dart';
 import 'entity_providers.dart';
 import 'provider_signin_section.dart';
 import 'settings_providers.dart';
+import 'settings_nav.dart';
 import 'user_profile_section.dart';
-
-const _sections = [
-  ('appearance', 'Appearance', Icons.palette_outlined),
-  ('general', 'General', Icons.tune),
-  ('channels', 'Channels', Icons.hub_outlined),
-  ('agents', 'Profiles', Icons.badge_outlined),
-  ('user-profile', 'Your profile', Icons.account_circle_outlined),
-  ('rules', 'Tool Rules', Icons.rule_folder_outlined),
-  ('llm', 'LLM Models', Icons.smart_toy_outlined),
-  ('signin', 'Provider Sign-in', Icons.link),
-  ('embedding', 'Embedding', Icons.scatter_plot_outlined),
-  ('lsp', 'Language servers (LSP)', Icons.integration_instructions_outlined),
-  ('memory', 'Knowledge', Icons.account_tree_outlined),
-  ('whisper', 'Speech-to-Text', Icons.mic_none_outlined),
-  ('tts', 'Text-to-Speech', Icons.volume_up_outlined),
-  ('ocr', 'OCR', Icons.document_scanner_outlined),
-  ('decision', 'Decision (Laya)', Icons.alt_route),
-  ('browser', 'Browser', Icons.web_outlined),
-  ('sen-link', 'SLink', Icons.hub_outlined),
-  ('runtime', 'Runtime', Icons.developer_board_outlined),
-  ('local-models', 'Local models', Icons.storage_outlined),
-  ('updates', 'Updates', Icons.system_update_alt),
-];
 
 /// Which settings section is showing. Public so the macOS app menu's
 /// "Check for Updates…" can land the user directly on Updates.
 final settingsSectionProvider = StateProvider<String>((ref) => 'general');
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final section = ref.watch(settingsSectionProvider);
+    final current = settingsItemFor(section);
+    final groups = [
+      for (final (heading, items) in settingsGroups)
+        (
+          heading,
+          items
+              .where((i) => settingsItemMatches(i, _query, context.tr))
+              .toList()
+        ),
+    ].where((g) => g.$2.isNotEmpty).toList();
 
     return Row(
       children: [
@@ -102,53 +97,169 @@ class SettingsScreen extends ConsumerWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(AppTokens.s16,
-                      AppTokens.s8, AppTokens.s16, AppTokens.s12),
+                      AppTokens.s8, AppTokens.s16, AppTokens.s8),
                   child: Text(context.tr('Settings'),
                       style: TextStyle(
                           color: c.textPrimary,
                           fontSize: 16,
                           fontWeight: FontWeight.w700)),
                 ),
-                for (final (key, label, icon) in _sections)
-                  _SectionItem(
-                    icon: icon,
-                    label: context.tr(label),
-                    active: section == key,
-                    onTap: () =>
-                        ref.read(settingsSectionProvider.notifier).state = key,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AppTokens.s12, 0, AppTokens.s12, AppTokens.s4),
+                  child: SizedBox(
+                    height: 32,
+                    child: TextField(
+                      key: const ValueKey('settings-search'),
+                      onChanged: (v) => setState(() => _query = v),
+                      style: TextStyle(fontSize: 12.5, color: c.textPrimary),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        prefixIcon:
+                            Icon(Icons.search, size: 16, color: c.textMuted),
+                        prefixIconConstraints:
+                            const BoxConstraints(minWidth: 30, minHeight: 16),
+                        hintText: context.tr('Search settings…'),
+                        hintStyle:
+                            TextStyle(fontSize: 12.5, color: c.textMuted),
+                        contentPadding: const EdgeInsets.symmetric(
+                            vertical: 8, horizontal: 8),
+                        border: OutlineInputBorder(
+                            borderRadius:
+                                BorderRadius.circular(AppTokens.rMd),
+                            borderSide: BorderSide(color: c.border)),
+                        enabledBorder: OutlineInputBorder(
+                            borderRadius:
+                                BorderRadius.circular(AppTokens.rMd),
+                            borderSide: BorderSide(color: c.border)),
+                      ),
+                    ),
                   ),
+                ),
+                if (groups.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(AppTokens.s16),
+                    child: Text(context.tr('No matching settings'),
+                        style: TextStyle(color: c.textMuted, fontSize: 12.5)),
+                  ),
+                for (final (heading, items) in groups) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(AppTokens.s16,
+                        AppTokens.s12, AppTokens.s16, AppTokens.s4),
+                    child: Text(context.tr(heading).toUpperCase(),
+                        style: TextStyle(
+                            color: c.textMuted,
+                            fontSize: 10.5,
+                            letterSpacing: 0.6,
+                            fontWeight: FontWeight.w600)),
+                  ),
+                  for (final item in items)
+                    _SectionItem(
+                      icon: item.icon,
+                      label: context.tr(item.label),
+                      active: identical(item, current),
+                      onTap: () => ref
+                          .read(settingsSectionProvider.notifier)
+                          .state = item.firstKey,
+                    ),
+                ],
               ],
             ),
           ),
         ),
         Container(width: 1, color: c.border),
         Expanded(
-          child: switch (section) {
-            'appearance' => const _AppearanceSection(),
-            'channels' => const _ChannelsSection(),
-            'agents' => const _AgentsSection(),
-            'user-profile' => const UserProfileSection(),
-            'rules' => const _ToolRulesSection(),
-            'llm' => const _LlmSection(),
-            'signin' => const ProviderSignInSection(),
-            'embedding' => const _EmbeddingSection(),
-            'lsp' => const LspSection(),
-            'memory' => const _MemorySection(),
-            'whisper' => _MediaModelsSection(
-                domain: 'whisper',
-                title: context.tr('Speech-to-Text (Whisper)')),
-            'tts' => _MediaModelsSection(
-                domain: 'tts', title: context.tr('Text-to-Speech')),
-            'ocr' => const _MediaModelsSection(domain: 'ocr', title: 'OCR'),
-            'decision' => const DecisionSection(),
-            'browser' => const BrowserSection(),
-            'sen-link' => const SenLinkSection(),
-            'runtime' => const RuntimeSection(),
-            'local-models' => const LocalModelsSection(),
-            'updates' => const UpdatesSection(),
-            _ => const _GeneralSection(),
-          },
+          child: current.leaves.length < 2
+              ? _sectionBody(context, section)
+              : _MergedSection(
+                  item: current,
+                  section: section,
+                  child: _sectionBody(context, section),
+                ),
         ),
+      ],
+    );
+  }
+
+  Widget _sectionBody(BuildContext context, String section) =>
+      switch (section) {
+        'appearance' => const _AppearanceSection(),
+        'channels' => const _ChannelsSection(),
+        'agents' => const _AgentsSection(),
+        'user-profile' => const UserProfileSection(),
+        'rules' => const _ToolRulesSection(),
+        'llm' => const _LlmSection(),
+        'signin' => const ProviderSignInSection(),
+        'embedding' => const _EmbeddingSection(),
+        'lsp' => const LspSection(),
+        'memory' => const _MemorySection(),
+        'whisper' => _MediaModelsSection(
+            domain: 'whisper', title: context.tr('Speech-to-Text (Whisper)')),
+        'tts' => _MediaModelsSection(
+            domain: 'tts', title: context.tr('Text-to-Speech')),
+        'ocr' => const _MediaModelsSection(domain: 'ocr', title: 'OCR'),
+        'decision' => const DecisionSection(),
+        'browser' => const BrowserSection(),
+        'sen-link' => const SenLinkSection(),
+        'runtime' => const RuntimeSection(),
+        'local-models' => const LocalModelsSection(),
+        'updates' => const UpdatesSection(),
+        _ => const _GeneralSection(),
+      };
+}
+
+/// A merged sidebar entry: a tab per section it holds (Providers = Sign-in +
+/// Models, On-device = Runtime + Local models, Voice = Speech-to-Text +
+/// Text-to-Speech). The selected tab is the section key itself.
+class _MergedSection extends ConsumerWidget {
+  const _MergedSection(
+      {required this.item, required this.section, required this.child});
+  final SettingsItem item;
+  final String section;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppTokens.s16),
+          decoration:
+              BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
+          child: Row(
+            children: [
+              for (final (key, label) in item.leaves)
+                InkWell(
+                  onTap: () =>
+                      ref.read(settingsSectionProvider.notifier).state = key,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppTokens.s12, vertical: AppTokens.s12),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                            color: key == section
+                                ? c.accent
+                                : Colors.transparent,
+                            width: 2),
+                      ),
+                    ),
+                    child: Text(context.tr(label),
+                        style: TextStyle(
+                            color:
+                                key == section ? c.accent : c.textSecondary,
+                            fontSize: 13,
+                            fontWeight: key == section
+                                ? FontWeight.w600
+                                : FontWeight.w400)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Expanded(child: KeyedSubtree(key: ValueKey(section), child: child)),
       ],
     );
   }
@@ -177,7 +288,7 @@ class _SectionItem extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.s12, vertical: AppTokens.s12),
+              horizontal: AppTokens.s12, vertical: AppTokens.s8),
           decoration: BoxDecoration(
             color: active ? c.accentSoft : Colors.transparent,
             borderRadius: BorderRadius.circular(AppTokens.rMd),
@@ -186,11 +297,16 @@ class _SectionItem extends StatelessWidget {
             children: [
               Icon(icon, size: 16, color: active ? c.accent : c.textMuted),
               const SizedBox(width: AppTokens.s12),
-              Text(label,
-                  style: TextStyle(
-                      color: active ? c.accent : c.textPrimary,
-                      fontSize: 14,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w400)),
+              Expanded(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: active ? c.accent : c.textPrimary,
+                        fontSize: 13.5,
+                        fontWeight:
+                            active ? FontWeight.w600 : FontWeight.w400)),
+              ),
             ],
           ),
         ),

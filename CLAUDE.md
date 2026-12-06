@@ -27,6 +27,12 @@ flutter run -d macos          # dev, adopts a running daemon or spawns one
 make app-build                # release bundle — needs ../senclaw checked out
 ```
 
+Use the Flutter version CI pins (`FLUTTER_VERSION` in
+`.github/workflows/desktop.yml`, 3.41.6). Flutter 3.47 cannot compile
+`appflowy_editor` 6.2 (`TextInputClient.onFocusReceived`), so every test that
+reaches the note editor — and the app build — fails there, and its `pub get`
+rewrites `pubspec.lock`.
+
 **Run against a dev daemon, never the user's real one.** A real SenClaw daemon
 listens on `18788`/`18789` with real data under `~/.senclaw` — never point a
 build at it for testing, never run `make app-install` casually, never write
@@ -50,6 +56,15 @@ Stop whatever you started; never kill a process you did not start.
   `local_models_section.dart` / `decision_section.dart` for the pattern
   (a `Timer.periodic` that starts only while something is actually
   active/downloading, cancelled in `dispose`).
+- **Navigation**: the rail (`lib/app/nav.dart`) is six work hubs — Home
+  (`/dashboard`), Chat, Projects, Space, Apps, Automations — then Extensions,
+  the Status dot and Settings at its foot. A hub is a `HubPage`
+  (`lib/app/hub_page.dart`, built in `lib/app/hubs.dart`) whose tab is
+  `?tab=<key>` in the URL; the screens it shows keep their own files and
+  `SectionScaffold` drops its title inside a hub tab (`HubEmbed`). Routes that
+  moved into a hub (`/notes`, `/kanban`, `/background`, `/plugins`, …) redirect
+  through `legacyRedirects` in `router.dart` — add to it rather than leaving a
+  dead path. ⌘K / Ctrl+K is the command palette (`lib/app/command_palette.dart`).
 - **Routing**: `go_router` (`lib/app/router.dart`). Settings is one route
   (`/settings`); which section shows is `settingsSectionProvider`
   (`StateProvider<String>`), not part of the URL — `lib/app/shell.dart`'s
@@ -67,8 +82,9 @@ Stop whatever you started; never kill a process you did not start.
 - **Feature folders**: `lib/features/<area>/`. Settings sections split one
   file per concern (`decision_*.dart`, `runtime_*.dart`,
   `local_models_section.dart`) rather than growing `settings_screen.dart`
-  further — it is already large; add new sections as new files and register
-  them in its `_sections` list + `switch`.
+  further — it is already large; add new sections as new files, give them an
+  entry in `settingsGroups` (`settings_nav.dart`; a merged entry lists several
+  section keys and shows them as tabs) and a case in `_sectionBody`.
 
 ## Launch at login
 
@@ -160,8 +176,8 @@ Rules:
 - **Background processes (`lib/features/background/bg_processes.dart`)** are what an agent
   left running — a dev server — as `GET /api/bg-tasks` reports them: `BgProcessStrip` above
   the composer (this chat's, with Stop / Log / port chips), `BgProcessesPanel` at the top of
-  the Background screen (every chat's), a badge on the Background nav-rail item
-  (`bgRunningCountProvider`). One `bgProcessesProvider` polls every 3 s for all three. They
+  Automations → Background and Automations → Processes (every chat's), a badge on the
+  Automations rail item (`bgRunningCountProvider`). One `bgProcessesProvider` polls every 3 s for all three. They
   are not the scheduled tasks of `BackgroundScreen`. A test that mounts `AppShell` must
   override `bgProcessesProvider` (the rail watches it), as `projects_layout_test.dart` does.
 - **Browser pane (`lib/features/browser/`)** hosts the open internet, so three things are not to be undone.
@@ -227,7 +243,7 @@ context and facts of its own (`lib/features/projects/`, client of
   buckets by the agent's folder (stored as `'project'`, what that axis was
   called before projects existed — installs have it), `GroupMode.project` by
   the real project (`'projects'`), the sessions with none last.
-- **A project's facts are the bank `project:<id>`**, listed in Knowledge →
+- **A project's facts are the bank `project:<id>`**, listed in Space → Knowledge →
   Facts by the project's name (`bankLabel`) and managed in the project's own
   Facts tab (`FactRow` is shared). Personal facts said in a project chat stay in
   that bank for now; the tab says so.

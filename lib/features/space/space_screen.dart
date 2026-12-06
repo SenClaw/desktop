@@ -1603,16 +1603,20 @@ class _SpaceAppsScreenState extends ConsumerState<SpaceAppsScreen> {
                     child: Text(context.tr('No app matches that search'),
                         style: TextStyle(color: c.textMuted)));
               }
-              return GridView.builder(
+              final runningApps =
+                  list.where((a) => run.isRunning(a.id)).toList(growable: false);
+              final idleApps =
+                  list.where((a) => !run.isRunning(a.id)).toList(growable: false);
+              return ListView(
                 padding: const EdgeInsets.all(AppTokens.s24),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 200,
-                  mainAxisExtent: 132,
-                  crossAxisSpacing: AppTokens.s16,
-                  mainAxisSpacing: AppTokens.s16,
-                ),
-                itemCount: list.length,
-                itemBuilder: (_, i) => _AppTile(app: list[i]),
+                children: [
+                  if (runningApps.isNotEmpty)
+                    _AppSection(title: context.tr('Running'), apps: runningApps),
+                  if (runningApps.isNotEmpty && idleApps.isNotEmpty)
+                    const SizedBox(height: AppTokens.s24),
+                  if (idleApps.isNotEmpty)
+                    _AppSection(title: context.tr('All'), apps: idleApps),
+                ],
               );
             },
           ),
@@ -1622,9 +1626,44 @@ class _SpaceAppsScreenState extends ConsumerState<SpaceAppsScreen> {
   }
 }
 
-/// One launcher tile. Shows a running badge + an inline terminate button when
-/// the app is currently mounted. Right-click (or long-press) opens a context
-/// menu: start/stop by state, pin to dashboard, app info & details.
+/// A heading plus a wrapped row of launcher tiles.
+class _AppSection extends StatelessWidget {
+  const _AppSection({required this.title, required this.apps});
+  final String title;
+  final List<SpaceApp> apps;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title,
+            style: TextStyle(
+                color: c.textPrimary,
+                fontSize: 14,
+                fontWeight: FontWeight.w700)),
+        const SizedBox(height: AppTokens.s12),
+        Wrap(
+          spacing: AppTokens.s16,
+          runSpacing: AppTokens.s16,
+          children: [
+            for (final app in apps)
+              SizedBox(
+                  key: ValueKey('app-tile-${app.id}'),
+                  width: 220,
+                  height: 132,
+                  child: _AppTile(app: app)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One launcher card: icon, name, status line. Running cards get an accent
+/// border and an inline terminate button. Right-click (or long-press) opens a
+/// context menu: start/stop by state, pin to dashboard, app info & details.
 class _AppTile extends ConsumerWidget {
   const _AppTile({required this.app});
   final SpaceApp app;
@@ -1635,6 +1674,7 @@ class _AppTile extends ConsumerWidget {
     final ctl = ref.read(runningAppsProvider.notifier);
     final running = ref.watch(runningAppsProvider).isRunning(app.id);
     final pinned = ref.watch(pinnedAppsProvider).contains(app.id);
+    final desc = app.description.trim();
     return GestureDetector(
       onSecondaryTapDown: (d) =>
           showAppContextMenu(context, ref, app, d.globalPosition),
@@ -1642,60 +1682,83 @@ class _AppTile extends ConsumerWidget {
           showAppContextMenu(context, ref, app, d.globalPosition),
       child: InkWell(
         onTap: () => ctl.open(app),
-        borderRadius: BorderRadius.circular(AppTokens.rXl),
+        borderRadius: BorderRadius.circular(10),
         child: Container(
           decoration: BoxDecoration(
             color: c.surface,
-            border: Border.all(
-                color: running ? c.accent : c.border, width: running ? 1.5 : 1),
-            borderRadius: BorderRadius.circular(AppTokens.rXl),
+            border: Border.all(color: running ? c.accent : c.border),
+            borderRadius: BorderRadius.circular(10),
           ),
-          padding: const EdgeInsets.all(AppTokens.s12),
+          padding: const EdgeInsets.all(AppTokens.s16),
           child: Stack(
             children: [
-              Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(app.icon, style: const TextStyle(fontSize: 34)),
-                    const SizedBox(height: AppTokens.s8),
-                    Text(app.name,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.accentSoft,
+                      borderRadius: BorderRadius.circular(AppTokens.rLg),
+                    ),
+                    child: Text(app.icon, style: const TextStyle(fontSize: 22)),
+                  ),
+                  const SizedBox(height: AppTokens.s12),
+                  Text(app.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: c.textPrimary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700)),
+                  const SizedBox(height: AppTokens.s4),
+                  Row(children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                          color: running ? AppTokens.success : c.textMuted,
+                          shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: AppTokens.s6),
+                    Text(context.tr(running ? 'running' : 'stopped'),
                         style: TextStyle(
-                            color: c.textPrimary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500)),
-                  ],
-                ),
+                            color: running ? AppTokens.success : c.textMuted,
+                            fontSize: 12)),
+                    if (desc.isNotEmpty) ...[
+                      const SizedBox(width: AppTokens.s6),
+                      Expanded(
+                        child: Text(desc,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                TextStyle(color: c.textMuted, fontSize: 12)),
+                      ),
+                    ],
+                  ]),
+                ],
               ),
               if (pinned)
                 Positioned(
                   top: 0,
-                  left: 0,
+                  right: running ? 22 : 0,
                   child: Icon(Icons.push_pin, size: 13, color: c.accent),
                 ),
               if (running)
                 Positioned(
                   top: 0,
                   right: 0,
-                  child: Row(children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                          color: AppTokens.success, shape: BoxShape.circle),
+                  child: InkWell(
+                    onTap: () => ctl.close(app.id),
+                    borderRadius: BorderRadius.circular(AppTokens.rFull),
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(Icons.close, size: 15, color: c.textMuted),
                     ),
-                    InkWell(
-                      onTap: () => ctl.close(app.id),
-                      borderRadius: BorderRadius.circular(AppTokens.rFull),
-                      child: Padding(
-                        padding: const EdgeInsets.all(2),
-                        child: Icon(Icons.close, size: 15, color: c.textMuted),
-                      ),
-                    ),
-                  ]),
+                  ),
                 ),
             ],
           ),

@@ -90,4 +90,5 @@ const Map<String, String> viNavigation = {
   'Written by': 'Ghi bởi',
   'Replaced by': 'Bị thay bởi',
   'Forget fact': 'Quên fact này',
+  'Search notes, wiki, facts…': 'Tìm trong ghi chú, wiki, fact…',
 };

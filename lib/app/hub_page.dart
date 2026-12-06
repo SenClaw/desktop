@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../core/i18n/l10n.dart';
 import '../theme/tokens.dart';
 import '../widgets/section_scaffold.dart' show HubEmbed;
+import 'command_palette.dart' show showCommandPalette;
 
 /// One tab of a [HubPage]. [key] is what `?tab=` carries in the URL.
 class HubTab {
@@ -33,9 +34,14 @@ class HubPage extends StatelessWidget {
     required this.tabs,
     required this.current,
     this.subtitle,
+    this.searchHint,
   });
 
   final String title;
+
+  /// When set, a search box at the header's right that opens the command
+  /// palette (⌘K), worded for what this hub holds.
+  final String? searchHint;
   final String? subtitle;
   final String basePath;
   final List<HubTab> tabs;
@@ -73,26 +79,40 @@ class HubPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: c.textPrimary,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (subtitle != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: c.textMuted, fontSize: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: c.textPrimary,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (subtitle != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  TextStyle(color: c.textMuted, fontSize: 12),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
+                  if (searchHint != null) _HubSearch(hint: searchHint!),
+                ],
+              ),
               const Spacer(),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -183,6 +203,44 @@ class _HubTabButton extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Looks like a search field; opens the command palette, which searches
+/// everything (notes, wiki, facts, apps, chats).
+class _HubSearch extends StatelessWidget {
+  const _HubSearch({required this.hint});
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return InkWell(
+      key: const ValueKey('hub-search'),
+      onTap: () => showCommandPalette(context),
+      borderRadius: BorderRadius.circular(7),
+      child: Container(
+        width: 300,
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(children: [
+          Icon(Icons.search, size: 15, color: c.textMuted),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(context.tr(hint),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: c.textMuted, fontSize: 12.5)),
+          ),
+          Text('⌘K', style: TextStyle(color: c.textMuted, fontSize: 11)),
+        ]),
       ),
     );
   }

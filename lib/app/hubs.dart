@@ -74,6 +74,7 @@ class SpaceHub extends StatelessWidget {
   @override
   Widget build(BuildContext context) => HubPage(
         title: context.tr('Space'),
+        searchHint: 'Search notes, wiki, facts…',
         subtitle: context.tr(
             'Notes, calendar, wiki and knowledge your agents can read'),
         basePath: '/space',
@@ -103,6 +104,7 @@ class AppsHub extends StatelessWidget {
   @override
   Widget build(BuildContext context) => HubPage(
         title: context.tr('Apps'),
+        searchHint: 'Search apps…',
         basePath: '/apps',
         current: tab,
         tabs: [

@@ -357,4 +357,13 @@ const Map<String, String> viPluginsScreen = {
   'the daemon does not install this — use the MCP servers page':
       'daemon không cài — cài qua trang MCP servers',
   'file from the .zip bundle': 'tệp từ gói .zip',
+
+  // ── Extensions list headers ───────────────────────────────────────────────
+  'Reusable instructions agents load when a task matches':
+      'Hướng dẫn dùng lại mà agent nạp khi tác vụ phù hợp',
+  'Personas the main agent can delegate work to':
+      'Persona mà agent chính có thể giao việc',
+  'Tools from servers the agents can call':
+      'Công cụ từ các server mà agent có thể gọi',
+  'No tools': 'Không có công cụ',
 };

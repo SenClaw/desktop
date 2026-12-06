@@ -1392,44 +1392,45 @@ class _NavItem extends StatelessWidget {
 }
 
 /// Subagents (personas) — model/tools/concurrency metadata + create + toggle.
+final _subagentsFilterProvider = StateProvider<String?>((_) => null);
+
 class _SubagentsTab extends ConsumerWidget {
   const _SubagentsTab();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final subs = ref.watch(subagentsProvider);
+    final all = subs.asData?.value ?? const <SubagentInfo>[];
+    final on = all.where((s) => s.enabled).length;
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppTokens.s16, AppTokens.s16, AppTokens.s16, 0),
-          child: Row(
-            children: [
-              Text(context.tr('Subagents'),
-                  style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700)),
-              const SizedBox(width: AppTokens.s12),
-              _TabSearchField(
-                  provider: _subagentsSearchProvider,
-                  hint: context.tr('Search subagents…')),
-              const Spacer(),
-              IconButton(
-                tooltip: context.tr('Reload'),
-                icon: const Icon(Icons.refresh, size: 18),
-                onPressed: () => ref.invalidate(subagentsProvider),
-              ),
-              const SizedBox(width: AppTokens.s4),
-              FilledButton.icon(
-                onPressed: () => showDialog(
-                    context: context,
-                    builder: (_) => const _SubagentEditor()),
-                icon: const Icon(Icons.add, size: 16),
-                label: Text(context.tr('New subagent')),
-              ),
-            ],
-          ),
+        _TabHeader(
+          title: context.tr('Subagents'),
+          purpose: context.tr('Personas the main agent can delegate work to'),
+          search: _TabSearchField(
+              provider: _subagentsSearchProvider,
+              hint: context.tr('Search subagents…')),
+          chips: subs.hasValue
+              ? _filterChips(context, ref, _subagentsFilterProvider,
+                  all.length, [
+                  if (on > 0) ('on', context.tr('Enabled'), on),
+                  if (all.length - on > 0)
+                    ('off', context.tr('Disabled'), all.length - on),
+                ])
+              : const [],
+          actions: [
+            IconButton(
+              tooltip: context.tr('Reload'),
+              icon: const Icon(Icons.refresh, size: 18),
+              onPressed: () => ref.invalidate(subagentsProvider),
+            ),
+            FilledButton.icon(
+              onPressed: () => showDialog(
+                  context: context, builder: (_) => const _SubagentEditor()),
+              icon: const Icon(Icons.add, size: 16),
+              label: Text(context.tr('New subagent')),
+            ),
+          ],
         ),
         Expanded(
           child: subs.when(
@@ -1437,9 +1438,12 @@ class _SubagentsTab extends ConsumerWidget {
             error: (e, _) => Center(child: Text('$e')),
             data: (all) {
               final query = ref.watch(_subagentsSearchProvider);
+              final filter = ref.watch(_subagentsFilterProvider);
               final list = all
-                  .where((s) => _matchesQuery(
-                      query, [s.name, s.description, s.tools.join(' ')]))
+                  .where((s) =>
+                      (filter == null || (filter == 'on') == s.enabled) &&
+                      _matchesQuery(
+                          query, [s.name, s.description, s.tools.join(' ')]))
                   .toList();
               return list.isEmpty
                   ? Center(
@@ -1449,11 +1453,14 @@ class _SubagentsTab extends ConsumerWidget {
                               : context.trArgs('No subagents match "{q}"',
                                   {'q': query}),
                           style: TextStyle(color: c.textMuted)))
-                  : ListView.builder(
+                  : ListView(
                       padding: const EdgeInsets.all(AppTokens.s16),
-                      itemCount: list.length,
-                      itemBuilder: (_, i) =>
-                          _SubagentRow(sub: list[i], c: c, ref: ref),
+                      children: [
+                        _TableCard(rows: [
+                          for (final s in list)
+                            _SubagentRow(sub: s, ref: ref),
+                        ]),
+                      ],
                     );
             },
           ),
@@ -1464,81 +1471,321 @@ class _SubagentsTab extends ConsumerWidget {
 }
 
 class _SubagentRow extends StatelessWidget {
-  const _SubagentRow({required this.sub, required this.c, required this.ref});
+  const _SubagentRow({required this.sub, required this.ref});
   final SubagentInfo sub;
-  final dynamic c;
   final WidgetRef ref;
   @override
   Widget build(BuildContext context) {
     final s = sub;
-    return _Card(
-      child: Row(
+    return _TRow(
+      name: s.name,
+      description:
+          s.description.isEmpty ? context.tr('No description') : s.description,
+      pills: [
+        _Pill(context.trArgs('max {n}', {'n': s.maxConcurrent}),
+            AppTokens.brandAlt),
+        if (s.model != null && s.model!.isNotEmpty)
+          _Pill(s.model!, AppTokens.brand, mono: true),
+        if (s.tools.isNotEmpty)
+          _Pill(context.trArgs('{n} tools', {'n': s.tools.length}),
+              const Color(0xFF8A8A99)),
+      ],
+      status: s.enabled ? null : _Pill(context.tr('off'), AppTokens.danger),
+      actions: [
+        IconButton(
+          tooltip: 'README',
+          icon: const Icon(Icons.description_outlined, size: 16),
+          onPressed: () => showDialog(
+              context: context,
+              builder: (_) => _ReadmeDialog(
+                  path: '/api/subagents/${s.name}/readme', title: s.name)),
+        ),
+        Switch(
+          value: s.enabled,
+          onChanged: (v) async {
+            await ref.read(apiClientProvider).post(
+                '/api/subagents/${s.name}/${v ? 'enable' : 'disable'}');
+            ref.invalidate(subagentsProvider);
+          },
+        ),
+      ],
+    );
+  }
+}
+
+// ── Table-style list chrome shared by Skills / Subagents / MCP ──────────────
+/// Page header: title + one-line purpose, then search + filter chips on the
+/// left and the primary actions on the right.
+class _TabHeader extends StatelessWidget {
+  const _TabHeader({
+    required this.title,
+    required this.purpose,
+    required this.search,
+    this.chips = const [],
+    this.actions = const [],
+  });
+  final String title;
+  final String purpose;
+  final Widget search;
+  final List<Widget> chips;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppTokens.s16, AppTokens.s16, AppTokens.s16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(s.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w600)),
-                    ),
-                    const SizedBox(width: AppTokens.s8),
-                    _MiniTag(
-                        context.trArgs('max {n}', {'n': s.maxConcurrent}),
-                        AppTokens.brandAlt),
-                    if (s.model != null && s.model!.isNotEmpty) ...[
-                      const SizedBox(width: 4),
-                      _MiniTag(s.model!, AppTokens.brand),
-                    ],
-                    if (s.tools.isNotEmpty) ...[
-                      const SizedBox(width: 4),
-                      _MiniTag(
-                          context.trArgs(
-                              '{n} tools', {'n': s.tools.length}),
-                          const Color(0xFF8A8A99)),
-                    ],
-                    if (!s.enabled) ...[
-                      const SizedBox(width: 4),
-                      _MiniTag(context.tr('off'), AppTokens.danger),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                    s.description.isEmpty
-                        ? context.tr('No description')
-                        : s.description,
-                    maxLines: 2,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(title,
+                  style: TextStyle(
+                      color: c.textPrimary,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700)),
+              const SizedBox(width: AppTokens.s12),
+              Expanded(
+                child: Text(purpose,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: c.textMuted, fontSize: 12)),
+                    style: TextStyle(color: c.textMuted, fontSize: 13)),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppTokens.s12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: AppTokens.s8,
+                  runSpacing: AppTokens.s8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [search, ...chips],
+                ),
+              ),
+              if (actions.isNotEmpty) ...[
+                const SizedBox(width: AppTokens.s12),
+                Flexible(
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: AppTokens.s4,
+                    runSpacing: AppTokens.s4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: actions,
+                  ),
+                ),
               ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'README',
-            icon: const Icon(Icons.description_outlined, size: 16),
-            onPressed: () => showDialog(
-                context: context,
-                builder: (_) => _ReadmeDialog(
-                    path: '/api/subagents/${s.name}/readme', title: s.name)),
-          ),
-          Switch(
-            value: s.enabled,
-            onChanged: (v) async {
-              await ref.read(apiClientProvider).post(
-                  '/api/subagents/${s.name}/${v ? 'enable' : 'disable'}');
-              ref.invalidate(subagentsProvider);
-            },
+            ],
           ),
         ],
       ),
     );
+  }
+}
+
+/// Filter chip with a count: "Bundled 12".
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final fg = selected ? c.accent : c.textSecondary;
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppTokens.rLg),
+      onTap: onTap,
+      child: Container(
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: AppTokens.s12),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? c.accentSoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppTokens.rLg),
+          border: Border.all(color: selected ? c.accent : c.border),
+        ),
+        child: Text('$label  $count',
+            style: TextStyle(
+                color: fg,
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
+      ),
+    );
+  }
+}
+
+/// Filter chips driven by a `String?` provider (`null` = All). A stored key
+/// that no longer has rows falls back to All.
+List<Widget> _filterChips(
+  BuildContext context,
+  WidgetRef ref,
+  StateProvider<String?> provider,
+  int total,
+  List<(String, String, int)> items,
+) {
+  final sel = ref.watch(provider);
+  final active = items.any((i) => i.$1 == sel) ? sel : null;
+  return [
+    _FilterChip(
+        label: context.tr('All'),
+        count: total,
+        selected: active == null,
+        onTap: () => ref.read(provider.notifier).state = null),
+    for (final i in items)
+      _FilterChip(
+          label: i.$2,
+          count: i.$3,
+          selected: active == i.$1,
+          onTap: () => ref.read(provider.notifier).state = i.$1),
+  ];
+}
+
+/// Small bordered pill (source / scope / status).
+class _Pill extends StatelessWidget {
+  const _Pill(this.label, this.color, {this.mono = false});
+  final String label;
+  final Color color;
+  final bool mono;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(AppTokens.rSm),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Text(label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              fontFamily: mono ? AppTokens.fontMono : null)),
+    );
+  }
+}
+
+/// Rounded card holding table rows separated by hairlines.
+class _TableCard extends StatelessWidget {
+  const _TableCard({required this.rows});
+  final List<Widget> rows;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(AppTokens.rMd),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: c.border),
+            rows[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One table row: mono name + one-line description, pills, optional status
+/// pill, then the per-row actions at the right. Pills drop under the
+/// description when the row is narrow.
+class _TRow extends StatelessWidget {
+  const _TRow({
+    required this.name,
+    required this.description,
+    this.pills = const [],
+    this.status,
+    this.actions = const [],
+    this.onTap,
+  });
+  final String name;
+  final String description;
+  final List<Widget> pills;
+  final Widget? status;
+  final List<Widget> actions;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth >= 680;
+      final pillWrap = Wrap(
+          spacing: AppTokens.s4, runSpacing: AppTokens.s4, children: pills);
+      final row = Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.s12, vertical: AppTokens.s8),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: c.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          fontFamily: AppTokens.fontMono)),
+                  const SizedBox(height: 2),
+                  Text(description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: c.textMuted, fontSize: 12)),
+                  if (!wide && pills.isNotEmpty) ...[
+                    const SizedBox(height: AppTokens.s4),
+                    pillWrap,
+                  ],
+                ],
+              ),
+            ),
+            if (wide && pills.isNotEmpty) ...[
+              const SizedBox(width: AppTokens.s12),
+              Expanded(flex: 2, child: pillWrap),
+            ],
+            if (status != null) ...[
+              const SizedBox(width: AppTokens.s12),
+              if (wide)
+                SizedBox(
+                    width: 96,
+                    child: Align(
+                        alignment: Alignment.centerLeft, child: status))
+              else
+                status!,
+            ],
+            if (actions.isNotEmpty) ...[
+              const SizedBox(width: AppTokens.s8),
+              Row(mainAxisSize: MainAxisSize.min, children: actions),
+            ],
+          ],
+        ),
+      );
+      return onTap == null ? row : InkWell(onTap: onTap, child: row);
+    });
   }
 }
 
@@ -1703,65 +1950,80 @@ class _Card extends StatelessWidget {
 }
 
 // ── Skills ──────────────────────────────────────────────────────────────────
+final _skillsFilterProvider = StateProvider<String?>((_) => null);
+
 class _SkillsTab extends ConsumerWidget {
   const _SkillsTab();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final skills = ref.watch(skillsProvider);
+    final all = skills.asData?.value ?? const <SkillInfo>[];
+    final bySource = <String, int>{};
+    for (final s in all) {
+      bySource[s.source] = (bySource[s.source] ?? 0) + 1;
+    }
+    final sources = [
+      ..._skillSourceOrder.where(bySource.containsKey),
+      ...bySource.keys.where((k) => !_skillSourceOrder.contains(k)),
+    ];
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppTokens.s16, AppTokens.s16, AppTokens.s16, 0),
-          child: Row(
-            children: [
-              Text(context.tr('Skills'),
-                  style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700)),
-              const SizedBox(width: AppTokens.s12),
-              _TabSearchField(
-                  provider: _skillsSearchProvider,
-                  hint: context.tr('Search skills…')),
-              const Spacer(),
-              IconButton(
-                tooltip: context.tr('Reload'),
-                icon: const Icon(Icons.refresh, size: 18),
-                onPressed: () => ref.invalidate(skillsProvider),
-              ),
-              const SizedBox(width: AppTokens.s4),
-              OutlinedButton.icon(
-                onPressed: () => showDialog(
-                    context: context, builder: (_) => const _SkillCreateDialog()),
-                icon: const Icon(Icons.add, size: 16),
-                label: Text(context.tr('Create skill')),
-              ),
-              const SizedBox(width: AppTokens.s4),
-              FilledButton.icon(
-                onPressed: () => showDialog(
-                    context: context, builder: (_) => const _ClawHubDialog()),
-                icon: const Icon(Icons.cloud_download_outlined, size: 16),
-                label: Text(context.tr('Install from ClawHub')),
-              ),
-            ],
-          ),
+        _TabHeader(
+          title: context.tr('Skills'),
+          purpose:
+              context.tr('Reusable instructions agents load when a task matches'),
+          search: _TabSearchField(
+              provider: _skillsSearchProvider,
+              hint: context.tr('Search skills…')),
+          chips: skills.hasValue
+              ? _filterChips(context, ref, _skillsFilterProvider, all.length, [
+                  for (final src in sources)
+                    (
+                      src,
+                      context.tr(skillSource(src).label),
+                      bySource[src]!
+                    ),
+                ])
+              : const [],
+          actions: [
+            IconButton(
+              tooltip: context.tr('Reload'),
+              icon: const Icon(Icons.refresh, size: 18),
+              onPressed: () => ref.invalidate(skillsProvider),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => showDialog(
+                  context: context, builder: (_) => const _SkillCreateDialog()),
+              icon: const Icon(Icons.add, size: 16),
+              label: Text(context.tr('Create skill')),
+            ),
+            FilledButton.icon(
+              onPressed: () => showDialog(
+                  context: context, builder: (_) => const _ClawHubDialog()),
+              icon: const Icon(Icons.cloud_download_outlined, size: 16),
+              label: Text(context.tr('Install from ClawHub')),
+            ),
+          ],
         ),
-        Expanded(child: _skillsList(context, ref, c, skills)),
+        Expanded(child: _skillsList(context, ref, c, skills, sources)),
       ],
     );
   }
 
   Widget _skillsList(BuildContext context, WidgetRef ref, dynamic c,
-      AsyncValue<List<SkillInfo>> skills) {
+      AsyncValue<List<SkillInfo>> skills, List<String> sources) {
     final query = ref.watch(_skillsSearchProvider);
+    final stored = ref.watch(_skillsFilterProvider);
+    final filter = sources.contains(stored) ? stored : null;
     return skills.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('$e')),
       data: (all) {
         final list = all
-            .where((s) => _matchesQuery(query, [s.name, s.description, s.source]))
+            .where((s) =>
+                (filter == null || s.source == filter) &&
+                _matchesQuery(query, [s.name, s.description, s.source]))
             .toList();
         if (list.isEmpty) {
           return Center(
@@ -1771,24 +2033,18 @@ class _SkillsTab extends ConsumerWidget {
                       : context.trArgs('No skills match "{q}"', {'q': query}),
                   style: TextStyle(color: c.textMuted)));
         }
-        // Classify by source, ordered like the web SkillsPanel.
-        final bySource = <String, List<SkillInfo>>{};
-        for (final s in list) {
-          bySource.putIfAbsent(s.source, () => []).add(s);
-        }
-        final ordered = [
-          ..._skillSourceOrder.where(bySource.containsKey),
-          ...bySource.keys.where((k) => !_skillSourceOrder.contains(k)),
-        ];
+        // Ordered by source like the web SkillsPanel (stable within a source).
+        final rank = {for (var i = 0; i < sources.length; i++) sources[i]: i};
+        final sorted = [
+          for (final src in sources)
+            ...list.where((s) => s.source == src),
+        ]..sort((a, b) => rank[a.source]!.compareTo(rank[b.source]!));
         return ListView(
           padding: const EdgeInsets.all(AppTokens.s16),
           children: [
-            for (final src in ordered) ...[
-              _SkillSourceHeader(source: src, count: bySource[src]!.length),
-              for (final s in bySource[src]!)
-                _SkillRow(skill: s, c: c, ref: ref),
-              const SizedBox(height: AppTokens.s16),
-            ],
+            _TableCard(rows: [
+              for (final s in sorted) _SkillRow(skill: s, ref: ref),
+            ]),
           ],
         );
       },
@@ -1796,161 +2052,81 @@ class _SkillsTab extends ConsumerWidget {
   }
 }
 
-class _SkillSourceHeader extends StatelessWidget {
-  const _SkillSourceHeader({required this.source, required this.count});
-  final String source;
-  final int count;
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppTokens.s8, top: AppTokens.s4),
-      child: Row(
-        children: [
-          _SourceBadge(source: source),
-          const SizedBox(width: AppTokens.s8),
-          Text('$count',
-              style: TextStyle(color: c.textMuted, fontSize: 12)),
-        ],
-      ),
-    );
-  }
-}
-
-class _SourceBadge extends StatelessWidget {
-  const _SourceBadge({required this.source});
-  final String source;
-  @override
-  Widget build(BuildContext context) {
-    final info = skillSource(source);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s8, vertical: 2),
-      decoration: BoxDecoration(
-        color: info.color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(AppTokens.rSm),
-        border: Border.all(color: info.color.withValues(alpha: 0.4)),
-      ),
-      child: Text(context.tr(info.label),
-          style: TextStyle(
-              color: info.color, fontSize: 11, fontWeight: FontWeight.w600)),
-    );
-  }
-}
-
 class _SkillRow extends StatelessWidget {
-  const _SkillRow({required this.skill, required this.c, required this.ref});
+  const _SkillRow({required this.skill, required this.ref});
   final SkillInfo skill;
-  final dynamic c;
   final WidgetRef ref;
   @override
   Widget build(BuildContext context) {
     final s = skill;
-    return _Card(
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(s.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w600)),
-                    ),
-                    if (!s.enabled) ...[
-                      const SizedBox(width: AppTokens.s8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: AppTokens.danger.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(AppTokens.rSm),
-                        ),
-                        child: Text(context.tr('off'),
-                            style: const TextStyle(
-                                color: AppTokens.danger, fontSize: 11)),
-                      ),
-                    ],
-                    if (s.shadows.isNotEmpty) ...[
-                      const SizedBox(width: AppTokens.s8),
-                      Tooltip(
-                        message: context.trArgs(
-                            'Replaces {what} with the same name; that one is hidden while this exists.',
-                            {'what': context.tr(shadowedName(s.shadows.last))}),
-                        child: Container(
-                          key: const ValueKey('skill-shadow-chip'),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: AppTokens.warning.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(AppTokens.rSm),
-                          ),
-                          child: Text(
-                              context.trArgs('overrides {what}', {
-                                'what': context.tr(shadowedName(s.shadows.last))
-                              }),
-                              style: const TextStyle(
-                                  color: AppTokens.warning, fontSize: 11)),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(s.description,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: c.textMuted, fontSize: 12)),
-              ],
+    final src = skillSource(s.source);
+    return _TRow(
+      name: s.name,
+      description: s.description,
+      pills: [
+        _Pill(context.tr(src.label), src.color),
+        if (s.shadows.isNotEmpty)
+          Tooltip(
+            message: context.trArgs(
+                'Replaces {what} with the same name; that one is hidden while this exists.',
+                {'what': context.tr(shadowedName(s.shadows.last))}),
+            child: Container(
+              key: const ValueKey('skill-shadow-chip'),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: AppTokens.warning.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(AppTokens.rSm),
+              ),
+              child: Text(
+                  context.trArgs('overrides {what}',
+                      {'what': context.tr(shadowedName(s.shadows.last))}),
+                  style: const TextStyle(
+                      color: AppTokens.warning, fontSize: 11)),
             ),
           ),
-          // A Space App's skills change with the app: they have no history here.
-          if (!s.source.startsWith('app:'))
-            IconButton(
-              key: ValueKey('skill-history-${s.name}'),
-              tooltip: context.tr('History'),
-              icon: const Icon(Icons.history, size: 16),
-              onPressed: () => showSkillHistory(context,
-                  name: s.name,
-                  source: s.source,
-                  canRollback: s.source == 'clawhub-managed',
-                  onRestored: () => ref.invalidate(skillsProvider)),
-            ),
+      ],
+      status: s.enabled ? null : _Pill(context.tr('off'), AppTokens.danger),
+      actions: [
+        // A Space App's skills change with the app: they have no history here.
+        if (!s.source.startsWith('app:'))
           IconButton(
-            tooltip: 'README',
-            icon: const Icon(Icons.description_outlined, size: 16),
-            onPressed: () => showDialog(
-                context: context,
-                builder: (_) => _ReadmeDialog(
-                    path: '/api/skills/${s.name}/readme', title: s.name)),
+            key: ValueKey('skill-history-${s.name}'),
+            tooltip: context.tr('History'),
+            icon: const Icon(Icons.history, size: 16),
+            onPressed: () => showSkillHistory(context,
+                name: s.name,
+                source: s.source,
+                canRollback: s.source == 'clawhub-managed',
+                onRestored: () => ref.invalidate(skillsProvider)),
           ),
-          Switch(
-            value: s.enabled,
-            onChanged: (v) async {
-              await ref.read(apiClientProvider).post(
-                  '/api/skills/${s.name}/${v ? 'enable' : 'disable'}');
+        IconButton(
+          tooltip: 'README',
+          icon: const Icon(Icons.description_outlined, size: 16),
+          onPressed: () => showDialog(
+              context: context,
+              builder: (_) => _ReadmeDialog(
+                  path: '/api/skills/${s.name}/readme', title: s.name)),
+        ),
+        Switch(
+          value: s.enabled,
+          onChanged: (v) async {
+            await ref
+                .read(apiClientProvider)
+                .post('/api/skills/${s.name}/${v ? 'enable' : 'disable'}');
+            ref.invalidate(skillsProvider);
+          },
+        ),
+        if (!s.builtin)
+          IconButton(
+            tooltip: context.tr('Uninstall'),
+            icon: const Icon(Icons.delete_outline,
+                size: 16, color: AppTokens.danger),
+            onPressed: () async {
+              await ref.read(apiClientProvider).delete('/api/skills/${s.name}');
               ref.invalidate(skillsProvider);
             },
           ),
-          if (!s.builtin)
-            IconButton(
-              tooltip: context.tr('Uninstall'),
-              icon: const Icon(Icons.delete_outline,
-                  size: 16, color: AppTokens.danger),
-              onPressed: () async {
-                await ref
-                    .read(apiClientProvider)
-                    .delete('/api/skills/${s.name}');
-                ref.invalidate(skillsProvider);
-              },
-            ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -2016,36 +2192,50 @@ class _ReadmeDialog extends ConsumerWidget {
 
 
 // ── MCP servers ─────────────────────────────────────────────────────────────
+final _mcpFilterProvider = StateProvider<String?>((_) => null);
+
+/// Where an MCP server comes from: shipped with the daemon, registered by a
+/// Space App, or added by the person.
+String _mcpScope(McpServer s) =>
+    s.builtin ? 'builtin' : (s.fromSpaceApp ? 'app' : 'custom');
+
 class _McpTab extends ConsumerWidget {
   const _McpTab();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final servers = ref.watch(mcpServersProvider);
+    final all = servers.asData?.value ?? const <McpServer>[];
+    int n(String k) => all.where((s) => _mcpScope(s) == k).length;
+    final scopes = <(String, String, int)>[
+      ('builtin', context.tr('built-in'), n('builtin')),
+      ('app', context.tr('Apps'), n('app')),
+      ('custom', context.tr('Custom'), n('custom')),
+    ].where((s) => s.$3 > 0).toList();
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppTokens.s16, AppTokens.s12, AppTokens.s16, 0),
-          child: Row(
-            children: [
-              _TabSearchField(
-                  provider: _mcpSearchProvider,
-                  hint: context.tr('Search servers/tools…')),
-              const Spacer(),
-              IconButton(
-                tooltip: context.tr('Reload'),
-                icon: const Icon(Icons.refresh, size: 18),
-                onPressed: () => ref.invalidate(mcpServersProvider),
-              ),
-              const SizedBox(width: AppTokens.s4),
-              FilledButton.icon(
-                onPressed: () => showDialog(
+        _TabHeader(
+          title: context.tr('MCP servers'),
+          purpose: context.tr('Tools from servers the agents can call'),
+          search: _TabSearchField(
+              provider: _mcpSearchProvider,
+              hint: context.tr('Search servers/tools…')),
+          chips: servers.hasValue
+              ? _filterChips(
+                  context, ref, _mcpFilterProvider, all.length, scopes)
+              : const [],
+          actions: [
+            IconButton(
+              tooltip: context.tr('Reload'),
+              icon: const Icon(Icons.refresh, size: 18),
+              onPressed: () => ref.invalidate(mcpServersProvider),
+            ),
+            FilledButton.icon(
+              onPressed: () => showDialog(
                   context: context, builder: (_) => const _McpEditor()),
-                icon: const Icon(Icons.add, size: 16),
-                label: Text(context.tr('Add server')),
-              ),
-            ],
-          ),
+              icon: const Icon(Icons.add, size: 16),
+              label: Text(context.tr('Add server')),
+            ),
+          ],
         ),
         Expanded(
           child: servers.when(
@@ -2053,10 +2243,15 @@ class _McpTab extends ConsumerWidget {
             error: (e, _) => Center(child: Text('$e')),
             data: (all) {
               final query = ref.watch(_mcpSearchProvider);
+              final stored = ref.watch(_mcpFilterProvider);
+              final filter =
+                  scopes.any((s) => s.$1 == stored) ? stored : null;
               // Match on server name OR any of its tool names, so typing a
               // tool like "widget_list" surfaces the owning server.
               final list = all
-                  .where((s) => _matchesQuery(query, [
+                  .where((s) =>
+                      (filter == null || _mcpScope(s) == filter) &&
+                      _matchesQuery(query, [
                         s.name,
                         for (final t in s.tools) t.name,
                       ]))
@@ -2071,10 +2266,14 @@ class _McpTab extends ConsumerWidget {
                                 'No servers match "{q}"', {'q': query}),
                         style: TextStyle(color: c2.textMuted)));
               }
-              return ListView.builder(
+              return ListView(
                 padding: const EdgeInsets.all(AppTokens.s16),
-                itemCount: list.length,
-                itemBuilder: (_, i) => _McpRow(server: list[i]),
+                children: [
+                  _TableCard(rows: [
+                    for (final s in list)
+                      _McpRow(key: ValueKey('mcp-row-${s.name}'), server: s),
+                  ]),
+                ],
               );
             },
           ),
@@ -2085,7 +2284,7 @@ class _McpTab extends ConsumerWidget {
 }
 
 class _McpRow extends ConsumerStatefulWidget {
-  const _McpRow({required this.server});
+  const _McpRow({super.key, required this.server});
   final McpServer server;
   @override
   ConsumerState<_McpRow> createState() => _McpRowState();
@@ -2149,165 +2348,153 @@ class _McpRowState extends ConsumerState<_McpRow> {
     final c = context.colors;
     final rules = ref.watch(toolRulesProvider);
     final allAuto = _autoAccepted(rules);
-    return _Card(
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          childrenPadding: const EdgeInsets.only(top: AppTokens.s8),
-          onExpansionChanged: (v) => setState(() => _expanded = v),
-          leading: Icon(Icons.dns_outlined, size: 18, color: c.accent),
-          // Enable toggle + chevron pinned to the right in `trailing` so it
-          // stays aligned regardless of name/badge width.
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!server.builtin)
-                Switch(
-                  value: server.enabled,
-                  onChanged: (v) async {
-                    await ref.read(apiClientProvider).post(
-                        '/api/mcp-servers/${server.name}/enabled',
-                        body: {'enabled': v});
-                    ref.invalidate(mcpServersProvider);
-                  },
-                ),
-              const SizedBox(width: AppTokens.s4),
-              Icon(_expanded ? Icons.expand_less : Icons.expand_more,
-                  size: 20, color: c.textMuted),
-            ],
+    final tools = server.tools.length;
+    final Widget status = !server.enabled
+        ? _Pill(context.tr('Disabled'), const Color(0xFF8A8A99))
+        : tools > 0
+            ? _Pill(context.trArgs('{n} tools', {'n': tools}),
+                AppTokens.success)
+            : _Pill(context.tr('No tools'), const Color(0xFF8A8A99));
+    final head = _TRow(
+      name: server.name,
+      description: server.description,
+      onTap: () => setState(() => _expanded = !_expanded),
+      pills: [
+        if (server.builtin)
+          _Pill(context.tr('built-in'), AppTokens.brandAlt)
+        else if (server.fromSpaceApp)
+          _Pill('app: ${server.appId}', AppTokens.cyan)
+        else
+          _Pill(context.tr('Custom'), AppTokens.warning),
+        _Pill(server.transport, const Color(0xFF8A8A99), mono: true),
+      ],
+      status: status,
+      actions: [
+        if (!server.builtin && !server.fromSpaceApp) ...[
+          // Space-App servers are owned by their app: editing/deleting
+          // them here would desync the app's manifest, so only the
+          // enable/disable toggle + operational actions are offered.
+          IconButton(
+            tooltip: context.tr('Edit'),
+            icon: const Icon(Icons.edit_outlined, size: 16),
+            onPressed: () => showDialog(
+                context: context,
+                builder: (_) => _McpEditor(existing: server)),
           ),
-          title: Row(
-            children: [
-              Flexible(
-                child: Text(server.name,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: c.textPrimary, fontWeight: FontWeight.w600)),
-              ),
-              if (server.builtin) ...[
-                const SizedBox(width: AppTokens.s8),
-                _badge(c, context.tr('built-in')),
-              ],
-              if (server.fromSpaceApp) ...[
-                const SizedBox(width: AppTokens.s8),
-                _badge(c, 'app: ${server.appId}'),
-              ],
-              const SizedBox(width: AppTokens.s8),
-              _badge(c, server.transport),
-            ],
+          IconButton(
+            tooltip: context.tr('Delete'),
+            icon: const Icon(Icons.delete_outline,
+                size: 16, color: AppTokens.danger),
+            onPressed: () async {
+              await ref
+                  .read(apiClientProvider)
+                  .delete('/api/mcp-servers/${server.name}');
+              ref.invalidate(mcpServersProvider);
+            },
           ),
-          subtitle: Text(server.description,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: c.textMuted, fontSize: 12)),
-          children: [
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppTokens.s4,
-              children: [
-                Text(
-                    '${context.trArgs('{n} tools', {'n': server.tools.length})} · ',
-                    style: TextStyle(color: c.textMuted, fontSize: 12)),
-                if (server.tools.isNotEmpty)
-                  allAuto
-                      ? TextButton(
-                          onPressed: () => _revokeAll(ref),
-                          child: Text(context.tr('Revoke auto-accept')))
-                      : TextButton(
-                          onPressed: () => _allowAll(ref),
-                          child: Text(context.tr('Auto-accept all'))),
-                if (!server.builtin) ...[
-                  TextButton(
-                      onPressed: () => _act(ref, 'connect'),
-                      child: Text(context.tr('Connect'))),
-                  TextButton(
-                      onPressed: () => _act(ref, 'disconnect'),
-                      child: Text(context.tr('Disconnect'))),
-                  TextButton(
-                      onPressed: () => _act(ref, 'test'),
-                      child: Text(context.tr('Test'))),
-                  // Space-App servers are owned by their app: editing/deleting
-                  // them here would desync the app's manifest, so only the
-                  // enable/disable toggle + operational actions are offered.
-                  if (!server.fromSpaceApp) ...[
-                    IconButton(
-                      tooltip: context.tr('Edit'),
-                      icon: const Icon(Icons.edit_outlined, size: 16),
-                      onPressed: () => showDialog(
-                          context: context,
-                          builder: (_) => _McpEditor(existing: server)),
-                    ),
-                    IconButton(
-                      tooltip: context.tr('Delete'),
-                      icon: const Icon(Icons.delete_outline,
-                          size: 16, color: AppTokens.danger),
-                      onPressed: () async {
-                        await ref
-                            .read(apiClientProvider)
-                            .delete('/api/mcp-servers/${server.name}');
-                        ref.invalidate(mcpServersProvider);
-                      },
-                    ),
+        ],
+        if (!server.builtin)
+          Switch(
+            value: server.enabled,
+            onChanged: (v) async {
+              await ref.read(apiClientProvider).post(
+                  '/api/mcp-servers/${server.name}/enabled',
+                  body: {'enabled': v});
+              ref.invalidate(mcpServersProvider);
+            },
+          ),
+        const SizedBox(width: AppTokens.s4),
+        Icon(_expanded ? Icons.expand_less : Icons.expand_more,
+            size: 20, color: c.textMuted),
+      ],
+    );
+    if (!_expanded) return head;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        head,
+        Container(
+          color: c.surfaceAlt,
+          padding: const EdgeInsets.fromLTRB(
+              AppTokens.s12, AppTokens.s8, AppTokens.s12, AppTokens.s8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppTokens.s4,
+                children: [
+                  Text(
+                      '${context.trArgs('{n} tools', {'n': server.tools.length})} · ',
+                      style: TextStyle(color: c.textMuted, fontSize: 12)),
+                  if (server.tools.isNotEmpty)
+                    allAuto
+                        ? TextButton(
+                            onPressed: () => _revokeAll(ref),
+                            child: Text(context.tr('Revoke auto-accept')))
+                        : TextButton(
+                            onPressed: () => _allowAll(ref),
+                            child: Text(context.tr('Auto-accept all'))),
+                  if (!server.builtin) ...[
+                    TextButton(
+                        onPressed: () => _act(ref, 'connect'),
+                        child: Text(context.tr('Connect'))),
+                    TextButton(
+                        onPressed: () => _act(ref, 'disconnect'),
+                        child: Text(context.tr('Disconnect'))),
+                    TextButton(
+                        onPressed: () => _act(ref, 'test'),
+                        child: Text(context.tr('Test'))),
                   ],
                 ],
-              ],
-            ),
-            for (final t in server.tools)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.bolt, size: 12, color: c.textMuted),
-                    const SizedBox(width: AppTokens.s6),
-                    Expanded(
-                      child: RichText(
-                        text: TextSpan(children: [
-                          TextSpan(
-                              text: t.name,
-                              style: TextStyle(
-                                  color: c.textSecondary,
-                                  fontSize: 12,
-                                  fontFamily: AppTokens.fontMono)),
-                          if (t.description.isNotEmpty)
+              ),
+              for (final t in server.tools)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.bolt, size: 12, color: c.textMuted),
+                      const SizedBox(width: AppTokens.s6),
+                      Expanded(
+                        child: RichText(
+                          text: TextSpan(children: [
                             TextSpan(
-                                text: ' — ${t.description}',
+                                text: t.name,
                                 style: TextStyle(
-                                    color: c.textMuted, fontSize: 12)),
-                        ]),
-                      ),
-                    ),
-                    // Per-tool auto-accept toggle (disabled when wildcard on).
-                    Tooltip(
-                      message: context.tr('Auto-accept this tool'),
-                      child: Transform.scale(
-                        scale: 0.7,
-                        child: Switch(
-                          value: _autoAccepted(rules, t.name),
-                          onChanged: allAuto
-                              ? null
-                              : (v) => _setAutoAccept(ref, t.name, v),
+                                    color: c.textSecondary,
+                                    fontSize: 12,
+                                    fontFamily: AppTokens.fontMono)),
+                            if (t.description.isNotEmpty)
+                              TextSpan(
+                                  text: ' — ${t.description}',
+                                  style: TextStyle(
+                                      color: c.textMuted, fontSize: 12)),
+                          ]),
                         ),
                       ),
-                    ),
-                  ],
+                      // Per-tool auto-accept toggle (disabled when wildcard on).
+                      Tooltip(
+                        message: context.tr('Auto-accept this tool'),
+                        child: Transform.scale(
+                          scale: 0.7,
+                          child: Switch(
+                            value: _autoAccepted(rules, t.name),
+                            onChanged: allAuto
+                                ? null
+                                : (v) => _setAutoAccept(ref, t.name, v),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
-
-  Widget _badge(AppColors c, String text) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: BoxDecoration(
-          color: c.accentSoft,
-          borderRadius: BorderRadius.circular(AppTokens.rSm),
-        ),
-        child: Text(text, style: TextStyle(color: c.accent, fontSize: 11)),
-      );
 }
 
 /// Create a new local skill via `POST /api/skills/create` (name + description +

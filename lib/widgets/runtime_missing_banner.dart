@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'ui/ui.dart';
 
 import '../app/shell.dart' show openRuntimeSettings;
 import '../core/i18n/l10n.dart';
@@ -51,10 +52,10 @@ class RuntimeMissingBanner extends ConsumerWidget {
           SelectableText(error.message,
               style: TextStyle(color: c.textSecondary, fontSize: 12.5)),
           const SizedBox(height: AppTokens.s12),
-          OutlinedButton.icon(
+          ScButton(
             onPressed: () => openRuntimeSettings(context, ref),
-            icon: const Icon(Icons.settings_outlined, size: 16),
-            label: Text(context.tr('Open Runtime settings')),
+            icon: Icons.settings_outlined,
+            label: context.tr('Open Runtime settings'),
           ),
         ],
       ),

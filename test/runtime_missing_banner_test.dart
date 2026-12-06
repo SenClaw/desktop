@@ -147,9 +147,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('No OCR runtime is installed'), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Open Runtime settings'), findsOneWidget);
+      expect(find.widgetWithText(ScButton, 'Open Runtime settings'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Open Runtime settings'));
+      await tester.tap(find.widgetWithText(ScButton, 'Open Runtime settings'));
       await tester.pumpAndSettle();
 
       expect(find.text('Settings screen'), findsOneWidget);
@@ -198,7 +198,7 @@ void main() {
       );
 
       expect(find.textContaining('No decision runtime is installed'), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Open Runtime settings'), findsOneWidget);
+      expect(find.widgetWithText(ScButton, 'Open Runtime settings'), findsOneWidget);
       expect(find.textContaining('not compiled'), findsNothing);
       expect(find.text('This build has no Laya engine'), findsNothing);
     });
@@ -218,7 +218,7 @@ void main() {
       );
 
       expect(find.textContaining('No OCR runtime is selected'), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Open Runtime settings'), findsOneWidget);
+      expect(find.widgetWithText(ScButton, 'Open Runtime settings'), findsOneWidget);
     });
 
     testWidgets('a merged entry shows its sections as tabs, and the sidebar '

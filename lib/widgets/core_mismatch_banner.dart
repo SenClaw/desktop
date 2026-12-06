@@ -5,6 +5,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'ui/ui.dart';
 
 import '../app/shell.dart' show openUpdatesPage;
 import '../core/daemon/core_version.dart';
@@ -51,14 +52,18 @@ class CoreMismatchBanner extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: AppTokens.s8),
-          TextButton(
+          ScButton(
+            variant: ScButtonVariant.ghost,
+            size: ScButtonSize.sm,
             onPressed: () => openUpdatesPage(context, ref),
-            child: Text(context.tr('Details')),
+            label: context.tr('Details'),
           ),
           const SizedBox(width: AppTokens.s4),
-          FilledButton(
+          ScButton(
+            variant: ScButtonVariant.primary,
+            size: ScButtonSize.sm,
             onPressed: () => confirmUseBundledCore(context, ref, mismatch),
-            child: Text(context.tr('Use bundled core')),
+            label: context.tr('Use bundled core'),
           ),
           IconButton(
             tooltip: context.tr('Close'),

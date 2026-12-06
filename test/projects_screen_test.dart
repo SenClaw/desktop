@@ -300,6 +300,8 @@ void main() {
     Future<void> openPurge(WidgetTester tester) async {
       await tester.scrollUntilVisible(find.text('Delete permanently…'), 200,
           scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Delete permanently…'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Delete permanently…'));
       await tester.pumpAndSettle();
     }

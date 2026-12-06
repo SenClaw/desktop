@@ -134,7 +134,8 @@ class _ProjectOverviewTabState extends ConsumerState<ProjectOverviewTab>
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(
-          SnackBar(content: Text(projectErrorText(context, e))));
+        SnackBar(content: Text(projectErrorText(context, e))),
+      );
     }
   }
 
@@ -142,10 +143,16 @@ class _ProjectOverviewTabState extends ConsumerState<ProjectOverviewTab>
     final done = await showPurgeProjectDialog(context, _p);
     if (done == null || !mounted) return;
     ref.read(openProjectProvider.notifier).state = null;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(context.trArgs(
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context.trArgs(
             'Project deleted — {facts} facts removed, {chats} sessions detached.',
-            {'facts': done.deletedFacts, 'chats': done.detachedChats}))));
+            {'facts': done.deletedFacts, 'chats': done.detachedChats},
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -162,108 +169,150 @@ class _ProjectOverviewTabState extends ConsumerState<ProjectOverviewTab>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _facts(context),
+                _card(context, child: _facts(context)),
                 const SizedBox(height: AppTokens.s16),
-                TextField(
-                  controller: _name,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                      isDense: true, labelText: context.tr('Name')),
-                ),
-                const SizedBox(height: AppTokens.s12),
-                TextField(
-                  controller: _description,
-                  maxLines: 2,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                      isDense: true, labelText: context.tr('Description')),
-                ),
-                const SizedBox(height: AppTokens.s12),
-                ProjectRootField(
-                  controller: _root,
-                  state: _rootState,
-                  projectId: _p.id,
-                  unchanged: _p.root,
-                ),
-                if (_rootChanged)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppTokens.s4),
-                    child: Text(
-                        context.tr(
-                            'A new folder applies to new sessions and to boards. A session that is already running keeps the folder it started in.'),
-                        style: TextStyle(color: c.textMuted, fontSize: 11.5)),
-                  ),
-                const SizedBox(height: AppTokens.s12),
-                FactsWriteField(
-                    value: _factsWrite,
-                    onChanged: (v) => setState(() => _factsWrite = v)),
-                SwitchListTile(
-                  value: _inheritCommon,
-                  onChanged: (v) => setState(() => _inheritCommon = v),
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(context.tr('Also read the agent’s common facts'),
-                      style: const TextStyle(fontSize: 13)),
-                  subtitle: Text(
-                      context.tr(
-                          'Off: only the project’s own facts are recalled in its chats.'),
-                      style: TextStyle(color: c.textMuted, fontSize: 11.5)),
-                ),
-                const SizedBox(height: AppTokens.s12),
-                // Rebuilds with the root check, which changes without setState.
-                ListenableBuilder(
-                  listenable: _rootState,
-                  builder: (context, _) => Row(children: [
-                    FilledButton(
-                      onPressed: _canSave ? _save : null,
-                      child: _busy
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2))
-                          : Text(context.tr('Save changes')),
-                    ),
-                    const SizedBox(width: AppTokens.s8),
-                    TextButton(
-                      onPressed: _dirty && !_busy ? _revert : null,
-                      child: Text(context.tr('Revert')),
-                    ),
-                  ]),
-                ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppTokens.s8),
-                    child: Text(_error!,
-                        style: const TextStyle(
-                            color: AppTokens.danger, fontSize: 12)),
-                  ),
-                const SizedBox(height: AppTokens.s24),
-                Divider(color: c.border),
-                const SizedBox(height: AppTokens.s12),
-                _section(
+                _card(
                   context,
-                  title: _p.archived ? 'Restore' : 'Archive',
-                  text: _p.archived
-                      ? 'The project is archived: hidden from lists and closed to new sessions and boards. Restoring brings it back.'
-                      : 'Hide the project and close it to new sessions and boards. Its sessions, boards, facts and context stay as they are, and you can restore it.',
-                  button: OutlinedButton(
-                    onPressed: _toggleArchive,
-                    child: Text(
-                        context.tr(_p.archived ? 'Restore project' : 'Archive project')),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextField(
+                        controller: _name,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          labelText: context.tr('Name'),
+                        ),
+                      ),
+                      const SizedBox(height: AppTokens.s12),
+                      TextField(
+                        controller: _description,
+                        maxLines: 2,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          labelText: context.tr('Description'),
+                        ),
+                      ),
+                      const SizedBox(height: AppTokens.s12),
+                      ProjectRootField(
+                        controller: _root,
+                        state: _rootState,
+                        projectId: _p.id,
+                        unchanged: _p.root,
+                      ),
+                      if (_rootChanged)
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppTokens.s4),
+                          child: Text(
+                            context.tr(
+                              'A new folder applies to new sessions and to boards. A session that is already running keeps the folder it started in.',
+                            ),
+                            style: TextStyle(
+                              color: c.textMuted,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: AppTokens.s12),
+                      FactsWriteField(
+                        value: _factsWrite,
+                        onChanged: (v) => setState(() => _factsWrite = v),
+                      ),
+                      SwitchListTile(
+                        value: _inheritCommon,
+                        onChanged: (v) => setState(() => _inheritCommon = v),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          context.tr('Also read the agent’s common facts'),
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        subtitle: Text(
+                          context.tr(
+                            'Off: only the project’s own facts are recalled in its chats.',
+                          ),
+                          style: TextStyle(color: c.textMuted, fontSize: 11.5),
+                        ),
+                      ),
+                      const SizedBox(height: AppTokens.s12),
+                      // Rebuilds with the root check, which changes without setState.
+                      ListenableBuilder(
+                        listenable: _rootState,
+                        builder: (context, _) => Row(
+                          children: [
+                            FilledButton(
+                              onPressed: _canSave ? _save : null,
+                              child: _busy
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Text(context.tr('Save changes')),
+                            ),
+                            const SizedBox(width: AppTokens.s8),
+                            TextButton(
+                              onPressed: _dirty && !_busy ? _revert : null,
+                              child: Text(context.tr('Revert')),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppTokens.s8),
+                          child: Text(
+                            _error!,
+                            style: const TextStyle(
+                              color: AppTokens.danger,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: AppTokens.s16),
-                _section(
+                _card(
                   context,
-                  title: 'Delete for good',
-                  text:
-                      'Removes the project, its facts and its context. Its sessions and boards stay, without the project. Nothing in the project folder is touched.',
-                  button: OutlinedButton(
-                    onPressed: _purge,
-                    style: OutlinedButton.styleFrom(
-                        foregroundColor: AppTokens.danger,
-                        side: const BorderSide(color: AppTokens.danger)),
-                    child: Text(context.tr('Delete permanently…')),
+                  child: Column(
+                    children: [
+                      _section(
+                        context,
+                        title: _p.archived ? 'Restore' : 'Archive',
+                        text: _p.archived
+                            ? 'The project is archived: hidden from lists and closed to new sessions and boards. Restoring brings it back.'
+                            : 'Hide the project and close it to new sessions and boards. Its sessions, boards, facts and context stay as they are, and you can restore it.',
+                        button: OutlinedButton(
+                          onPressed: _toggleArchive,
+                          child: Text(
+                            context.tr(
+                              _p.archived
+                                  ? 'Restore project'
+                                  : 'Archive project',
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppTokens.s16),
+                      _section(
+                        context,
+                        title: 'Delete for good',
+                        text:
+                            'Removes the project, its facts and its context. Its sessions and boards stay, without the project. Nothing in the project folder is touched.',
+                        button: OutlinedButton(
+                          onPressed: _purge,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTokens.danger,
+                            side: const BorderSide(color: AppTokens.danger),
+                          ),
+                          child: Text(context.tr('Delete permanently…')),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -278,45 +327,80 @@ class _ProjectOverviewTabState extends ConsumerState<ProjectOverviewTab>
   Widget _facts(BuildContext context) {
     final c = context.colors;
     Widget chip(IconData icon, String text, {Color? color}) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: c.surfaceAlt,
-            borderRadius: BorderRadius.circular(AppTokens.rSm),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: c.surfaceAlt,
+        borderRadius: BorderRadius.circular(AppTokens.rSm),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color ?? c.textMuted),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(color: color ?? c.textSecondary, fontSize: 12),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 13, color: color ?? c.textMuted),
-            const SizedBox(width: 4),
-            Text(text, style: TextStyle(color: color ?? c.textSecondary, fontSize: 12)),
-          ]),
-        );
+        ],
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(spacing: AppTokens.s8, runSpacing: AppTokens.s8, children: [
-          if (!_p.rootExists)
-            chip(Icons.warning_amber_rounded, context.tr('Folder missing'),
-                color: AppTokens.warning),
-          if (_p.archived) chip(Icons.archive_outlined, context.tr('Archived')),
-          if (_p.isGit) chip(Icons.merge_type, context.tr('Git repository')),
-          if (_p.hasClaudeMd)
-            chip(Icons.description_outlined, context.tr('Has CLAUDE.md')),
-          chip(Icons.forum_outlined,
-              context.trArgs('{n} sessions', {'n': _p.chatCount})),
-        ]),
+        Wrap(
+          spacing: AppTokens.s8,
+          runSpacing: AppTokens.s8,
+          children: [
+            if (!_p.rootExists)
+              chip(
+                Icons.warning_amber_rounded,
+                context.tr('Folder missing'),
+                color: AppTokens.warning,
+              ),
+            if (_p.archived)
+              chip(Icons.archive_outlined, context.tr('Archived')),
+            if (_p.isGit) chip(Icons.merge_type, context.tr('Git repository')),
+            if (_p.hasClaudeMd)
+              chip(Icons.description_outlined, context.tr('Has CLAUDE.md')),
+            chip(
+              Icons.forum_outlined,
+              context.trArgs('{n} sessions', {'n': _p.chatCount}),
+            ),
+          ],
+        ),
         const SizedBox(height: AppTokens.s8),
         SelectableText(
           '${_p.id}  ·  ${context.tr('created')} ${formatStamp(_p.createdAt)}',
           style: TextStyle(
-              color: c.textMuted,
-              fontSize: 11,
-              fontFamily: AppTokens.fontMono),
+            color: c.textMuted,
+            fontSize: 11,
+            fontFamily: AppTokens.fontMono,
+          ),
         ),
       ],
     );
   }
 
-  Widget _section(BuildContext context,
-      {required String title, required String text, required Widget button}) {
+  Widget _card(BuildContext context, {required Widget child}) {
+    final c = context.colors;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppTokens.s16),
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(AppTokens.rLg),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _section(
+    BuildContext context, {
+    required String title,
+    required String text,
+    required Widget button,
+  }) {
     final c = context.colors;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,14 +409,19 @@ class _ProjectOverviewTabState extends ConsumerState<ProjectOverviewTab>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(context.tr(title),
-                  style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600)),
+              Text(
+                context.tr(title),
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(context.tr(text),
-                  style: TextStyle(color: c.textMuted, fontSize: 12)),
+              Text(
+                context.tr(text),
+                style: TextStyle(color: c.textMuted, fontSize: 12),
+              ),
             ],
           ),
         ),

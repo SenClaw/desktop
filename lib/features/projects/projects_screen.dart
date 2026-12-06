@@ -58,18 +58,24 @@ class _ProjectListView extends ConsumerWidget {
     return SectionScaffold(
       title: context.tr('Projects'),
       subtitle: context.tr(
-          'A folder your sessions and boards work in, with a context and facts of its own'),
+        'A folder your sessions and boards work in, with a context and facts of its own',
+      ),
       actions: [
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(context.tr('Show archived'),
-              style: TextStyle(color: c.textSecondary, fontSize: 12)),
-          const SizedBox(width: AppTokens.s4),
-          Switch(
-            value: showArchived,
-            onChanged: (v) =>
-                ref.read(showArchivedProjectsProvider.notifier).state = v,
-          ),
-        ]),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              context.tr('Show archived'),
+              style: TextStyle(color: c.textSecondary, fontSize: 12),
+            ),
+            const SizedBox(width: AppTokens.s4),
+            Switch(
+              value: showArchived,
+              onChanged: (v) =>
+                  ref.read(showArchivedProjectsProvider.notifier).state = v,
+            ),
+          ],
+        ),
         const SizedBox(width: AppTokens.s4),
         IconButton(
           tooltip: context.tr('Refresh'),
@@ -86,29 +92,43 @@ class _ProjectListView extends ConsumerWidget {
       body: projects.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(
-                context.trArgs('Load failed: {error}',
-                    {'error': projectErrorText(context, e)}),
-                style: TextStyle(color: c.textMuted)),
-            const SizedBox(height: AppTokens.s8),
-            TextButton(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.trArgs('Load failed: {error}', {
+                  'error': projectErrorText(context, e),
+                }),
+                style: TextStyle(color: c.textMuted),
+              ),
+              const SizedBox(height: AppTokens.s8),
+              TextButton(
                 onPressed: () => ref.invalidate(projectsProvider),
-                child: Text(context.tr('Refresh'))),
-          ]),
+                child: Text(context.tr('Refresh')),
+              ),
+            ],
+          ),
         ),
         data: (all) {
-          final list =
-              showArchived ? all : all.where((p) => !p.archived).toList();
+          final list = showArchived
+              ? all
+              : all.where((p) => !p.archived).toList();
           if (list.isEmpty) {
             return _Empty(
               hasArchived: all.any((p) => p.archived),
               onCreate: () => _create(context, ref),
             );
           }
-          return ListView(
-            padding: const EdgeInsets.all(AppTokens.s16),
-            children: [for (final p in list) _ProjectTile(project: p)],
+          return GridView.builder(
+            padding: const EdgeInsets.all(AppTokens.s24),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 360,
+              mainAxisExtent: 148,
+              crossAxisSpacing: AppTokens.s16,
+              mainAxisSpacing: AppTokens.s16,
+            ),
+            itemCount: list.length,
+            itemBuilder: (_, i) => _ProjectTile(project: list[i]),
           );
         },
       ),
@@ -125,26 +145,35 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Center(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.folder_special_outlined, size: 48, color: c.textMuted),
-        const SizedBox(height: AppTokens.s12),
-        Text(context.tr('No projects yet'),
-            style: TextStyle(color: c.textSecondary, fontSize: 15)),
-        const SizedBox(height: AppTokens.s4),
-        Text(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.folder_special_outlined, size: 48, color: c.textMuted),
+          const SizedBox(height: AppTokens.s12),
+          Text(
+            context.tr('No projects yet'),
+            style: TextStyle(color: c.textSecondary, fontSize: 15),
+          ),
+          const SizedBox(height: AppTokens.s4),
+          Text(
             hasArchived
-                ? context.tr('Archived projects are hidden — turn on “Show archived”.')
+                ? context.tr(
+                    'Archived projects are hidden — turn on “Show archived”.',
+                  )
                 : context.tr(
-                    'Create a project to give sessions and boards a folder, a context and facts of their own.'),
+                    'Create a project to give sessions and boards a folder, a context and facts of their own.',
+                  ),
             textAlign: TextAlign.center,
-            style: TextStyle(color: c.textMuted, fontSize: 12)),
-        const SizedBox(height: AppTokens.s16),
-        FilledButton.icon(
-          onPressed: onCreate,
-          icon: const Icon(Icons.add, size: 16),
-          label: Text(context.tr('New project')),
-        ),
-      ]),
+            style: TextStyle(color: c.textMuted, fontSize: 12),
+          ),
+          const SizedBox(height: AppTokens.s16),
+          FilledButton.icon(
+            onPressed: onCreate,
+            icon: const Icon(Icons.add, size: 16),
+            label: Text(context.tr('New project')),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -157,76 +186,105 @@ class _ProjectTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final p = project;
+    final tint = p.archived ? c.textMuted : c.accent;
     Widget chip(String text, {Color? color}) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-          decoration: BoxDecoration(
-            border: Border.all(color: (color ?? c.textMuted).withValues(alpha: 0.5)),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(text,
-              style: TextStyle(color: color ?? c.textMuted, fontSize: 11)),
-        );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppTokens.s8),
-      child: Material(
-        color: c.surface,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: (color ?? c.textMuted).withValues(alpha: 0.5),
+        ),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(color: color ?? c.textMuted, fontSize: 11),
+      ),
+    );
+    return Material(
+      color: c.surface,
+      borderRadius: BorderRadius.circular(AppTokens.rLg),
+      child: InkWell(
         borderRadius: BorderRadius.circular(AppTokens.rLg),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppTokens.rLg),
-          onTap: () => ref.read(openProjectProvider.notifier).state = p.id,
-          child: Container(
-            padding: const EdgeInsets.all(AppTokens.s16),
-            decoration: BoxDecoration(
-              border: Border.all(color: c.border),
-              borderRadius: BorderRadius.circular(AppTokens.rLg),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.folder_special_outlined,
-                    size: 22, color: p.archived ? c.textMuted : c.accent),
-                const SizedBox(width: AppTokens.s12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(p.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: p.archived ? c.textMuted : c.textPrimary,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600)),
-                      if (p.description.isNotEmpty)
-                        Text(p.description,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: c.textSecondary, fontSize: 12.5)),
-                      const SizedBox(height: 2),
-                      Text(p.root,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: c.textMuted,
-                              fontSize: 11.5,
-                              fontFamily: AppTokens.fontMono)),
-                    ],
+        onTap: () => ref.read(openProjectProvider.notifier).state = p.id,
+        child: Container(
+          padding: const EdgeInsets.all(AppTokens.s16),
+          decoration: BoxDecoration(
+            border: Border.all(color: c.border),
+            borderRadius: BorderRadius.circular(AppTokens.rLg),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: tint.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppTokens.rMd),
+                    ),
+                    child: Icon(
+                      Icons.folder_special_outlined,
+                      size: 20,
+                      color: tint,
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppTokens.s12),
-                Wrap(
-                  spacing: AppTokens.s4,
-                  runSpacing: AppTokens.s4,
-                  alignment: WrapAlignment.end,
-                  children: [
-                    if (!p.rootExists)
-                      chip(context.tr('Folder missing'), color: AppTokens.warning),
-                    if (p.archived) chip(context.tr('Archived')),
-                    chip(context.trArgs('{n} sessions', {'n': p.chatCount})),
-                  ],
+                  const SizedBox(width: AppTokens.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: p.archived ? c.textMuted : c.textPrimary,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          p.root,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: c.textMuted,
+                            fontSize: 11.5,
+                            fontFamily: AppTokens.fontMono,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (p.description.isNotEmpty) ...[
+                const SizedBox(height: AppTokens.s8),
+                Text(
+                  p.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: c.textSecondary, fontSize: 12.5),
                 ),
               ],
-            ),
+              const Spacer(),
+              Wrap(
+                spacing: AppTokens.s4,
+                runSpacing: AppTokens.s4,
+                children: [
+                  if (!p.rootExists)
+                    chip(
+                      context.tr('Folder missing'),
+                      color: AppTokens.warning,
+                    ),
+                  if (p.archived) chip(context.tr('Archived')),
+                  chip(context.trArgs('{n} sessions', {'n': p.chatCount})),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -275,15 +333,22 @@ class ProjectDetailView extends ConsumerWidget {
         skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(
-                context.trArgs('Load failed: {error}',
-                    {'error': projectErrorText(context, e)}),
-                style: TextStyle(color: c.textMuted)),
-            const SizedBox(height: AppTokens.s8),
-            TextButton(
-                onPressed: back, child: Text(context.tr('Back to projects'))),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.trArgs('Load failed: {error}', {
+                  'error': projectErrorText(context, e),
+                }),
+                style: TextStyle(color: c.textMuted),
+              ),
+              const SizedBox(height: AppTokens.s8),
+              TextButton(
+                onPressed: back,
+                child: Text(context.tr('Back to projects')),
+              ),
+            ],
+          ),
         ),
         data: (p) => _DetailBody(project: p),
       ),
@@ -321,19 +386,27 @@ class _DetailBodyState extends State<_DetailBody>
             icon: Icons.warning_amber_rounded,
             color: AppTokens.warning,
             text: context.tr(
-                'The project folder no longer exists. Sessions cannot start in it until you point the project at a folder that does (Overview).'),
+              'The project folder no longer exists. Sessions cannot start in it until you point the project at a folder that does (Overview).',
+            ),
           ),
         if (p.archived)
           _Banner(
             icon: Icons.archive_outlined,
             color: c.textMuted,
             text: context.tr(
-                'This project is archived: it takes no new sessions or boards. Restore it in Overview.'),
+              'This project is archived: it takes no new sessions or boards. Restore it in Overview.',
+            ),
           ),
         TabBar(
           controller: _tabs,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
+          padding: const EdgeInsets.symmetric(horizontal: AppTokens.s16),
+          labelStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+          unselectedLabelStyle: const TextStyle(fontSize: 13),
           tabs: [
             Tab(text: context.tr('Overview')),
             Tab(text: context.tr('Context')),
@@ -373,14 +446,18 @@ class _Banner extends StatelessWidget {
     return Container(
       color: color.withValues(alpha: 0.1),
       padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s24, vertical: AppTokens.s8),
-      child: Row(children: [
-        Icon(icon, size: 16, color: color),
-        const SizedBox(width: AppTokens.s8),
-        Expanded(
-          child: Text(text, style: TextStyle(color: color, fontSize: 12.5)),
-        ),
-      ]),
+        horizontal: AppTokens.s24,
+        vertical: AppTokens.s8,
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: AppTokens.s8),
+          Expanded(
+            child: Text(text, style: TextStyle(color: color, fontSize: 12.5)),
+          ),
+        ],
+      ),
     );
   }
 }

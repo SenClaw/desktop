@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:window_manager/window_manager.dart';
@@ -16,13 +17,13 @@ import '../features/space/space_providers.dart';
 import '../features/space/space_screen.dart' show RunningAppsLayer;
 import '../theme/tokens.dart';
 import '../widgets/core_mismatch_banner.dart';
+import 'command_palette.dart';
 import 'nav.dart';
 
 /// Height reserved at the top of the window for the macOS traffic-light
 /// buttons (the title bar is hidden, so they float over the content).
 const double _kMacTitleBar = 28;
-bool get _isMacOS =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+bool get _isMacOS => !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
 
 /// The persistent app frame: a draggable macOS title strip on top (so the
 /// traffic lights don't overlap the UI), then the icon rail + routed content.
@@ -52,20 +53,23 @@ class AppShell extends ConsumerWidget {
                     // Running Space apps stay mounted here so they keep running
                     // while the user is on other screens; shown only on /apps
                     // when active.
-                    Consumer(builder: (context, ref, _) {
-                      final active = ref.watch(runningAppsProvider).active;
-                      // Only over the Apps launcher, not its Widgets/Manage tabs.
-                      final tab = GoRouterState.of(context)
-                          .uri
-                          .queryParameters['tab'];
-                      final show = location.startsWith('/apps') &&
-                          (tab == null || tab == 'launcher') &&
-                          active != null;
-                      return Offstage(
-                        offstage: !show,
-                        child: const RunningAppsLayer(),
-                      );
-                    }),
+                    Consumer(
+                      builder: (context, ref, _) {
+                        final active = ref.watch(runningAppsProvider).active;
+                        // Only over the Apps launcher, not its Widgets/Manage tabs.
+                        final tab = GoRouterState.of(
+                          context,
+                        ).uri.queryParameters['tab'];
+                        final show =
+                            location.startsWith('/apps') &&
+                            (tab == null || tab == 'launcher') &&
+                            active != null;
+                        return Offstage(
+                          offstage: !show,
+                          child: const RunningAppsLayer(),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -79,23 +83,35 @@ class AppShell extends ConsumerWidget {
     // Wrapping the whole shell keeps the popup alive across navigation.
     return UpdateAnnouncer(
       onOpenUpdates: () => openUpdatesPage(context, ref),
-      child: Scaffold(
-        backgroundColor: c.bg,
-        body: _isMacOS
-            ? Column(
-                children: [
-                  // Reserve + drag the traffic-light strip.
-                  GestureDetector(
-                    onPanStart: (_) => windowManager.startDragging(),
-                    child: Container(
-                      height: _kMacTitleBar,
-                      color: c.sidebar,
-                    ),
-                  ),
-                  Expanded(child: frame),
-                ],
-              )
-            : frame,
+      // ⌘K / Ctrl+K opens the command palette from anywhere in the window.
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () =>
+              showCommandPalette(context),
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
+              showCommandPalette(context),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Scaffold(
+            backgroundColor: c.bg,
+            body: _isMacOS
+                ? Column(
+                    children: [
+                      // Reserve + drag the traffic-light strip.
+                      GestureDetector(
+                        onPanStart: (_) => windowManager.startDragging(),
+                        child: Container(
+                          height: _kMacTitleBar,
+                          color: c.sidebar,
+                        ),
+                      ),
+                      Expanded(child: frame),
+                    ],
+                  )
+                : frame,
+          ),
+        ),
       ),
     );
   }
@@ -133,11 +149,11 @@ class _NavRail extends ConsumerWidget {
     // Programs an agent left running show on the Automations item.
     final running = ref.watch(bgRunningCountProvider);
     Widget item(NavSection s) => _RailItem(
-          section: s,
-          active: s.isActive(location),
-          badge: s.path == '/automations' ? running : 0,
-          onTap: () => context.go(s.path),
-        );
+      section: s,
+      active: s.isActive(location),
+      badge: s.path == '/automations' ? running : 0,
+      onTap: () => context.go(s.path),
+    );
     return Container(
       width: AppTokens.railWidth,
       color: c.sidebar,
@@ -200,7 +216,10 @@ class _VersionLabel extends ConsumerWidget {
                 width: 5,
                 height: 5,
                 margin: const EdgeInsets.only(right: 3),
-                decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: c.accent,
+                  shape: BoxShape.circle,
+                ),
               ),
               label,
             ],
@@ -250,8 +269,11 @@ class _RailItem extends StatelessWidget {
       child: Badge(
         isLabelVisible: badge > 0,
         label: Text('$badge'),
-        child: Icon(section.icon,
-            size: 20, color: active ? c.accent : c.textMuted),
+        child: Icon(
+          section.icon,
+          size: 20,
+          color: active ? c.accent : c.textMuted,
+        ),
       ),
     );
   }
@@ -277,7 +299,9 @@ class _RailButton extends StatelessWidget {
     final c = context.colors;
     final button = Padding(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s6, vertical: AppTokens.s2),
+        horizontal: AppTokens.s6,
+        vertical: AppTokens.s2,
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppTokens.rMd),
         onTap: onTap,
@@ -335,8 +359,9 @@ class _StatusItem extends ConsumerWidget {
     return _RailButton(
       label: context.tr('Status'),
       active: active,
-      tooltip: context.trArgs(
-          'Daemon: {status} · open Status', {'status': context.tr(label)}),
+      tooltip: context.trArgs('Daemon: {status} · open Status', {
+        'status': context.tr(label),
+      }),
       onTap: () => context.go('/status'),
       child: Container(
         width: 10,

@@ -21,6 +21,7 @@ import '../space/space_providers.dart';
 import '../space/space_screen.dart'
     show showCreateEventDialog, showDayEventsDialog, showCreateNoteDialog;
 import '../../widgets/embedded_web.dart';
+import '../../app/command_palette.dart' show showCommandPalette;
 
 /// Home: what needs you first, then today, then what to pick up again and what
 /// is running. No vanity counts — each figure lives on the page that owns it.
@@ -70,6 +71,14 @@ class DashboardScreen extends ConsumerWidget {
               '{n} agents working right now')
           : context.tr('Your agents are standing by'),
       actions: [
+        Tooltip(
+          message: '⌘K / Ctrl+K',
+          child: OutlinedButton.icon(
+            onPressed: () => showCommandPalette(context),
+            icon: const Icon(Icons.search, size: 16),
+            label: Text(context.tr('Search')),
+          ),
+        ),
         FilledButton.icon(
           onPressed: () => context.go('/chat'),
           icon: const Icon(Icons.add_comment_outlined, size: 16),

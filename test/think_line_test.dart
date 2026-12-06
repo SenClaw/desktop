@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:senclaw_desktop/core/i18n/l10n.dart';
@@ -40,13 +41,16 @@ void main() {
         onForm: (id, values, submitted) {},
       );
 
-  Widget host(List<Widget> children) => MaterialApp(
-        theme: AppTheme.dark(),
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+  // A streaming thinking line reads the chat's todo list from a provider.
+  Widget host(List<Widget> children) => ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
             ),
           ),
         ),

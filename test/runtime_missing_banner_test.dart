@@ -220,6 +220,36 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, 'Open Runtime settings'), findsOneWidget);
     });
 
+    testWidgets('a merged entry shows its sections as tabs, and the sidebar '
+        'search narrows the list', (tester) async {
+      final api = _RuntimeMissingApi(
+          'runtime_not_installed', 'No TTS runtime is installed.', 'tts');
+      final container = ProviderContainer(overrides: [
+        apiClientProvider.overrideWithValue(api),
+        settingsSectionProvider.overrideWith((ref) => 'tts'),
+      ]);
+      addTearDown(container.dispose);
+      await pumpApp(
+        tester,
+        UncontrolledProviderScope(
+            container: container, child: const SettingsScreen()),
+      );
+
+      // Voice = Speech-to-Text + Text-to-Speech, on the tab the key named.
+      expect(find.text('Voice'), findsWidgets);
+      expect(find.text('Speech-to-Text'), findsOneWidget);
+      await tester.tap(find.text('Speech-to-Text'));
+      await tester.pumpAndSettle();
+      expect(container.read(settingsSectionProvider), 'whisper');
+
+      await tester.enterText(
+          find.byKey(const ValueKey('settings-search')), 'gguf');
+      await tester.pumpAndSettle();
+      expect(find.text('On-device'), findsOneWidget);
+      expect(find.text('Appearance'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('reads in Vietnamese', (tester) async {
       final api = _RuntimeMissingApi(
           'runtime_start_failed', 'The TTS runtime failed to start.', 'tts');

@@ -59,7 +59,12 @@ Future<void> _chooseProject(WidgetTester tester, String name) async {
 }
 
 Future<void> _chooseKind(WidgetTester tester, String label) async {
-  await tester.tap(find.textContaining(label).first);
+  // Cowork, Schedule and Workflow sit behind the selector's More menu.
+  if (find.textContaining(label).evaluate().isEmpty) {
+    await tester.tap(find.byKey(const ValueKey('new-session-more-kinds')));
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(find.textContaining(label).last);
   await tester.pumpAndSettle();
 }
 

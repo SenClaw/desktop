@@ -323,7 +323,8 @@ void main() {
         await _pump(tester, (_) => const SizedBox.shrink(),
             lang: lang, size: const Size(900, 420), location: '/projects');
         expect(tester.takeException(), isNull);
-        expect(find.byTooltip(t('Projects', 'Dự án')), findsOneWidget);
+        // Rail entries carry their label under the icon.
+        expect(find.text(t('Projects', 'Dự án')), findsOneWidget);
         expect(find.byIcon(Icons.folder_special_outlined), findsOneWidget);
       });
     });

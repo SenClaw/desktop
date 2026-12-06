@@ -198,4 +198,14 @@ const Map<String, String> viWorkflow = {
   'Save workflow': 'Lưu workflow',
   'Saved "{name}" — fill the inputs and press Run':
       'Đã lưu "{name}" — điền tham số rồi bấm Chạy',
+
+  // ── Restyled panel ────────────────────────────────────────────────────────
+  'Multi-step chains of agents and scripts, run on demand or on a schedule.':
+      'Chuỗi nhiều bước gồm agent và script, chạy theo yêu cầu hoặc theo lịch.',
+  'Failing': 'Đang lỗi',
+  'Never run': 'Chưa chạy',
+  'Last run: {when}': 'Lần chạy gần nhất: {when}',
+  'See all': 'Xem tất cả',
+  'Script': 'Script',
+  'Approval': 'Phê duyệt',
 };

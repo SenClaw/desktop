@@ -13,6 +13,7 @@ import 'package:senclaw_desktop/core/transport/api_client.dart';
 import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/cognitive/facts_panel.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 int _utc(int y, int m, int d) => DateTime.utc(y, m, d).millisecondsSinceEpoch ~/ 1000;
 
@@ -95,7 +96,10 @@ Future<_FakeApi> _pump(WidgetTester tester, {bool notStarted = false}) async {
   addTearDown(tester.view.reset);
   final api = _FakeApi(notStarted: notStarted);
   await tester.pumpWidget(ProviderScope(
-    overrides: [apiClientProvider.overrideWithValue(api)],
+    overrides: [
+      apiClientProvider.overrideWithValue(api),
+      factChatTitlesProvider.overrideWithValue(const {'web:a': 'Chuyến đi Huế'}),
+    ],
     child: MaterialApp(theme: AppTheme.light(), home: const Scaffold(body: FactsPanel())),
   ));
   await tester.pumpAndSettle();
@@ -130,11 +134,13 @@ void main() {
 
   testWidgets('lists the most recent agent first with dates, evidence and replaced count', (tester) async {
     final api = await _pump(tester);
-    expect(find.text('Emily moved to Hue'), findsOneWidget);
-    expect(find.text('Sen prefers dark mode'), findsOneWidget);
-    expect(find.text('2026-03'), findsOneWidget); // the month it happened
-    expect(find.text('×3'), findsOneWidget); // said three times
-    expect(find.text('web:a'), findsOneWidget); // the chat it was said in
+    expect(find.text('Emily moved to Hue'), findsWidgets);
+    expect(find.text('Sen prefers dark mode'), findsWidgets);
+    // One muted line says where it came from, when, and how often.
+    expect(find.textContaining('2026-03'), findsWidgets); // the month it happened
+    expect(find.textContaining('×3'), findsOneWidget); // said three times
+    expect(find.textContaining('from chat “Chuyến đi Huế”'), findsOneWidget);
+    expect(find.text('web:a'), findsNothing); // never the raw chat id
     expect(find.textContaining('main · 2 (+1)'), findsOneWidget);
     expect(api.calls, contains('GET /api/memory/facts/banks'));
     // The listing is scoped to the agent.
@@ -145,16 +151,19 @@ void main() {
   testWidgets('show replaced asks for history and strikes the replaced fact through', (tester) async {
     final api = await _pump(tester);
     expect(find.text('Sen prefers light mode'), findsNothing);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Show replaced'));
     await tester.pumpAndSettle();
     expect(find.text('Sen prefers light mode'), findsOneWidget);
-    expect(find.text('replaced'), findsOneWidget);
+    expect(find.textContaining('replaced'), findsWidgets);
     expect(api.calls.any((c) => c.contains('history: true')), isTrue);
   });
 
   testWidgets('forgetting a fact confirms first, then deletes it under its own agent', (tester) async {
     final api = await _pump(tester);
-    await tester.tap(find.byTooltip('Forget').first);
+    // The first fact is selected; Forget lives in its detail card.
+    await tester.tap(find.widgetWithText(ScButton, 'Forget'));
     await tester.pumpAndSettle();
     expect(find.text('Forget this fact?'), findsOneWidget);
     // Declining deletes nothing.
@@ -162,13 +171,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.calls.where((c) => c.startsWith('DELETE')), isEmpty);
 
-    await tester.tap(find.byTooltip('Forget').first);
+    await tester.tap(find.widgetWithText(ScButton, 'Forget'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Forget'));
     await tester.pumpAndSettle();
     expect(api.calls, contains('DELETE /api/memory/facts/f1?bank=main'));
     expect(find.text('Emily moved to Hue'), findsNothing);
-    expect(find.text('Sen prefers dark mode'), findsOneWidget);
+    expect(find.text('Sen prefers dark mode'), findsWidgets);
   });
 
   testWidgets('searching sends the words and switching agent starts a fresh listing', (tester) async {
@@ -178,11 +187,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.calls.any((c) => c.contains('q: emily')), isTrue);
 
-    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.tap(find.byKey(const Key('facts-bank')));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('ssh · 1').last);
     await tester.pumpAndSettle();
-    expect(find.text('The jump host is bastion-2'), findsOneWidget);
+    expect(find.text('The jump host is bastion-2'), findsWidgets);
     // The search belongs to the agent it was typed under.
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
   });

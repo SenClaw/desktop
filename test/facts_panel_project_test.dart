@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/cognitive/facts_panel.dart';
 import 'package:senclaw_desktop/models/project.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
 
 import 'support/fake_projects_api.dart';
@@ -31,7 +32,10 @@ Future<FakeProjectsApi> _pump(WidgetTester tester) async {
   ];
   api.bankFacts['project:prj_gone0001'] = [FakeProjectsApi.fact('g1', 'An orphan fact')];
   await tester.pumpWidget(ProviderScope(
-    overrides: [apiClientProvider.overrideWithValue(api)],
+    overrides: [
+      apiClientProvider.overrideWithValue(api),
+      factChatTitlesProvider.overrideWithValue(const {}),
+    ],
     child: MaterialApp(
         theme: AppTheme.light(), home: const Scaffold(body: FactsPanel())),
   ));
@@ -51,7 +55,7 @@ void main() {
     await _pump(tester);
     // The agent's own bank comes first and keeps its folder name.
     expect(find.textContaining('main · 3'), findsOneWidget);
-    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.tap(find.byKey(const Key('facts-bank')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Project: Alpha · 2 (+1)'), findsOneWidget);
     // A bank whose project is gone falls back to the id rather than hiding.
@@ -62,14 +66,14 @@ void main() {
   testWidgets('opening it lists the project’s facts with who wrote them',
       (tester) async {
     final api = await _pump(tester);
-    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.tap(find.byKey(const Key('facts-bank')));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Project: Alpha').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('The API listens on port 7421'), findsOneWidget);
-    expect(find.text('typed'), findsOneWidget);
-    expect(find.text('kanban'), findsOneWidget);
+    expect(find.text('The API listens on port 7421'), findsWidgets);
+    expect(find.textContaining('typed by hand'), findsOneWidget);
+    expect(find.textContaining('from a kanban card'), findsOneWidget);
     final get = api.calls('GET', '/api/memory/facts').lastWhere(
         (c) => c.path == '/api/memory/facts');
     expect((get.body as Map)['bank'], 'project:prj_aaaa0001');
@@ -78,11 +82,12 @@ void main() {
   testWidgets('forgetting a project fact names the project’s bank',
       (tester) async {
     final api = await _pump(tester);
-    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.tap(find.byKey(const Key('facts-bank')));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Project: Alpha').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Forget').first);
+    // The first fact is selected; its detail card carries the forget button.
+    await tester.tap(find.widgetWithText(ScButton, 'Forget'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Forget'));
     await tester.pumpAndSettle();
@@ -94,7 +99,7 @@ void main() {
       (tester) async {
     final api = await _pump(tester);
     api.bankFacts['project:prj_aaaa0001'] = [];
-    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.tap(find.byKey(const Key('facts-bank')));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Project: Alpha').last);
     await tester.pumpAndSettle();

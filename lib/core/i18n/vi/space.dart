@@ -165,4 +165,17 @@ const Map<String, String> viSpace = {
   '(schedule)': '(lịch chạy)',
   'Run in a chat and reply to you there. Unlike Background: unattended work that writes a run record.':
       'Chạy trong một cuộc trò chuyện và trả lời bạn ở đó. Khác với Chạy nền: việc chạy không giám sát, có ghi lại bản ghi lần chạy.',
+
+  // ── Apps launcher and Schedules table ────────────────────────────────────
+  '{installed} installed · {running} running':
+      '{installed} đã cài · {running} đang chạy',
+  'Manage covers': 'Quản lý gồm:',
+  'Install / remove': 'Cài / gỡ',
+  'Sync over SLink': 'Đồng bộ qua SLink',
+  'Reply chat': 'Chat trả lời',
+  'Open chat': 'Mở chat',
+  // ── Calendar ─────────────────────────────────────────────────────────────
+  'List': 'Danh sách',
+  'From app': 'Từ app',
+  '{n} items': '{n} mục',
 };

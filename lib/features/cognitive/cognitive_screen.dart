@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import 'cognitive_graph.dart';
 import 'facts_panel.dart';
 
@@ -110,162 +111,82 @@ class _CognitiveScreenState extends ConsumerState<CognitiveScreen> {
     final stats = ref.watch(cogStatsProvider);
     final nodes = ref.watch(cogNodesProvider);
 
+    final segmented = ScSegmented<String>(
+      segments: [
+        ScSegment('graph', context.tr('Graph')),
+        ScSegment('data', context.tr('Data')),
+        ScSegment('facts', context.tr('Fact')),
+      ],
+      value: _tab,
+      onChanged: (v) => setState(() => _tab = v),
+    );
+    final recall = ScButton(
+      label: context.tr('Try recall'),
+      onPressed: () => showDialog(
+          context: context, builder: (_) => const _RecallDialog()),
+    );
+    final primary = ScButton(
+      label: context.tr('Add knowledge'),
+      icon: Icons.add,
+      variant: ScButtonVariant.primary,
+      onPressed: () => showDialog(
+          context: context, builder: (_) => const _AddMemoryDialog()),
+    );
+    final menu = _menuItems(context, withReload: _tab != 'facts');
+
     return Column(
       children: [
-        // Stats header
-        Container(
-          padding: const EdgeInsets.fromLTRB(
-              AppTokens.s24, AppTokens.s12, AppTokens.s24, 0),
-          child: Row(
-            children: [
-              SegmentedButton<String>(
-                style:
-                    const ButtonStyle(visualDensity: VisualDensity.compact),
-                segments: [
-                  ButtonSegment(
-                      value: 'graph',
-                      icon: const Icon(Icons.hub_outlined, size: 15),
-                      label: Text(context.tr('Graph'))),
-                  ButtonSegment(
-                      value: 'data',
-                      icon: const Icon(Icons.list_alt_outlined, size: 15),
-                      label: Text(context.tr('Data'))),
-                  ButtonSegment(
-                      value: 'facts',
-                      icon: const Icon(Icons.history_edu_outlined, size: 15),
-                      label: Text(context.tr('Facts'))),
-                ],
-                selected: {_tab},
-                onSelectionChanged: (s) => setState(() => _tab = s.first),
-              ),
-              const SizedBox(width: AppTokens.s12),
-              // Knowledge-space switcher: All ↔ one isolated space (e.g. a
-              // single AI-Office staff member's private memory).
-              ref.watch(cogSpacesProvider).maybeWhen(
-                    data: (spaces) => spaces.isEmpty
-                        ? const SizedBox.shrink()
-                        : DropdownButton<String?>(
-                            value: ref.watch(cogSpaceProvider),
-                            underline: const SizedBox.shrink(),
-                            isDense: true,
-                            style: TextStyle(
-                                color: c.textPrimary, fontSize: 12.5),
-                            items: [
-                              DropdownMenuItem<String?>(
-                                  value: null,
-                                  child:
-                                      Text(context.tr('🌐 All knowledge'))),
-                              for (final s in spaces)
-                                DropdownMenuItem<String?>(
-                                    value: s.scopeId,
-                                    child: Text(
-                                        '🔒 ${s.label} (${s.nodes})')),
-                            ],
-                            onChanged: (v) => ref
-                                .read(cogSpaceProvider.notifier)
-                                .state = v,
-                          ),
-                    orElse: () => const SizedBox.shrink(),
+        if (_tab != 'facts')
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppTokens.s24, AppTokens.s12, AppTokens.s24, 0),
+            child: Row(
+              children: [
+                segmented,
+                const SizedBox(width: AppTokens.s12),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: stats.maybeWhen(
+                      data: (s) => Text(
+                        context.trArgs('{nodes} nodes · {edges} edges', {
+                          'nodes': s['nodes_total'] ?? 0,
+                          'edges': s['edges'] ?? 0
+                        }),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: c.textMuted, fontSize: 13),
+                      ),
+                      orElse: () => const SizedBox.shrink(),
+                    ),
                   ),
-              const SizedBox(width: AppTokens.s12),
-              OutlinedButton.icon(
-                onPressed: () => showDialog(
-                    context: context, builder: (_) => const _RecallDialog()),
-                icon: const Icon(Icons.lightbulb_outline, size: 16),
-                label: Text(context.tr('Try recall')),
-              ),
-              const SizedBox(width: AppTokens.s12),
-              Flexible(
-                child: stats.maybeWhen(
-                  data: (s) => Text(
-                    context.trArgs('{nodes} nodes · {edges} edges',
-                        {'nodes': s['nodes_total'] ?? 0, 'edges': s['edges'] ?? 0}),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: c.textMuted, fontSize: 12),
-                  ),
-                  orElse: () => const SizedBox.shrink(),
                 ),
-              ),
-              const Spacer(),
-              PopupMenuButton<String>(
-                tooltip: context.tr('Maintenance'),
-                icon: Icon(Icons.more_horiz, color: c.textMuted),
-                position: PopupMenuPosition.under,
-                onSelected: (v) {
-                  switch (v) {
-                    case 'maintenance':
-                      _runOp(context, ref, 'maintenance',
-                          context.tr('Maintenance run'));
-                    case 'cleanup':
-                      _runOp(context, ref, 'cleanup', context.tr('Cleanup done'));
-                    case 'backfill':
-                      _runOp(context, ref, 're-extract-pending',
-                          context.tr('Backfill started'));
-                    case 'decay':
-                      showDialog(
-                          context: context,
-                          builder: (_) => const _DecayLogDialog());
-                  }
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'maintenance',
-                    child: Row(children: [
-                      const Icon(Icons.cleaning_services_outlined, size: 16),
-                      const SizedBox(width: AppTokens.s8),
-                      Text(context.tr('Maintain')),
-                    ]),
+                recall,
+                const SizedBox(width: AppTokens.s8),
+                PopupMenuButton<VoidCallback>(
+                  tooltip: context.tr('Maintenance'),
+                  position: PopupMenuPosition.under,
+                  onSelected: (run) => run(),
+                  itemBuilder: (_) => menu,
+                  child: const IgnorePointer(
+                    child: ScButton.icon(
+                        icon: Icons.more_horiz, onPressed: _noop),
                   ),
-                  PopupMenuItem(
-                    value: 'backfill',
-                    child: Row(children: [
-                      const Icon(Icons.replay_outlined, size: 16),
-                      const SizedBox(width: AppTokens.s8),
-                      Text(context.tr('Re-extract pending')),
-                    ]),
-                  ),
-                  PopupMenuItem(
-                    value: 'cleanup',
-                    child: Row(children: [
-                      const Icon(Icons.auto_delete_outlined, size: 16),
-                      const SizedBox(width: AppTokens.s8),
-                      Text(context.tr('Cleanup')),
-                    ]),
-                  ),
-                  PopupMenuItem(
-                    value: 'decay',
-                    child: Row(children: [
-                      const Icon(Icons.history, size: 16),
-                      const SizedBox(width: AppTokens.s8),
-                      Text(context.tr('Decay log')),
-                    ]),
-                  ),
-                ],
-              ),
-              IconButton(
-                tooltip: context.tr('Reload'),
-                icon: const Icon(Icons.refresh, size: 18),
-                onPressed: () {
-                  ref.invalidate(cogStatsProvider);
-                  ref.invalidate(cogNodesProvider);
-                  ref.invalidate(factBanksProvider);
-                  ref.invalidate(factsProvider);
-                },
-              ),
-              const SizedBox(width: AppTokens.s8),
-              FilledButton.icon(
-                onPressed: () => showDialog(
-                    context: context, builder: (_) => const _AddMemoryDialog()),
-                icon: const Icon(Icons.add, size: 16),
-                label: Text(context.tr('Add knowledge')),
-              ),
-            ],
+                ),
+                const SizedBox(width: AppTokens.s8),
+                primary,
+              ],
+            ),
           ),
-        ),
         Expanded(
           child: _tab == 'facts'
-              ? const FactsPanel()
+              ? FactsPanel(
+                  leading: segmented,
+                  actions: [recall],
+                  primary: primary,
+                  menuItems: menu,
+                  onViewGraph: () => setState(() => _tab = 'graph'),
+                )
               : _tab == 'graph'
               ? CogGraphExplorer(
                   onNodeTap: (gn) => setState(() {
@@ -284,11 +205,9 @@ class _CognitiveScreenState extends ConsumerState<CognitiveScreen> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.all(AppTokens.s12),
-                        child: TextField(
-                          decoration: InputDecoration(
-                            hintText: context.tr('Search knowledge…'),
-                            prefixIcon: const Icon(Icons.search, size: 16),
-                          ),
+                        child: ScSearchField(
+                          width: null,
+                          hint: context.tr('Search knowledge…'),
                           onSubmitted: (v) => ref
                               .read(cogQueryProvider.notifier)
                               .state = v,
@@ -328,7 +247,7 @@ class _CognitiveScreenState extends ConsumerState<CognitiveScreen> {
                                         ),
                                         child: Row(
                                           children: [
-                                            _kindChip(n.kind),
+                                            ScPill(n.kind),
                                             const SizedBox(
                                                 width: AppTokens.s8),
                                             Expanded(
@@ -369,7 +288,7 @@ class _CognitiveScreenState extends ConsumerState<CognitiveScreen> {
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _kindChip(_selected!.kind),
+                                ScPill(_selected!.kind),
                                 const SizedBox(width: AppTokens.s8),
                                 Expanded(
                                   child: Padding(
@@ -388,27 +307,34 @@ class _CognitiveScreenState extends ConsumerState<CognitiveScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: AppTokens.s8),
-                                _NodeAction(
+                                ScButton(
                                   icon: Icons.hub_outlined,
                                   label: context.tr('Graph'),
-                                  color: _showGraph ? c.accent : null,
-                                  onTap: () => setState(
+                                  size: ScButtonSize.sm,
+                                  variant: _showGraph
+                                      ? ScButtonVariant.primary
+                                      : ScButtonVariant.normal,
+                                  onPressed: () => setState(
                                       () => _showGraph = !_showGraph),
                                 ),
-                                _NodeAction(
+                                const SizedBox(width: AppTokens.s8),
+                                ScButton(
                                   icon: Icons.refresh,
                                   label: context.tr('Re-extract'),
-                                  onTap: () async {
+                                  size: ScButtonSize.sm,
+                                  onPressed: () async {
                                     await ref.read(apiClientProvider).post(
                                         '/api/cognitive/node/${_selected!.id}/re-extract');
                                     ref.invalidate(cogNodesProvider);
                                   },
                                 ),
-                                _NodeAction(
+                                const SizedBox(width: AppTokens.s8),
+                                ScButton(
                                   icon: Icons.delete_outline,
                                   label: context.tr('Forget'),
-                                  color: AppTokens.danger,
-                                  onTap: () async {
+                                  size: ScButtonSize.sm,
+                                  variant: ScButtonVariant.danger,
+                                  onPressed: () async {
                                     await ref.read(apiClientProvider).delete(
                                         '/api/cognitive/node/${_selected!.id}');
                                     ref.invalidate(cogStatsProvider);
@@ -463,6 +389,64 @@ class _CognitiveScreenState extends ConsumerState<CognitiveScreen> {
     );
   }
 
+  /// The ⋯ menu: knowledge scope (all, or one isolated space), the
+  /// maintenance operations and — where the toolbar has no refresh of its own —
+  /// reload. Each entry carries its action as its value.
+  List<PopupMenuEntry<VoidCallback>> _menuItems(BuildContext context,
+      {required bool withReload}) {
+    final scope = ref.watch(cogSpaceProvider);
+    final spaces = ref.watch(cogSpacesProvider).valueOrNull ?? const [];
+    void setScope(String? v) => ref.read(cogSpaceProvider.notifier).state = v;
+    return [
+      if (spaces.isNotEmpty) ...[
+        CheckedPopupMenuItem<VoidCallback>(
+          checked: scope == null,
+          value: () => setScope(null),
+          child: Text(context.tr('🌐 All knowledge')),
+        ),
+        for (final s in spaces)
+          CheckedPopupMenuItem<VoidCallback>(
+            checked: scope == s.scopeId,
+            value: () => setScope(s.scopeId),
+            child: Text('🔒 ${s.label} (${s.nodes})'),
+          ),
+        const PopupMenuDivider(),
+      ],
+      PopupMenuItem<VoidCallback>(
+        value: () => _runOp(context, ref, 'maintenance',
+            context.tr('Maintenance run')),
+        child: Text(context.tr('Maintain')),
+      ),
+      PopupMenuItem<VoidCallback>(
+        value: () => _runOp(context, ref, 're-extract-pending',
+            context.tr('Backfill started')),
+        child: Text(context.tr('Re-extract pending')),
+      ),
+      PopupMenuItem<VoidCallback>(
+        value: () =>
+            _runOp(context, ref, 'cleanup', context.tr('Cleanup done')),
+        child: Text(context.tr('Cleanup')),
+      ),
+      PopupMenuItem<VoidCallback>(
+        value: () => showDialog(
+            context: context, builder: (_) => const _DecayLogDialog()),
+        child: Text(context.tr('Decay log')),
+      ),
+      if (withReload) ...[
+        const PopupMenuDivider(),
+        PopupMenuItem<VoidCallback>(
+          value: () {
+            ref.invalidate(cogStatsProvider);
+            ref.invalidate(cogNodesProvider);
+            ref.invalidate(factBanksProvider);
+            ref.invalidate(factsProvider);
+          },
+          child: Text(context.tr('Reload')),
+        ),
+      ],
+    ];
+  }
+
   Future<void> _runOp(
       BuildContext context, WidgetRef ref, String op, String msg) async {
     final r = await ref.read(apiClientProvider).post('/api/cognitive/$op');
@@ -480,20 +464,6 @@ class _CognitiveScreenState extends ConsumerState<CognitiveScreen> {
           '${context.trArgs('{n} chunk(s) queued', {'n': r['queued']})}';
     }
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  Widget _kindChip(String kind) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: c.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppTokens.rSm),
-        border: Border.all(color: c.border),
-      ),
-      child: Text(kind,
-          style: TextStyle(color: c.textMuted, fontSize: 11)),
-    );
   }
 }
 
@@ -733,39 +703,6 @@ class _DecayLogDialog extends ConsumerWidget {
   }
 }
 
-/// Compact icon+label action used in the node-detail header toolbar.
-class _NodeAction extends StatelessWidget {
-  const _NodeAction(
-      {required this.icon,
-      required this.label,
-      required this.onTap,
-      this.color});
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final Color? color;
-  @override
-  Widget build(BuildContext context) {
-    final c = color ?? context.colors.textMuted;
-    return Tooltip(
-      message: label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.s8, vertical: AppTokens.s6),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 14, color: c),
-            const SizedBox(width: AppTokens.s4),
-            Text(label, style: TextStyle(color: c, fontSize: 12)),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
 /// "Recall" — ask a question and synthesize a grounded answer from the memory
 /// graph (POST /api/cognitive/recall → {answer, sources[]}). Mirrors the web
 /// Cognitive "Recall (answer)" view.
@@ -934,3 +871,5 @@ class _RecallDialogState extends ConsumerState<_RecallDialog> {
     );
   }
 }
+
+void _noop() {}

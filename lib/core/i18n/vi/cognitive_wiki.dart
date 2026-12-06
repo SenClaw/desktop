@@ -181,4 +181,19 @@ const Map<String, String> viCognitiveWiki = {
   'No logs yet': 'Chưa có nhật ký',
   'On this page': 'Trong trang này',
   'Size {size}': 'Kích thước {size}',
+
+  // ── Knowledge — fact rows and detail card ───────────────────────────────
+  'Bank: {name}': 'Bank: {name}',
+  'Fact details': 'Chi tiết',
+  'Extracted': 'Trích lúc',
+  'Recall': 'Recall',
+  'View on graph': 'Xem trên graph',
+  'from chat “{title}”': 'từ chat “{title}”',
+  'from a chat': 'từ một chat',
+  'from a scheduled task': 'từ tác vụ hẹn giờ',
+  'from a kanban card': 'từ thẻ kanban',
+  'typed by hand': 'gõ tay',
+  'A chat': 'Một chat',
+  'A scheduled task': 'Một tác vụ hẹn giờ',
+  '{n}w ago': '{n} tuần trước',
 };

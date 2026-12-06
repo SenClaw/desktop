@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import 'cognitive_screen.dart' show cogSpaceProvider;
 
 // ── Models ────────────────────────────────────────────────────────────────
@@ -170,12 +171,13 @@ class _CogGraphExplorerState extends ConsumerState<CogGraphExplorer> {
                 .toList();
 
         return Padding(
-          padding: const EdgeInsets.all(AppTokens.s12),
+          padding: const EdgeInsets.fromLTRB(
+              AppTokens.s24, AppTokens.s16, AppTokens.s24, AppTokens.s24),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
-                width: 220,
+                width: 252,
                 child: _FilterCard(
                   search: _search,
                   onSearch: (v) => setState(() => _search = v),
@@ -191,20 +193,17 @@ class _CogGraphExplorerState extends ConsumerState<CogGraphExplorer> {
                       ref.invalidate(cogFullGraphProvider(params)),
                 ),
               ),
-              const SizedBox(width: AppTokens.s12),
+              const SizedBox(width: AppTokens.s16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
+                      child: ScCard(
+                        padding: EdgeInsets.zero,
+                        child: ColoredBox(
                           color: c.sidebar,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: c.border, width: 0.5),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: shown.nodes.length < 2
+                          child: shown.nodes.length < 2
                             ? Center(
                                 child: Text(context.tr('No graph data yet'),
                                     style: TextStyle(
@@ -217,6 +216,7 @@ class _CogGraphExplorerState extends ConsumerState<CogGraphExplorer> {
                                     _focusNode?.id == n.id ? null : n),
                                 searchText: _search,
                               ),
+                        ),
                       ),
                     ),
                     Padding(
@@ -245,9 +245,9 @@ class _CogGraphExplorerState extends ConsumerState<CogGraphExplorer> {
                   ],
                 ),
               ),
-              const SizedBox(width: AppTokens.s12),
+              const SizedBox(width: AppTokens.s16),
               SizedBox(
-                width: 280,
+                width: 312,
                 child: _DetailPanel(
                   node: _focusNode,
                   edges: focusEdges,
@@ -271,12 +271,6 @@ class _CogGraphExplorerState extends ConsumerState<CogGraphExplorer> {
     return Subgraph(nodes, edges.toList(), g.truncated);
   }
 }
-
-BoxDecoration _cardDecoration(AppColors c) => BoxDecoration(
-      color: c.surface,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: c.border, width: 0.5),
-    );
 
 // ── Filter card (left) ───────────────────────────────────────────────────
 class _FilterCard extends StatelessWidget {
@@ -307,71 +301,30 @@ class _FilterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     Widget heading(String t) => Padding(
-          padding: const EdgeInsets.only(top: 14, bottom: 4),
-          child: Text(context.tr(t).toUpperCase(),
-              style: TextStyle(
-                  fontSize: 10.5,
-                  letterSpacing: 0.7,
-                  fontWeight: FontWeight.w600,
-                  color: c.textMuted)),
+          padding: const EdgeInsets.only(top: AppTokens.s16, bottom: AppTokens.s4),
+          child: ScSectionLabel(context.tr(t)),
         );
-    Widget toggle(String label, bool v, ValueChanged<bool> on) => Row(
-          children: [
-            Expanded(
-                child: Text(context.tr(label),
-                    style: TextStyle(fontSize: 12, color: c.textPrimary))),
-            SizedBox(
-              height: 24,
-              child: Switch(
-                value: v,
-                onChanged: on,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-            ),
-          ],
-        );
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: _cardDecoration(c),
+    return ScCard(
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: 32,
-              child: TextField(
-                style: TextStyle(fontSize: 12, color: c.textPrimary),
-                decoration: InputDecoration(
-                  hintText: context.tr('Search nodes…'),
-                  hintStyle: TextStyle(fontSize: 12, color: c.textMuted),
-                  prefixIcon: Icon(Icons.search, size: 14, color: c.textMuted),
-                  prefixIconConstraints: const BoxConstraints(minWidth: 30),
-                  isDense: true,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(7),
-                      borderSide: BorderSide(color: c.border)),
-                  enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(7),
-                      borderSide: BorderSide(color: c.border)),
-                ),
-                onChanged: onSearch,
-              ),
+            ScSearchField(
+              width: null,
+              hint: context.tr('Search nodes…'),
+              onChanged: onSearch,
             ),
             heading('Kind'),
             for (final kv in kindCounts.entries)
               InkWell(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(AppTokens.rSm),
                 onTap: () => onKind(kv.key),
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                   decoration: BoxDecoration(
-                    color: kindFilter == kv.key
-                        ? c.accent.withValues(alpha: 0.16)
-                        : null,
-                    borderRadius: BorderRadius.circular(6),
+                    color: kindFilter == kv.key ? c.accentSoft : null,
+                    borderRadius: BorderRadius.circular(AppTokens.rSm),
                   ),
                   child: Row(children: [
                     Container(
@@ -385,29 +338,32 @@ class _FilterCard extends StatelessWidget {
                         child: Text(kv.key,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 13,
                                 color: kindFilter == kv.key
                                     ? c.accent
                                     : c.textPrimary))),
                     Text('${kv.value}',
-                        style: TextStyle(fontSize: 11, color: c.textMuted)),
+                        style: TextStyle(fontSize: 12, color: c.textMuted)),
                   ]),
                 ),
               ),
             heading('Display'),
-            toggle('Connected only', connectedOnly, onConnected),
-            toggle('Chunks', includeChunks, onChunks),
-            const SizedBox(height: 10),
+            ScSwitchRow(
+                label: context.tr('Connected only'),
+                value: connectedOnly,
+                onChanged: onConnected),
+            ScSwitchRow(
+                label: context.tr('Chunks'),
+                value: includeChunks,
+                onChanged: onChunks),
+            const SizedBox(height: AppTokens.s8),
             Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: onRefresh,
-                icon: const Icon(Icons.refresh, size: 14),
-                label: Text(context.tr('Refresh')),
-                style: OutlinedButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    textStyle: const TextStyle(fontSize: 12)),
-              ),
+              child: ScButton(
+                  label: context.tr('Refresh'),
+                  icon: Icons.refresh,
+                  size: ScButtonSize.sm,
+                  onPressed: onRefresh),
             ),
           ],
         ),
@@ -436,46 +392,31 @@ class _DetailPanel extends StatelessWidget {
     final c = context.colors;
     final node = this.node;
     if (node == null) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: _cardDecoration(c),
-        alignment: Alignment.center,
-        child: Text(context.tr('Select a node to see its details'),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: c.textMuted)),
+      return ScCard(
+        child: Center(
+          child: Text(context.tr('Select a node to see its details'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: c.textMuted)),
+        ),
       );
     }
     final nodeMap = {for (final n in allNodes) n.id: n};
-    final kc = _kindColor(node.kind);
     final shownEdges = edges.length > 30 ? edges.sublist(0, 30) : edges;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _cardDecoration(c),
+    return ScCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                  color: kc.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(99)),
-              child: Text(node.kind,
-                  style: TextStyle(
-                      fontSize: 11, color: kc, fontWeight: FontWeight.w500)),
-            ),
+            ScPill.colored(node.kind, _kindColor(node.kind)),
             const Spacer(),
-            OutlinedButton.icon(
+            ScButton(
+              label: context.tr('Open in data view'),
+              size: ScButtonSize.sm,
               onPressed: () => onOpenData(node),
-              icon: const Icon(Icons.open_in_new, size: 13),
-              label: Text(context.tr('Open in data view')),
-              style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  textStyle: const TextStyle(fontSize: 11)),
             ),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppTokens.s12),
           Text(
               node.name.isEmpty
                   ? node.id.substring(0, math.min(16, node.id.length))
@@ -492,15 +433,12 @@ class _DetailPanel extends StatelessWidget {
                       ? '${node.summary.substring(0, 200)}…'
                       : node.summary,
                   style: TextStyle(
-                      fontSize: 12, color: c.textMuted, height: 1.45)),
+                      fontSize: 13, color: c.textMuted, height: 1.45)),
             ),
-          const SizedBox(height: 14),
-          Text(context.trArgs('Links · {n}', {'n': edges.length}),
-              style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: c.textMuted)),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppTokens.s16),
+          ScSectionLabel(
+              context.trArgs('Links · {n}', {'n': edges.length})),
+          const SizedBox(height: AppTokens.s4),
           Expanded(
             child: edges.isEmpty
                 ? Center(
@@ -538,21 +476,11 @@ class _DetailPanel extends StatelessWidget {
     return InkWell(
       onTap: other != null ? () => onNodeTap(other) : null,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 7),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: c.border, width: 0.5))),
+            border: Border(bottom: BorderSide(color: c.border))),
         child: Row(children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            decoration: BoxDecoration(
-                color: c.accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(4)),
-            child: Text(e.predicate,
-                style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 10.5,
-                    color: c.accent)),
-          ),
+          ScPill(e.predicate, mono: true),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -560,28 +488,15 @@ class _DetailPanel extends StatelessWidget {
                     ? other!.name
                     : otherId.substring(0, math.min(12, otherId.length)),
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: c.textPrimary)),
+                style: TextStyle(fontSize: 13, color: c.textPrimary)),
           ),
           const SizedBox(width: 8),
-          SizedBox(
-            width: 36,
-            height: 5,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: s.toDouble(),
-                backgroundColor: c.border,
-                color: c.accent,
-              ),
-            ),
-          ),
+          SizedBox(width: 56, child: ScProgress(value: s.toDouble())),
         ]),
       ),
     );
   }
 }
-
-
 
 // ── Graph canvas — powered by flutter_graph_view ────────────────────────
 class _GraphCanvas extends StatelessWidget {

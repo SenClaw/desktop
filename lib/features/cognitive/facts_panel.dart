@@ -16,6 +16,8 @@ import '../../core/transport/api_client.dart';
 import '../../core/transport/connection.dart';
 import '../../models/project.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
+import '../chat/groups_provider.dart' show groupsProvider;
 import '../projects/projects_provider.dart' show projectNamesProvider;
 
 class MemoryFact {
@@ -169,8 +171,72 @@ String spanLabel(int start, int? end) {
   );
 }
 
+/// Chat titles by jid, for the "from chat …" line of a fact. A provider of its
+/// own so a screen (or a test) can answer without a live socket.
+final factChatTitlesProvider = Provider<Map<String, String>>((ref) => {
+      for (final g in ref.watch(groupsProvider))
+        if (g.name.isNotEmpty) g.jid: g.name,
+    });
+
+/// "just now", "5m ago", "3d ago", "2w ago" — and the date past a month.
+String relativeTime(BuildContext context, int epochSeconds) {
+  final t = DateTime.fromMillisecondsSinceEpoch(epochSeconds * 1000);
+  final d = DateTime.now().difference(t);
+  if (d.inMinutes < 1) return context.tr('just now');
+  if (d.inHours < 1) return context.trArgs('{n}m ago', {'n': d.inMinutes});
+  if (d.inDays < 1) return context.trArgs('{n}h ago', {'n': d.inHours});
+  if (d.inDays < 7) return context.trArgs('{n}d ago', {'n': d.inDays});
+  if (d.inDays < 35) {
+    return context.trArgs('{n}w ago', {'n': d.inDays ~/ 7});
+  }
+  return _isoDay(t);
+}
+
+/// Where a fact came from, in words: the chat's title (never its jid), a
+/// scheduled task, a hand-typed or kanban fact.
+String? factOriginLabel(
+    BuildContext context, MemoryFact f, Map<String, String> titles) {
+  if (f.origin.isNotEmpty) {
+    final title = titles[f.origin];
+    if (title != null) {
+      return context.trArgs('from chat “{title}”', {'title': title});
+    }
+    if (f.origin.startsWith('schedule:')) {
+      return context.tr('from a scheduled task');
+    }
+    return context.tr('from a chat');
+  }
+  if (f.typed) return context.tr('typed by hand');
+  if (f.source == 'kanban') return context.tr('from a kanban card');
+  return null;
+}
+
+String _stamp(int epochSeconds) {
+  final t = DateTime.fromMillisecondsSinceEpoch(epochSeconds * 1000);
+  return '${_two(t.day)}/${_two(t.month)} ${_two(t.hour)}:${_two(t.minute)}';
+}
+
 class FactsPanel extends ConsumerStatefulWidget {
-  const FactsPanel({super.key});
+  const FactsPanel({
+    super.key,
+    this.leading,
+    this.actions = const [],
+    this.primary,
+    this.menuItems = const [],
+    this.onViewGraph,
+  });
+
+  /// Toolbar parts the hosting screen contributes: [leading] before the bank
+  /// selector, [actions] after it, [primary] at the far right, and extra
+  /// [menuItems] (each carries its own action as its value) in the ⋯ menu.
+  final Widget? leading;
+  final List<Widget> actions;
+  final Widget? primary;
+  final List<PopupMenuEntry<VoidCallback>> menuItems;
+
+  /// Shows the "View on graph" button of the detail card when set.
+  final VoidCallback? onViewGraph;
+
   @override
   ConsumerState<FactsPanel> createState() => _FactsPanelState();
 }
@@ -180,7 +246,7 @@ class _FactsPanelState extends ConsumerState<FactsPanel> {
   String _submitted = '';
   bool _history = false;
 
-  /// The fact the detail pane shows (by id), or none.
+  /// The fact the detail pane shows (by id), or the first one.
   String? _selectedId;
   final _search = TextEditingController();
 
@@ -238,12 +304,114 @@ class _FactsPanelState extends ConsumerState<FactsPanel> {
     }
   }
 
+  /// One row: the screen's segmented control, the bank selector, its actions,
+  /// then search, the ⋯ menu and the primary action at the right.
+  Widget _toolbar(BuildContext context, List<FactBank> list, String? bank) {
+    final projectNames = ref.watch(projectNamesProvider);
+    final current = list.where((b) => b.bank == bank).firstOrNull;
+    final searching = _submitted.trim().isNotEmpty;
+    String bankText(FactBank b) =>
+        '${bankLabel(context, b.bank, projectNames)} · ${b.current}'
+        '${b.replaced > 0 ? ' (+${b.replaced})' : ''}';
+    final replacedLabel = current != null && current.replaced > 0
+        ? context.trArgs('Show replaced ({n})', {'n': current.replaced})
+        : context.tr('Show replaced');
+    return Row(
+      children: [
+        ?widget.leading,
+        if (widget.leading != null) const SizedBox(width: AppTokens.s12),
+        PopupMenuButton<String>(
+          key: const Key('facts-bank'),
+          tooltip: '',
+          enabled: list.isNotEmpty,
+          position: PopupMenuPosition.under,
+          onSelected: (v) => setState(() {
+            _bank = v;
+            _submitted = '';
+            _selectedId = null;
+            _search.clear();
+          }),
+          itemBuilder: (_) => [
+            for (final b in list)
+              PopupMenuItem(value: b.bank, child: Text(bankText(b))),
+          ],
+          child: IgnorePointer(
+            child: ScButton(
+              icon: Icons.expand_more,
+              label: current == null
+                  ? context.tr('No agent has facts yet')
+                  : context.trArgs('Bank: {name}', {'name': bankText(current)}),
+              onPressed: () {},
+            ),
+          ),
+        ),
+        for (final a in widget.actions) ...[
+          const SizedBox(width: AppTokens.s8),
+          a,
+        ],
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 240),
+              child: ScSearchField(
+                controller: _search,
+                width: null,
+                hint: context.tr('Search facts…'),
+                onSubmitted: bank == null
+                    ? null
+                    : (v) => setState(() => _submitted = v),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: AppTokens.s8),
+        PopupMenuButton<VoidCallback>(
+          tooltip: context.tr('More'),
+          position: PopupMenuPosition.under,
+          onSelected: (run) => run(),
+          itemBuilder: (_) => [
+            CheckedPopupMenuItem<VoidCallback>(
+              // A keyword search never returns replaced facts.
+              enabled: bank != null && !searching,
+              checked: _history,
+              value: () => setState(() => _history = !_history),
+              child: Tooltip(
+                message: context.tr(
+                  'Also list facts that were replaced. A keyword search never shows them.',
+                ),
+                child: Text(replacedLabel),
+              ),
+            ),
+            if (widget.menuItems.isNotEmpty) const PopupMenuDivider(),
+            ...widget.menuItems,
+            const PopupMenuDivider(),
+            PopupMenuItem<VoidCallback>(
+              value: _reload,
+              child: Text(context.tr('Refresh')),
+            ),
+          ],
+          child: const IgnorePointer(
+            child: ScButton.icon(icon: Icons.more_horiz, onPressed: _noop),
+          ),
+        ),
+        if (widget.primary != null) ...[
+          const SizedBox(width: AppTokens.s8),
+          widget.primary!,
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final banks = ref.watch(factBanksProvider);
     final projectNames = ref.watch(projectNamesProvider);
-    return banks.when(
+    final list = banks.valueOrNull ?? const <FactBank>[];
+    final bank = list.any((b) => b.bank == _bank)
+        ? _bank
+        : (list.isEmpty ? null : list.first.bank);
+    final Widget body = banks.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => _notice(
         context,
@@ -253,131 +421,33 @@ class _FactsPanelState extends ConsumerState<FactsPanel> {
               )
             : context.trArgs('Load failed: {error}', {'error': e}),
       ),
-      data: (list) {
-        final bank = list.any((b) => b.bank == _bank)
-            ? _bank
-            : (list.isEmpty ? null : list.first.bank);
-        final current = list.where((b) => b.bank == bank).firstOrNull;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppTokens.s24, AppTokens.s12, AppTokens.s24, AppTokens.s16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: AppTokens.s12,
-                runSpacing: AppTokens.s8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Container(
-                    height: 34,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppTokens.s12),
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      border: Border.all(color: c.borderStrong),
-                      borderRadius: BorderRadius.circular(AppTokens.rMd),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(context.tr('Bank'),
-                          style: TextStyle(color: c.textMuted, fontSize: 12.5)),
-                      const SizedBox(width: AppTokens.s8),
-                      DropdownButton<String>(
-                        value: bank,
-                        hint: Text(context.tr('No agent has facts yet')),
-                        underline: const SizedBox.shrink(),
-                        isDense: true,
-                        style: TextStyle(color: c.textPrimary, fontSize: 12.5),
-                        items: [
-                          for (final b in list)
-                            DropdownMenuItem(
-                              value: b.bank,
-                              child: Text(
-                                '${bankLabel(context, b.bank, projectNames)} · ${b.current}${b.replaced > 0 ? ' (+${b.replaced})' : ''}',
-                              ),
-                            ),
-                        ],
-                        onChanged: (v) => setState(() {
-                          _bank = v;
-                          _submitted = '';
-                          _selectedId = null;
-                          _search.clear();
-                        }),
-                      ),
-                    ]),
-                  ),
-                  SizedBox(
-                    width: 280,
-                    height: 34,
-                    child: TextField(
-                      controller: _search,
-                      enabled: bank != null,
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        prefixIcon: const Icon(Icons.search, size: 18),
-                        hintText: context.tr('Search facts…'),
-                      ),
-                      onSubmitted: (v) => setState(() => _submitted = v),
-                    ),
-                  ),
-                  Tooltip(
-                    message: context.tr(
-                      'Also list facts that were replaced. A keyword search never shows them.',
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Switch(
-                          value: _history,
-                          // A keyword search never returns replaced facts.
-                          onChanged:
-                              bank == null || _submitted.trim().isNotEmpty
-                              ? null
-                              : (v) => setState(() => _history = v),
-                        ),
-                        Text(
-                          current != null && current.replaced > 0
-                              ? context.trArgs('Show replaced ({n})', {
-                                  'n': current.replaced,
-                                })
-                              : context.tr('Show replaced'),
-                          style: TextStyle(
-                            color: c.textPrimary,
-                            fontSize: 12.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: context.tr('Refresh'),
-                    icon: const Icon(Icons.refresh, size: 18),
-                    onPressed: _reload,
-                  ),
-                ],
+      data: (_) => bank == null
+          ? _empty(
+              context.tr(
+                'Nothing remembered yet. Facts appear here a minute or two after a conversation goes quiet.',
               ),
-              const SizedBox(height: AppTokens.s12),
-              Expanded(
-                child: bank == null
-                    ? _empty(
-                        context.tr(
-                          'Nothing remembered yet. Facts appear here a minute or two after a conversation goes quiet.',
-                        ),
-                      )
-                    : _FactsBody(
-                        bank: bank,
-                        bankName: bankLabel(context, bank, projectNames),
-                        query: (bank: bank, q: _submitted, history: _history),
-                        selectedId: _selectedId,
-                        onSelect: (f) => setState(() => _selectedId = f.id),
-                        onForget: (f) => _forget(bank, f),
-                      ),
-              ),
-            ],
-          ),
-        );
-      },
+            )
+          : _FactsBody(
+              bank: bank,
+              bankName: bankLabel(context, bank, projectNames),
+              query: (bank: bank, q: _submitted, history: _history),
+              selectedId: _selectedId,
+              onSelect: (f) => setState(() => _selectedId = f.id),
+              onForget: (f) => _forget(bank, f),
+              onViewGraph: widget.onViewGraph,
+            ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppTokens.s24, AppTokens.s12, AppTokens.s24, AppTokens.s16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _toolbar(context, list, bank),
+          const SizedBox(height: AppTokens.s16),
+          Expanded(child: body),
+        ],
+      ),
     );
   }
 
@@ -391,13 +461,15 @@ class _FactsPanelState extends ConsumerState<FactsPanel> {
       children: [
         Text(text, style: TextStyle(color: context.colors.textMuted)),
         const SizedBox(height: AppTokens.s8),
-        TextButton(onPressed: _reload, child: Text(context.tr('Refresh'))),
+        ScButton(label: context.tr('Refresh'), onPressed: _reload),
       ],
     ),
   );
 }
 
-/// The facts of one bank as cards, with the selected one's details beside
+void _noop() {}
+
+/// The facts of one bank as rows, with the selected one's details beside
 /// them: where it came from, when, how often it was said.
 class _FactsBody extends ConsumerWidget {
   final String bank;
@@ -406,6 +478,7 @@ class _FactsBody extends ConsumerWidget {
   final String? selectedId;
   final void Function(MemoryFact) onSelect;
   final void Function(MemoryFact) onForget;
+  final VoidCallback? onViewGraph;
   const _FactsBody({
     required this.bank,
     required this.bankName,
@@ -413,12 +486,14 @@ class _FactsBody extends ConsumerWidget {
     required this.selectedId,
     required this.onSelect,
     required this.onForget,
+    required this.onViewGraph,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final facts = ref.watch(factsProvider(query));
+    final titles = ref.watch(factChatTitlesProvider);
     return facts.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
@@ -440,43 +515,37 @@ class _FactsBody extends ConsumerWidget {
             ),
           );
         }
-        final selected = list.where((f) => f.id == selectedId).firstOrNull;
-        final cards = Container(
-          decoration: BoxDecoration(
-            color: c.surface,
-            border: Border.all(color: c.border),
-            borderRadius: BorderRadius.circular(AppTokens.rLg),
-          ),
-          child: ListView.builder(
-            padding: const EdgeInsets.all(AppTokens.s8),
-            itemCount: list.length,
-            itemBuilder: (_, i) => _FactCard(
-              fact: list[i],
-              selected: list[i].id == selectedId,
-              onTap: () => onSelect(list[i]),
-              onForget: () => onForget(list[i]),
-            ),
-          ),
+        final selected =
+            list.where((f) => f.id == selectedId).firstOrNull ?? list.first;
+        final rows = SingleChildScrollView(
+          child: ScTableCard(rows: [
+            for (final f in list)
+              ScTableRow(
+                selected: f.id == selected.id,
+                onTap: () => onSelect(f),
+                cells: [_FactCell(fact: f, titles: titles)],
+              ),
+          ]),
         );
         return LayoutBuilder(builder: (context, cns) {
           final detail = _FactDetail(
             fact: selected,
             bankName: bankName,
-            onForget: selected == null ? null : () => onForget(selected),
+            titles: titles,
+            onForget: () => onForget(selected),
+            onViewGraph: onViewGraph,
           );
           if (cns.maxWidth < 760) {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(child: cards),
-              if (selected != null) ...[
-                const SizedBox(height: AppTokens.s12),
-                detail,
-              ],
+              Expanded(child: rows),
+              const SizedBox(height: AppTokens.s12),
+              detail,
             ]);
           }
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: cards),
+            Expanded(child: rows),
             const SizedBox(width: AppTokens.s16),
-            SizedBox(width: 340, child: detail),
+            SizedBox(width: 340, child: SingleChildScrollView(child: detail)),
           ]);
         });
       },
@@ -484,188 +553,134 @@ class _FactsBody extends ConsumerWidget {
   }
 }
 
-/// Where a fact sits in the list: its kind, the text, and one line of where and
-/// when. Selected, it shows in the detail pane.
-class _FactCard extends StatelessWidget {
+/// A fact in the list: its kind, the text, and one muted line of where and
+/// when ("from chat “…” · 2 hours ago").
+class _FactCell extends StatelessWidget {
   final MemoryFact fact;
-  final bool selected;
-  final VoidCallback onTap;
-  final VoidCallback onForget;
-  const _FactCard({
-    required this.fact,
-    required this.selected,
-    required this.onTap,
-    required this.onForget,
-  });
+  final Map<String, String> titles;
+  const _FactCell({required this.fact, required this.titles});
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final when = factWhen(fact);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppTokens.s4),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTokens.rMd),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(
-              AppTokens.s12, AppTokens.s8, AppTokens.s4, AppTokens.s8),
-          decoration: BoxDecoration(
-            color: selected ? c.accentSoft : Colors.transparent,
-            border: Border.all(
-                color: selected ? c.accent.withValues(alpha: 0.45) : Colors.transparent),
-            borderRadius: BorderRadius.circular(AppTokens.rMd),
-          ),
-          child: Row(
+    final parts = <String>[
+      ?factOriginLabel(context, fact, titles),
+      if (fact.mentionedAt > 0) relativeTime(context, fact.mentionedAt),
+      if (when.dated) when.label,
+      if (fact.proofCount > 1) '×${fact.proofCount}',
+      if (fact.replaced) context.tr('replaced'),
+    ];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Tooltip(
+          message: fact.kind == 'world'
+              ? context.tr('Something about the world or the person.')
+              : context.tr('Something the agent itself did or experienced.'),
+          child: ScPill(fact.kind,
+              tone: fact.kind == 'world' ? ScTone.accent : ScTone.purple),
+        ),
+        const SizedBox(width: AppTokens.s12),
+        Expanded(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: _kindPill(context, fact),
-              ),
-              const SizedBox(width: AppTokens.s12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      fact.text,
-                      style: TextStyle(
-                        color: fact.replaced ? c.textMuted : c.textPrimary,
-                        fontSize: 13.5,
-                        decoration:
-                            fact.replaced ? TextDecoration.lineThrough : null,
-                      ),
-                    ),
-                    const SizedBox(height: AppTokens.s4),
-                    Wrap(
-                      spacing: AppTokens.s6,
-                      runSpacing: AppTokens.s4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          when.dated
-                              ? when.label
-                              : context.trArgs('said {date}', {'date': when.label}),
-                          style: TextStyle(color: c.textMuted, fontSize: 12),
-                        ),
-                        if (fact.proofCount > 1)
-                          Text('×${fact.proofCount}',
-                              style: TextStyle(color: c.textMuted, fontSize: 12)),
-                        ...factChips(context, fact),
-                      ],
-                    ),
-                  ],
+              Text(
+                fact.text,
+                style: TextStyle(
+                  color: fact.replaced ? c.textMuted : c.textPrimary,
+                  fontSize: 13.5,
+                  height: 1.3,
+                  decoration:
+                      fact.replaced ? TextDecoration.lineThrough : null,
                 ),
               ),
-              IconButton(
-                tooltip: context.tr('Forget'),
-                icon: const Icon(Icons.delete_outline, size: 17),
-                color: c.textMuted,
-                visualDensity: VisualDensity.compact,
-                onPressed: onForget,
-              ),
+              if (parts.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(parts.join(' · '),
+                      style: TextStyle(
+                          color: c.textMuted, fontSize: 12, height: 1.3)),
+                ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }
 
-Widget _kindPill(BuildContext context, MemoryFact f) {
-  final color = f.kind == 'world' ? AppTokens.brand : AppTokens.brandAlt;
-  return Tooltip(
-    message: f.kind == 'world'
-        ? context.tr('Something about the world or the person.')
-        : context.tr('Something the agent itself did or experienced.'),
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(AppTokens.rFull),
-      ),
-      child: Text(f.kind,
-          style: TextStyle(
-              color: color, fontSize: 11, fontWeight: FontWeight.w600)),
-    ),
-  );
-}
-
 /// The selected fact in full: bank, chat, when, how often, what wrote it.
 class _FactDetail extends StatelessWidget {
-  final MemoryFact? fact;
+  final MemoryFact fact;
   final String bankName;
-  final VoidCallback? onForget;
+  final Map<String, String> titles;
+  final VoidCallback onForget;
+  final VoidCallback? onViewGraph;
   const _FactDetail({
     required this.fact,
     required this.bankName,
+    required this.titles,
     required this.onForget,
+    required this.onViewGraph,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final f = fact;
-    Widget row(String k, String v) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-              width: 110,
-              child: Text(k, style: TextStyle(color: c.textMuted, fontSize: 12.5)),
-            ),
-            Expanded(
-              child: SelectableText(v,
-                  style: TextStyle(color: c.textPrimary, fontSize: 12.5)),
-            ),
+    final when = factWhen(f);
+    final chat = f.origin.isEmpty
+        ? context.tr('Whole agent')
+        : (titles[f.origin] ??
+            (f.origin.startsWith('schedule:')
+                ? context.tr('A scheduled task')
+                : context.tr('A chat')));
+    return ScCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ScPageHeader(title: context.tr('Fact details'), compact: true),
+          const SizedBox(height: AppTokens.s8),
+          SelectableText(f.text,
+              style: TextStyle(
+                  color: c.textPrimary, fontSize: 13.5, height: 1.4)),
+          const SizedBox(height: AppTokens.s12),
+          ScKeyValue(label: context.tr('Bank'), value: bankName),
+          ScKeyValue(label: context.tr('Source'), value: chat),
+          if (f.mentionedAt > 0)
+            ScKeyValue(
+                label: context.tr('Extracted'),
+                value: _stamp(f.mentionedAt),
+                mono: true),
+          ScKeyValue(
+              label: context.tr('Recall'),
+              value: context.trArgs('{n} times', {'n': f.proofCount})),
+          if (when.dated)
+            ScKeyValue(label: context.tr('When'), value: when.label),
+          if (f.source.isNotEmpty)
+            ScKeyValue(label: context.tr('Written by'), value: f.source),
+          if (f.entities.isNotEmpty)
+            ScKeyValue(label: context.tr('About'), value: f.entities.join(', ')),
+          if (f.replaced)
+            ScKeyValue(label: context.tr('Replaced by'), value: f.supersededBy!),
+          const SizedBox(height: AppTokens.s12),
+          Wrap(spacing: AppTokens.s8, runSpacing: AppTokens.s8, children: [
+            if (onViewGraph != null)
+              ScButton(
+                  label: context.tr('View on graph'),
+                  size: ScButtonSize.sm,
+                  onPressed: onViewGraph),
+            ScButton(
+                label: context.tr('Forget'),
+                size: ScButtonSize.sm,
+                variant: ScButtonVariant.danger,
+                onPressed: onForget),
           ]),
-        );
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
+        ],
       ),
-      child: f == null
-          ? Text(context.tr('Select a fact to see where it came from.'),
-              style: TextStyle(color: c.textMuted, fontSize: 12.5))
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(context.tr('Details'),
-                    style: TextStyle(
-                        color: c.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600)),
-                const SizedBox(height: AppTokens.s8),
-                SelectableText(' ${f.text}'.trimLeft(),
-                    style: TextStyle(color: c.textPrimary, fontSize: 13.5)),
-                const SizedBox(height: AppTokens.s12),
-                row(context.tr('Bank'), bankName),
-                row(context.tr('Chat'),
-                    f.origin.isEmpty ? context.tr('Whole agent') : f.origin),
-                row(
-                    context.tr('When'),
-                    factWhen(f).dated
-                        ? factWhen(f).label
-                        : context.trArgs('said {date}', {'date': factWhen(f).label})),
-                row(context.tr('Said'),
-                    context.trArgs('{n} times', {'n': f.proofCount})),
-                if (f.source.isNotEmpty) row(context.tr('Written by'), f.source),
-                if (f.entities.isNotEmpty)
-                  row(context.tr('About'), f.entities.join(', ')),
-                if (f.replaced) row(context.tr('Replaced by'), f.supersededBy!),
-                const SizedBox(height: AppTokens.s12),
-                OutlinedButton.icon(
-                  onPressed: onForget,
-                  icon: const Icon(Icons.delete_outline, size: 16, color: AppTokens.danger),
-                  label: Text(context.tr('Forget fact'),
-                      style: const TextStyle(color: AppTokens.danger)),
-                ),
-              ],
-            ),
     );
   }
 }

@@ -10,6 +10,7 @@ import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app_markdown.dart';
+import '../../widgets/ui/ui.dart';
 
 /// Upload a file into the wiki (multipart POST /api/wiki/upload, fields
 /// `folder` + `file`).
@@ -318,24 +319,24 @@ class WikiScreen extends ConsumerWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: TextField(
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: context.tr('Search wiki…'),
-                            prefixIcon: const Icon(Icons.search, size: 16),
-                          ),
+                        child: ScSearchField(
+                          width: null,
+                          hint: context.tr('Search wiki…'),
                           onChanged: (v) =>
                               ref.read(wikiQueryProvider.notifier).state = v,
                         ),
                       ),
-                      IconButton(
+                      const SizedBox(width: AppTokens.s8),
+                      ScButton.icon(
                         tooltip: context.tr('Upload file'),
-                        icon: const Icon(Icons.upload_file_outlined, size: 18),
+                        icon: Icons.upload_file_outlined,
                         onPressed: () => _uploadWikiFile(ref),
                       ),
-                      IconButton(
+                      const SizedBox(width: AppTokens.s4),
+                      ScButton.icon(
                         tooltip: context.tr('New page'),
-                        icon: const Icon(Icons.add, size: 18),
+                        icon: Icons.add,
+                        variant: ScButtonVariant.primary,
                         onPressed: () => showDialog(
                             context: context,
                             builder: (_) => const _NewPageDialog()),
@@ -374,11 +375,11 @@ class WikiScreen extends ConsumerWidget {
                               },
                             ),
                       ),
-                      IconButton(
+                      ScButton.icon(
                         tooltip: context.tr('New folder'),
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.create_new_folder_outlined,
-                            size: 16),
+                        size: ScButtonSize.sm,
+                        variant: ScButtonVariant.ghost,
+                        icon: Icons.create_new_folder_outlined,
                         onPressed: () async {
                           final ctrl = TextEditingController();
                           final ok = await showDialog<bool>(
@@ -413,10 +414,11 @@ class WikiScreen extends ConsumerWidget {
                           }
                         },
                       ),
-                      IconButton(
+                      ScButton.icon(
                         tooltip: context.tr('Reload'),
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.refresh, size: 16),
+                        size: ScButtonSize.sm,
+                        variant: ScButtonVariant.ghost,
+                        icon: Icons.refresh,
                         onPressed: () => ref.invalidate(wikiTreeProvider),
                       ),
                     ],
@@ -430,36 +432,16 @@ class WikiScreen extends ConsumerWidget {
                       : Padding(
                           padding: const EdgeInsets.fromLTRB(
                               AppTokens.s12, 0, AppTokens.s12, AppTokens.s8),
-                          child: Wrap(
-                            spacing: AppTokens.s6,
-                            runSpacing: AppTokens.s6,
-                            children: [
-                              for (final tg in list)
-                                GestureDetector(
-                                  onTap: () => ref
-                                      .read(wikiTagProvider.notifier)
-                                      .state = tag == tg ? null : tg,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: tag == tg
-                                          ? c.accent
-                                          : c.surfaceAlt,
-                                      borderRadius:
-                                          BorderRadius.circular(AppTokens.rXl),
-                                      border: Border.all(color: c.border),
-                                    ),
-                                    child: Text('#$tg',
-                                        style: TextStyle(
-                                            color: tag == tg
-                                                ? Colors.white
-                                                : c.textSecondary,
-                                            fontSize: 11)),
-                                  ),
-                                ),
-                            ],
-                          ),
+                          child: ScFilterBar(chips: [
+                            for (final tg in list)
+                              ScFilterChip(
+                                label: '#$tg',
+                                selected: tag == tg,
+                                onTap: () => ref
+                                    .read(wikiTagProvider.notifier)
+                                    .state = tag == tg ? null : tg,
+                              ),
+                          ]),
                         ),
                 ),
                 Expanded(
@@ -725,28 +707,30 @@ class _FileViewState extends ConsumerState<_FileView> {
                                             fontWeight: FontWeight.w700)),
                                   ),
                                   if (_editing) ...[
-                                    TextButton(
+                                    ScButton(
+                                        label: context.tr('Cancel'),
                                         onPressed: _saving
                                             ? null
                                             : () => setState(
-                                                () => _editing = false),
-                                        child: Text(context.tr('Cancel'))),
-                                    FilledButton(
-                                        onPressed: _saving ? null : _save,
-                                        child: Text(context.tr('Save'))),
+                                                () => _editing = false)),
+                                    const SizedBox(width: AppTokens.s8),
+                                    ScButton(
+                                        label: context.tr('Save'),
+                                        variant: ScButtonVariant.primary,
+                                        onPressed: _saving ? null : _save),
                                   ] else ...[
-                                    IconButton(
+                                    ScButton.icon(
                                       tooltip: context.tr('History'),
-                                      icon: const Icon(Icons.history, size: 18),
+                                      icon: Icons.history,
                                       onPressed: () => showDialog(
                                           context: context,
                                           builder: (_) =>
                                               _HistoryDialog(path: widget.path)),
                                     ),
-                                    OutlinedButton.icon(
-                                      icon: const Icon(Icons.edit_outlined,
-                                          size: 16),
-                                      label: Text(context.tr('Edit')),
+                                    const SizedBox(width: AppTokens.s8),
+                                    ScButton(
+                                      icon: Icons.edit_outlined,
+                                      label: context.tr('Edit'),
                                       onPressed: () {
                                         _ctrl.text = text;
                                         setState(() => _editing = true);
@@ -814,12 +798,7 @@ class _FileViewState extends ConsumerState<_FileView> {
                   child: ListView(
                     padding: const EdgeInsets.all(AppTokens.s16),
                     children: [
-                      Text(context.tr('On this page'),
-                          style: TextStyle(
-                              color: c.textMuted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.6)),
+                      ScSectionLabel(context.tr('On this page')),
                       const SizedBox(height: AppTokens.s8),
                       for (final h in headings)
                         Padding(

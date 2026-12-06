@@ -267,7 +267,11 @@ void main() {
       final api = await pumpScreen(tester);
       await tester.tap(find.text('Roadmap'));
       await tester.pumpAndSettle();
-      expect(find.text('Project: Alpha · Workspace: /work/alpha'), findsOneWidget);
+      expect(
+          find.text(
+              'Project: Alpha · Workspace: /work/alpha · Ready is picked up by workers',
+              findRichText: true),
+          findsOneWidget);
       expect(api.calls('GET', '/api/kanban/board').isNotEmpty, isTrue);
     });
   });

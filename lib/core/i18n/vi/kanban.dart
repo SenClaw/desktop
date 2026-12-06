@@ -20,6 +20,9 @@ const Map<String, String> viKanban = {
   'Drag cards between columns · Ready is picked up by workers':
       'Kéo thẻ giữa các cột · Thẻ ở cột Ready sẽ được worker nhận',
   'Workspace: {dir}': 'Thư mục làm việc: {dir}',
+  'Workspace:': 'Thư mục làm việc:',
+  'Ready is picked up by workers': 'Thẻ ở cột Ready sẽ được worker nhận',
+  '{n} workers running': '{n} worker đang chạy',
   'Back to boards': 'Về danh sách bảng',
   'Worker lanes': 'Làn worker',
   'All workers': 'Tất cả worker',

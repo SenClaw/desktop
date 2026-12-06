@@ -14,6 +14,9 @@ import 'kanban_dialogs.dart';
 import 'kanban_providers.dart';
 import 'worktree_panel.dart';
 
+/// The card whose detail dialog is open; its chip gets the accent border.
+final _selectedCardProvider = StateProvider<int?>((ref) => null);
+
 const _priorities = ['low', 'medium', 'high', 'urgent'];
 
 Color _priorityColor(String? p) => switch (p) {
@@ -320,24 +323,30 @@ class _BoardView extends ConsumerWidget {
         ? null
         : ref.watch(projectNamesProvider)[board!.projectId] ?? board.projectId;
 
-    return SectionScaffold(
-      keepTitleInHub: true,
-      title: board?.title ?? context.tr('Board'),
-      subtitle: projectName != null
-          ? (ws.isEmpty
-              ? context.trArgs('Project: {name}', {'name': projectName})
-              : context.trArgs('Project: {name} · Workspace: {dir}',
-                  {'name': projectName, 'dir': ws}))
-          : ws.isEmpty
-              ? context.tr('Drag cards between columns · Ready is picked up by workers')
-              : context.trArgs('Workspace: {dir}', {'dir': ws}),
-      actions: [
-        IconButton(
-          tooltip: context.tr('Back to boards'),
-          icon: const Icon(Icons.arrow_back, size: 18),
-          onPressed: () => ref.read(openBoardProvider.notifier).state = null,
-        ),
-        const SizedBox(width: AppTokens.s8),
+    final runningN =
+        ref.watch(kanbanActivityProvider(boardId)).valueOrNull?.running.length ??
+            0;
+    final mutedStyle = TextStyle(color: c.textMuted, fontSize: 12);
+    final subtitle = Text.rich(
+      TextSpan(style: mutedStyle, children: [
+        if (projectName != null)
+          TextSpan(
+              text: context.trArgs('Project: {name}', {'name': projectName})),
+        if (projectName != null && ws.isNotEmpty) const TextSpan(text: ' · '),
+        if (ws.isNotEmpty) ...[
+          TextSpan(text: '${context.tr('Workspace:')} '),
+          TextSpan(
+              text: ws,
+              style: const TextStyle(fontFamily: AppTokens.fontMono)),
+        ],
+        if (projectName != null || ws.isNotEmpty) const TextSpan(text: ' · '),
+        TextSpan(text: context.tr('Ready is picked up by workers')),
+      ]),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+
+    final actions = <Widget>[
         Row(mainAxisSize: MainAxisSize.min, children: [
           Text(context.tr('Worker lanes'),
               style: TextStyle(color: c.textSecondary, fontSize: 12)),
@@ -364,7 +373,7 @@ class _BoardView extends ConsumerWidget {
                 ref.read(assigneeFilterProvider.notifier).state = v,
           ),
         const SizedBox(width: AppTokens.s8),
-        OutlinedButton.icon(
+        FilledButton.icon(
           onPressed: () => _showAiTaskDialog(context, ref, boardId),
           icon: const Icon(Icons.auto_awesome, size: 16),
           label: Text(context.tr('AI Task')),
@@ -390,8 +399,62 @@ class _BoardView extends ConsumerWidget {
               !drawerOpen,
           icon: const Icon(Icons.bolt, size: 18),
         ),
-      ],
-      body: Row(children: [
+    ];
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.s24, vertical: AppTokens.s12),
+        decoration: BoxDecoration(
+          color: c.bg,
+          border: Border(bottom: BorderSide(color: c.border)),
+        ),
+        child: Row(children: [
+          IconButton(
+            tooltip: context.tr('Back to boards'),
+            icon: const Icon(Icons.arrow_back, size: 18),
+            onPressed: () => ref.read(openBoardProvider.notifier).state = null,
+          ),
+          const SizedBox(width: AppTokens.s8),
+          Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(board?.title ?? context.tr('Board'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: c.textPrimary,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  subtitle,
+                ]),
+          ),
+          if (runningN > 0) ...[
+            const SizedBox(width: AppTokens.s12),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.s12, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTokens.success.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(AppTokens.rFull),
+              ),
+              child: Text(
+                  context.trArgs('{n} workers running', {'n': runningN}),
+                  style: const TextStyle(
+                      color: AppTokens.success,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600)),
+            ),
+          ],
+          const SizedBox(width: AppTokens.s16),
+          ...actions,
+        ]),
+      ),
+      Expanded(
+        child: Row(children: [
         Expanded(
           child: cols.when(
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -404,8 +467,9 @@ class _BoardView extends ConsumerWidget {
           ),
         ),
         if (drawerOpen) _ActivityDrawer(boardId: boardId),
-      ]),
-    );
+        ]),
+      ),
+    ]);
   }
 }
 
@@ -607,23 +671,32 @@ class _ColumnsRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.all(AppTokens.s16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (int i = 0; i < columns.length; i++) ...[
-            if (i > 0) const SizedBox(width: AppTokens.s12),
-            _ColumnView(
-                boardId: boardId,
-                column: columns[i],
-                lanes: lanes,
-                filter: filter),
+    // Equal-width columns that fill the room; below a floor they scroll.
+    return LayoutBuilder(builder: (context, box) {
+      const gap = AppTokens.s12;
+      const pad = AppTokens.s16;
+      final n = columns.isEmpty ? 1 : columns.length;
+      final fit = (box.maxWidth - 2 * pad - gap * (n - 1)) / n;
+      final width = fit < 260 ? 260.0 : fit;
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.all(pad),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (int i = 0; i < columns.length; i++) ...[
+              if (i > 0) const SizedBox(width: gap),
+              _ColumnView(
+                  boardId: boardId,
+                  column: columns[i],
+                  width: width,
+                  lanes: lanes,
+                  filter: filter),
+            ],
           ],
-        ],
-      ),
-    );
+        ),
+      );
+    });
   }
 }
 
@@ -631,10 +704,12 @@ class _ColumnView extends ConsumerWidget {
   const _ColumnView(
       {required this.boardId,
       required this.column,
+      required this.width,
       required this.lanes,
       required this.filter});
   final int boardId;
   final KanbanColumn column;
+  final double width;
   final bool lanes;
   final String? filter;
 
@@ -668,10 +743,10 @@ class _ColumnView extends ConsumerWidget {
       builder: (context, candidates, _) {
         final highlight = candidates.isNotEmpty;
         return Container(
-          width: 290,
+          width: width,
           constraints: const BoxConstraints(minHeight: 200),
           decoration: BoxDecoration(
-            color: c.surfaceAlt.withValues(alpha: 0.5),
+            color: c.surface,
             borderRadius: BorderRadius.circular(AppTokens.rXl),
             border: Border.all(
                 color: highlight ? c.accent : c.border,
@@ -700,21 +775,12 @@ class _ColumnView extends ConsumerWidget {
                         style: TextStyle(
                             color: c.textPrimary, fontWeight: FontWeight.w700)),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppTokens.s8, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: over
-                          ? AppTokens.danger
-                          : c.surfaceAlt,
-                      borderRadius: BorderRadius.circular(AppTokens.rFull),
-                    ),
-                    child: Text(
-                      '${cards.length}${column.wipLimit != null ? '/${column.wipLimit}' : ''}',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: over ? Colors.white : c.textSecondary),
-                    ),
+                  Text(
+                    '${cards.length}${column.wipLimit != null ? '/${column.wipLimit}' : ''}',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: over ? FontWeight.w700 : FontWeight.w400,
+                        color: over ? AppTokens.danger : c.textMuted),
                   ),
                   PopupMenuButton<String>(
                     tooltip: context.tr('Column'),
@@ -803,7 +869,8 @@ class _CardChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final chip = _CardChipBody(card: card);
+    final selected = ref.watch(_selectedCardProvider) == card.id;
+    final chip = _CardChipBody(card: card, selected: selected);
     return Padding(
       padding: const EdgeInsets.symmetric(
           horizontal: AppTokens.s4, vertical: AppTokens.s4),
@@ -816,10 +883,16 @@ class _CardChip extends ConsumerWidget {
         childWhenDragging: Opacity(opacity: 0.35, child: chip),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppTokens.rLg),
-          onTap: () => showDialog(
-            context: context,
-            builder: (_) => _CardDetailDialog(boardId: boardId, cardId: card.id),
-          ),
+          onTap: () async {
+            final sel = ref.read(_selectedCardProvider.notifier);
+            sel.state = card.id;
+            await showDialog(
+              context: context,
+              builder: (_) =>
+                  _CardDetailDialog(boardId: boardId, cardId: card.id),
+            );
+            if (sel.state == card.id) sel.state = null;
+          },
           child: chip,
         ),
       ),
@@ -828,25 +901,29 @@ class _CardChip extends ConsumerWidget {
 }
 
 class _CardChipBody extends StatelessWidget {
-  const _CardChipBody({required this.card});
+  const _CardChipBody({required this.card, this.selected = false});
   final KanbanCard card;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final blocked = card.openDeps > 0 && !card.done;
     return Container(
-      padding: const EdgeInsets.all(AppTokens.s8),
+      padding: const EdgeInsets.all(AppTokens.s12),
       decoration: BoxDecoration(
-        color: c.surface,
+        color: c.surfaceAlt,
         borderRadius: BorderRadius.circular(AppTokens.rLg),
-        border: Border(
-          left: BorderSide(
-              color: blocked ? AppTokens.danger : Colors.transparent, width: 3),
-          top: BorderSide(color: c.border),
-          right: BorderSide(color: c.border),
-          bottom: BorderSide(color: c.border),
-        ),
+        border: selected
+            ? Border.all(color: c.accent, width: 1.5)
+            : Border(
+                left: BorderSide(
+                    color: blocked ? AppTokens.danger : Colors.transparent,
+                    width: 3),
+                top: BorderSide(color: c.border),
+                right: BorderSide(color: c.border),
+                bottom: BorderSide(color: c.border),
+              ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -878,6 +955,7 @@ class _CardChipBody extends StatelessWidget {
                   style: TextStyle(
                     color: card.done ? c.textMuted : c.textPrimary,
                     fontSize: 13,
+                    fontWeight: FontWeight.w500,
                     decoration: card.done ? TextDecoration.lineThrough : null,
                   )),
             ),

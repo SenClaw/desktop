@@ -31,6 +31,15 @@ Future<void> _checked(WidgetTester tester) async {
 bool _enabled(WidgetTester tester, Finder f) =>
     tester.widget<FilledButton>(f).onPressed != null;
 
+/// The archive and delete rows sit in a collapsed expander on the Overview.
+Future<void> openDangerZone(WidgetTester tester) async {
+  final title = find.text('Archive or delete project');
+  await tester.scrollUntilVisible(title, 200,
+      scrollable: find.byType(Scrollable).first);
+  await tester.tap(title);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('list', () {
     testWidgets('shows active projects; archived ones only on request',
@@ -280,6 +289,7 @@ void main() {
     testWidgets('archiving and restoring send archived true and false',
         (tester) async {
       final h = await pumpProjects(tester, open: 'prj_aaaa0001');
+      await openDangerZone(tester);
       await tester.scrollUntilVisible(find.text('Archive project'), 200,
           scrollable: find.byType(Scrollable).first);
       await tester.tap(find.text('Archive project'));
@@ -298,6 +308,7 @@ void main() {
 
   group('delete for good', () {
     Future<void> openPurge(WidgetTester tester) async {
+      await openDangerZone(tester);
       await tester.scrollUntilVisible(find.text('Delete permanently…'), 200,
           scrollable: find.byType(Scrollable).first);
       await tester.ensureVisible(find.text('Delete permanently…'));

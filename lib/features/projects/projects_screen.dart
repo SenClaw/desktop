@@ -305,30 +305,23 @@ class ProjectDetailView extends ConsumerWidget {
 
     void back() => ref.read(openProjectProvider.notifier).state = null;
 
-    return SectionScaffold(
-      keepTitleInHub: true,
-      title: p?.name ?? context.tr('Project'),
-      subtitle: p?.root,
-      actions: [
-        IconButton(
-          tooltip: context.tr('Back to projects'),
-          icon: const Icon(Icons.arrow_back, size: 18),
-          onPressed: back,
-        ),
-        IconButton(
-          tooltip: context.tr('Refresh'),
-          icon: const Icon(Icons.refresh, size: 18),
-          onPressed: () {
-            ref.invalidate(projectProvider(projectId));
-            ref.invalidate(projectsProvider);
-            ref.invalidate(projectContextProvider(projectId));
-            ref.invalidate(projectChatsProvider(projectId));
-            ref.invalidate(projectBoardsProvider(projectId));
-            ref.invalidate(projectFactsProvider);
-          },
-        ),
-      ],
-      body: project.when(
+    void refresh() {
+      ref.invalidate(projectProvider(projectId));
+      ref.invalidate(projectsProvider);
+      ref.invalidate(projectContextProvider(projectId));
+      ref.invalidate(projectChatsProvider(projectId));
+      ref.invalidate(projectBoardsProvider(projectId));
+      ref.invalidate(projectFactsProvider);
+    }
+
+    // The page draws its own header (the project's name is the title, so it
+    // stays visible inside the hub tab, as `keepTitleInHub` did).
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ProjectHeader(project: p, onBack: back, onRefresh: refresh),
+        Expanded(
+          child:project.when(
         // Keeps the tabs (and what is typed in them) while a reload runs.
         skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -351,6 +344,136 @@ class ProjectDetailView extends ConsumerWidget {
           ),
         ),
         data: (p) => _DetailBody(project: p),
+      ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProjectHeader extends ConsumerWidget {
+  const _ProjectHeader({
+    required this.project,
+    required this.onBack,
+    required this.onRefresh,
+  });
+  final Project? project;
+  final VoidCallback onBack;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final p = project;
+    final tint = p != null && p.archived ? c.textMuted : c.accent;
+    final name = p?.name ?? context.tr('Project');
+    final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTokens.s24,
+        vertical: AppTokens.s12,
+      ),
+      decoration: BoxDecoration(
+        color: c.bg,
+        border: Border(bottom: BorderSide(color: c.border)),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: context.tr('Back to projects'),
+            icon: const Icon(Icons.arrow_back, size: 18),
+            onPressed: onBack,
+          ),
+          const SizedBox(width: AppTokens.s8),
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: tint.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(AppTokens.rMd),
+            ),
+            child: Text(
+              initial,
+              style: TextStyle(
+                color: tint,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppTokens.s12),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: c.textPrimary,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (p != null && p.isGit) ...[
+                      const SizedBox(width: AppTokens.s8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.surfaceAlt,
+                          borderRadius: BorderRadius.circular(AppTokens.rSm),
+                        ),
+                        child: Text(
+                          'git',
+                          style: TextStyle(
+                            color: c.textSecondary,
+                            fontSize: 11,
+                            fontFamily: AppTokens.fontMono,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                if (p != null)
+                  Text(
+                    p.root,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: c.textMuted,
+                      fontSize: 12,
+                      fontFamily: AppTokens.fontMono,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppTokens.s16),
+          IconButton(
+            tooltip: context.tr('Refresh'),
+            icon: const Icon(Icons.refresh, size: 18),
+            onPressed: onRefresh,
+          ),
+          const SizedBox(width: AppTokens.s4),
+          FilledButton.icon(
+            onPressed: p == null || p.archived
+                ? null
+                : () => startSessionInProject(context, ref, p),
+            icon: const Icon(Icons.add, size: 16),
+            label: Text(context.tr('Session in project')),
+          ),
+        ],
       ),
     );
   }
@@ -412,7 +535,19 @@ class _DetailBodyState extends State<_DetailBody>
             Tab(text: context.tr('Context')),
             Tab(text: context.tr('Project facts')),
             Tab(text: context.tr('Boards')),
-            Tab(text: context.tr('Sessions')),
+            Tab(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(context.tr('Sessions')),
+                  const SizedBox(width: AppTokens.s4),
+                  Text(
+                    '· ${p.chatCount}',
+                    style: TextStyle(color: c.textMuted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
         Divider(height: 1, color: c.border),
@@ -422,7 +557,10 @@ class _DetailBodyState extends State<_DetailBody>
             // Dragging the page would fight the text editors inside.
             physics: const NeverScrollableScrollPhysics(),
             children: [
-              ProjectOverviewTab(project: p),
+              ProjectOverviewTab(
+                project: p,
+                onOpenTab: (i) => _tabs.animateTo(i),
+              ),
               ProjectContextTab(project: p),
               ProjectFactsTab(project: p),
               ProjectBoardsTab(project: p),

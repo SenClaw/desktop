@@ -207,9 +207,19 @@ void main() {
           (tester) async {
         await _pump(tester, (_) => const Scaffold(body: ProjectsScreen()),
             lang: lang, size: const Size(900, 650), open: 'prj_aaaa0001');
+        // Archive and delete sit in a collapsed expander at the foot of the
+        // Overview's vertical list (the header's tab bar scrolls sideways).
+        final list = find.descendant(
+            of: find.byType(ListView).last, matching: find.byType(Scrollable));
+        final danger = find.text(
+            t('Archive or delete project', 'Lưu trữ hoặc xoá dự án'));
+        await tester.scrollUntilVisible(danger, 300, scrollable: list.first);
+        await tester.pumpAndSettle();
+        await tester.tap(danger);
+        await tester.pumpAndSettle();
         await tester.scrollUntilVisible(
             find.text(t('Delete permanently…', 'Xoá vĩnh viễn…')), 300,
-            scrollable: find.byType(Scrollable).first);
+            scrollable: list.first);
         expect(tester.takeException(), isNull);
       });
 

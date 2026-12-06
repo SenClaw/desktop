@@ -221,4 +221,14 @@ const Map<String, String> viProjects = {
 
   // ── Session list ────────────────────────────────────────────────────────
   'Agents': 'Agent',
+
+  // ── Project page: header and Overview layout ────────────────────────────
+  'Session in project': 'Phiên trong dự án',
+  'New session': 'Phiên mới',
+  'Recent sessions': 'Phiên gần đây',
+  'About': 'Giới thiệu',
+  'Archive or delete project': 'Lưu trữ hoặc xoá dự án',
+  'Every session of this project starts with its context. Open the Context tab to read or edit it.':
+      'Mọi phiên của dự án này đều bắt đầu với context của nó. Mở tab Context để xem hoặc sửa.',
+  'Open Context': 'Mở Context',
 };

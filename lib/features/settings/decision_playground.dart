@@ -15,6 +15,7 @@ import 'decision_models.dart';
 import 'decision_presets.dart';
 import 'decision_run_settings.dart' show decisionSettingsProvider;
 import 'decision_widgets.dart';
+import '../../widgets/ui/ui.dart';
 
 class DecisionPlayground extends ConsumerStatefulWidget {
   const DecisionPlayground({
@@ -281,13 +282,7 @@ class _DecisionPlaygroundState extends ConsumerState<DecisionPlayground> {
             ]);
           }),
           const SizedBox(height: AppTokens.s12),
-          FilledButton.icon(
-            onPressed: canAsk ? _ask : null,
-            icon: _asking
-                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.bolt, size: 16),
-            label: Text(context.tr('Ask')),
-          ),
+          ScButton(label: context.tr('Ask'), icon: _asking ? null : Icons.bolt, onPressed: canAsk ? _ask : null, variant: ScButtonVariant.primary),
           if (_error != null) ...[
             const SizedBox(height: AppTokens.s12),
             decisionNotice(context, _error!, tone: AppTokens.danger),
@@ -299,7 +294,7 @@ class _DecisionPlaygroundState extends ConsumerState<DecisionPlayground> {
               runSpacing: AppTokens.s4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                DecisionChip(_result!.model, color: _result!.online ? AppTokens.brandAlt : AppTokens.success),
+                ScPill.colored(_result!.model, _result!.online ? AppTokens.brandAlt : AppTokens.success),
                 Text(_result!.engine, style: TextStyle(color: c.textMuted, fontSize: 12)),
                 Text(context.trArgs('routing: {reason}', {'reason': _result!.reason}),
                     style: TextStyle(color: c.textMuted, fontSize: 12)),
@@ -443,7 +438,7 @@ class DecisionAnswerCard extends StatelessWidget {
                   style: TextStyle(fontFamily: 'monospace', fontSize: 12.5, color: c.textPrimary, fontWeight: FontWeight.w600)),
             ),
             const SizedBox(width: AppTokens.s8),
-            if (a.known) DecisionChip(a.type),
+            if (a.known) ScPill(a.type),
           ]),
           const SizedBox(height: AppTokens.s8),
           ...body,

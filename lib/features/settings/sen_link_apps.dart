@@ -6,6 +6,7 @@ import '../../core/transport/api_client.dart' show ApiException;
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
 import 'cowork_common.dart';
+import '../../widgets/ui/ui.dart';
 
 const kSyncDirections = ['off', 'send', 'receive', 'both'];
 
@@ -180,8 +181,8 @@ class _SenLinkAppsPanelState extends ConsumerState<SenLinkAppsPanel> {
           for (final h in holding) Text(h, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
         ]),
         actions: [
-          TextButton(key: const Key('sl-a-secrets-cancel'), onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('Cancel'))),
-          FilledButton(key: const Key('sl-a-secrets-allow'), onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('Allow'))),
+          ScButton(key: const Key('sl-a-secrets-cancel'), label: ctx.tr('Cancel'), onPressed: () => Navigator.pop(ctx, false), variant: ScButtonVariant.ghost),
+          ScButton(key: const Key('sl-a-secrets-allow'), label: ctx.tr('Allow'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
         ],
       ),
     );
@@ -200,8 +201,8 @@ class _SenLinkAppsPanelState extends ConsumerState<SenLinkAppsPanel> {
         title: Text(ctx.tr('Apply this change?')),
         content: Text(_reason('${held['reason']}')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('Cancel'))),
-          FilledButton(key: const Key('sl-a-approve-yes'), onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('Approve'))),
+          ScButton(label: ctx.tr('Cancel'), onPressed: () => Navigator.pop(ctx, false), variant: ScButtonVariant.ghost),
+          ScButton(key: const Key('sl-a-approve-yes'), label: ctx.tr('Approve'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
         ],
       ),
     );
@@ -380,39 +381,20 @@ class _SenLinkAppsPanelState extends ConsumerState<SenLinkAppsPanel> {
         ]),
         const SizedBox(height: AppTokens.s8),
         Wrap(spacing: AppTokens.s8, runSpacing: AppTokens.s6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          FilledButton.icon(
-            key: ValueKey('sl-a-save-$app'),
-            onPressed: dirty && !working ? () => _save(app) : null,
-            icon: const Icon(Icons.save, size: 16),
-            label: Text(context.tr('Save')),
-          ),
-          OutlinedButton(
-            key: ValueKey('sl-a-revert-$app'),
-            onPressed: dirty && !working
+          ScButton(key: ValueKey('sl-a-save-$app'), label: context.tr('Save'), icon: Icons.save, onPressed: dirty && !working ? () => _save(app) : null, variant: ScButtonVariant.primary),
+          ScButton(key: ValueKey('sl-a-revert-$app'), label: context.tr('Revert'), onPressed: dirty && !working
                 ? () => setState(() {
                       _drafts[app] = saved;
                       _confirmed.remove(app);
                     })
-                : null,
-            child: Text(context.tr('Revert')),
+                : null),
+          Tooltip(
+            message: hint ?? '',
+            child: ScButton(key: ValueKey('sl-a-preview-$app'), label: context.tr('Preview'), icon: Icons.visibility_outlined, onPressed: canSync ? () => _run(app, 'preview') : null),
           ),
           Tooltip(
             message: hint ?? '',
-            child: OutlinedButton.icon(
-              key: ValueKey('sl-a-preview-$app'),
-              onPressed: canSync ? () => _run(app, 'preview') : null,
-              icon: const Icon(Icons.visibility_outlined, size: 16),
-              label: Text(context.tr('Preview')),
-            ),
-          ),
-          Tooltip(
-            message: hint ?? '',
-            child: OutlinedButton.icon(
-              key: ValueKey('sl-a-run-$app'),
-              onPressed: canSync ? () => _run(app, 'run') : null,
-              icon: const Icon(Icons.sync, size: 16),
-              label: Text(context.tr('Sync now')),
-            ),
+            child: ScButton(key: ValueKey('sl-a-run-$app'), label: context.tr('Sync now'), icon: Icons.sync, onPressed: canSync ? () => _run(app, 'run') : null),
           ),
           if (last != null && last['at'] is num) _muted(context.trArgs('Last synced {when}', {'when': _when(last['at'] as num)})),
         ]),
@@ -440,13 +422,11 @@ class _SenLinkAppsPanelState extends ConsumerState<SenLinkAppsPanel> {
             if (local.isNotEmpty) _muted('${context.tr('Stays on this machine')}: ${local.join(', ')}'),
           ]),
         ),
-        SegmentedButton<String>(
+        ScSegmented<String>(
           key: ValueKey('sl-a-dir-$app-$id'),
-          showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: [for (final d in kSyncDirections) ButtonSegment(value: d, label: Text(_direction(d), style: const TextStyle(fontSize: 12)))],
-          selected: {draft.direction(id)},
-          onSelectionChanged: (s) => setState(() => _drafts[app] = _cur(app, draft).withDirection(id, s.first)),
+          segments: [for (final d in kSyncDirections) ScSegment(d, _direction(d))],
+          value: draft.direction(id),
+          onChanged: (v) => setState(() => _drafts[app] = _cur(app, draft).withDirection(id, v)),
         ),
       ]),
     );
@@ -470,11 +450,7 @@ class _SenLinkAppsPanelState extends ConsumerState<SenLinkAppsPanel> {
                   style: TextStyle(color: c.textPrimary, fontSize: 13),
                 ),
               ),
-              TextButton(
-                key: ValueKey('sl-a-approve-${h['collection']}-${h['id']}'),
-                onPressed: widget.canSend && !_busy.containsKey(app) ? () => _approve(app, h) : null,
-                child: Text(context.tr('Approve')),
-              ),
+              ScButton(key: ValueKey('sl-a-approve-${h['collection']}-${h['id']}'), label: context.tr('Approve'), onPressed: widget.canSend && !_busy.containsKey(app) ? () => _approve(app, h) : null, variant: ScButtonVariant.ghost),
             ]),
           ),
       ]),

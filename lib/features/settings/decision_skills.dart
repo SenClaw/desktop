@@ -12,6 +12,7 @@ import '../../core/transport/api_client.dart' show ApiException;
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
 import 'decision_widgets.dart';
+import '../../widgets/ui/ui.dart';
 
 int _int(Object? v) => v is num ? v.toInt() : 0;
 double? _num(Object? v) => v is num ? v.toDouble() : null;
@@ -48,10 +49,7 @@ class RouteChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (name == null) return Text('—', style: TextStyle(color: context.colors.textMuted));
-    return DecisionChip(
-      '${force ? context.tr('load') : context.tr('hint')} · $name',
-      color: force ? AppTokens.success : null,
-    );
+    return ScPill('${force ? context.tr('load') : context.tr('hint')} · $name', tone: force ? ScTone.ok : ScTone.neutral);
   }
 }
 
@@ -120,7 +118,7 @@ class _DecisionSkillsCardState extends ConsumerState<DecisionSkillsCard> {
     final c = context.colors;
     final fallback = _str(r['fallback']);
     if (fallback != null) {
-      return Tooltip(message: fallback, child: DecisionChip(context.tr('no answer'), color: AppTokens.warning));
+      return Tooltip(message: fallback, child: ScPill.colored(context.tr('no answer'), AppTokens.warning));
     }
     final p = _num(r['engineP']);
     return Text('${_str(r['enginePick']) ?? 'none'}${p != null ? ' ${decisionNum(context, p)}' : ''}',
@@ -178,11 +176,7 @@ class _DecisionSkillsCardState extends ConsumerState<DecisionSkillsCard> {
       context,
       title: context.tr('Skill before the turn (pre-skill)'),
       icon: Icons.track_changes,
-      trailing: FilledButton.icon(
-        onPressed: mode != view.mode && !_saving ? _save : null,
-        icon: const Icon(Icons.save_outlined, size: 16),
-        label: Text(context.tr('Save')),
-      ),
+      trailing: ScButton(label: context.tr('Save'), icon: Icons.save_outlined, onPressed: mode != view.mode && !_saving ? _save : null, variant: ScButtonVariant.primary),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
           context.trArgs(
@@ -191,15 +185,14 @@ class _DecisionSkillsCardState extends ConsumerState<DecisionSkillsCard> {
           style: small,
         ),
         const SizedBox(height: AppTokens.s12),
-        SegmentedButton<String>(
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+        ScSegmented<String>(
           segments: [
-            ButtonSegment(value: 'off', label: Text(context.tr('Off'))),
-            ButtonSegment(value: 'shadow', label: Text(context.tr('Shadow'))),
-            ButtonSegment(value: 'on', label: Text(context.tr('On'))),
+            ScSegment('off', context.tr('Off')),
+            ScSegment('shadow', context.tr('Shadow')),
+            ScSegment('on', context.tr('On')),
           ],
-          selected: {mode},
-          onSelectionChanged: (v) => setState(() => _mode = v.first),
+          value: mode,
+          onChanged: (v) => setState(() => _mode = v),
         ),
         const SizedBox(height: AppTokens.s6),
         Text(_modeHelp(context, mode, view.timeoutMs), style: small),
@@ -236,7 +229,7 @@ class _DecisionSkillsCardState extends ConsumerState<DecisionSkillsCard> {
             ),
           ),
           const SizedBox(width: AppTokens.s8),
-          OutlinedButton(onPressed: _checking ? null : _check, child: Text(context.tr('Pick a skill'))),
+          ScButton(label: context.tr('Pick a skill'), onPressed: _checking ? null : _check),
         ]),
         if (_checking) const Padding(padding: EdgeInsets.only(top: AppTokens.s8), child: LinearProgressIndicator()),
         if (_error != null) ...[
@@ -266,8 +259,7 @@ class _DecisionSkillsCardState extends ConsumerState<DecisionSkillsCard> {
           Wrap(spacing: AppTokens.s6, runSpacing: 4, children: [
             for (final cand in (report['candidates'] as List? ?? const []))
               if (cand is Map)
-                DecisionChip('${cand['name']} ${cand['score']}',
-                    color: cand['phraseHit'] == true ? AppTokens.brand : null),
+                ScPill('${cand['name']} ${cand['score']}', tone: cand['phraseHit'] == true ? ScTone.accent : ScTone.neutral),
           ]),
         ],
       ]),

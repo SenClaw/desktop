@@ -7,6 +7,7 @@ import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
 import 'settings_layout.dart';
 import 'settings_screen.dart' show SettingsBody;
+import '../../widgets/ui/ui.dart';
 
 // `/api/lsp/status` shapes. Records, not classes — these are read-only
 // snapshots with no behavior of their own, so a parse function beats four
@@ -264,30 +265,14 @@ class _LspSectionState extends ConsumerState<LspSection> {
           _card(
             c,
             title: context.tr('Per-language overrides'),
-            trailing: TextButton.icon(
-              onPressed: _addRow,
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(context.tr('Add')),
-            ),
+            trailing: ScButton(label: context.tr('Add'), icon: Icons.add, onPressed: _addRow, variant: ScButtonVariant.ghost),
             child: _overridesCard(c),
           ),
           Row(
             children: [
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: _saving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text(context.tr('Save')),
-              ),
+              ScButton(label: context.tr('Save'), onPressed: _saving ? null : _save, variant: ScButtonVariant.primary),
               const SizedBox(width: AppTokens.s12),
-              OutlinedButton.icon(
-                onPressed: _loading ? null : _load,
-                icon: const Icon(Icons.refresh, size: 16),
-                label: Text(context.tr('Refresh')),
-              ),
+              ScButton(label: context.tr('Refresh'), icon: Icons.refresh, onPressed: _loading ? null : _load),
             ],
           ),
         ],
@@ -457,11 +442,7 @@ class _LspSectionState extends ConsumerState<LspSection> {
                     InputDecoration(isDense: true, hintText: context.tr('args (space-separated)')),
               ),
             ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline, size: 16, color: AppTokens.danger),
-              onPressed: () => _removeRow(row.key),
-              tooltip: context.tr('Remove'),
-            ),
+            ScButton.icon(icon: Icons.delete_outline, onPressed: () => _removeRow(row.key), tooltip: context.tr('Remove'), size: ScButtonSize.sm, variant: ScButtonVariant.danger),
           ],
         ),
       );

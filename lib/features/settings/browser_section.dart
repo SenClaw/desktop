@@ -27,6 +27,7 @@ import 'decision_models.dart' show LayaModel, LayaModelList;
 import 'decision_section.dart' show decisionModelsProvider;
 import 'decision_widgets.dart';
 import 'settings_screen.dart' show SettingsBody;
+import '../../widgets/ui/ui.dart';
 
 class BrowserSection extends ConsumerWidget {
   const BrowserSection({super.key});
@@ -96,11 +97,7 @@ class _EngineStatusCard extends ConsumerWidget {
             decisionNotice(context, context.tr('The Browser runtime is not installed.'),
                 tone: AppTokens.warning),
             const SizedBox(height: AppTokens.s8),
-            OutlinedButton.icon(
-              onPressed: () => openRuntimeSettings(context, ref),
-              icon: const Icon(Icons.settings_outlined, size: 16),
-              label: Text(context.tr('Open Runtime settings')),
-            ),
+            ScButton(label: context.tr('Open Runtime settings'), icon: Icons.settings_outlined, onPressed: () => openRuntimeSettings(context, ref)),
           ],
           if (view.engine == 'v2' && (view.decisionModel?.missing ?? false)) ...[
             const SizedBox(height: AppTokens.s12),
@@ -203,33 +200,17 @@ class _DecisionModelNoticeState extends ConsumerState<_DecisionModelNotice> {
 
     Widget? action;
     if (runtimeMissing) {
-      action = OutlinedButton.icon(
-        onPressed: () => openRuntimeSettings(context, ref),
-        icon: const Icon(Icons.settings_outlined, size: 16),
-        label: Text(context.tr('Open Runtime settings')),
-      );
+      action = ScButton(label: context.tr('Open Runtime settings'), icon: Icons.settings_outlined, onPressed: () => openRuntimeSettings(context, ref));
     } else if (m?.catalog ?? false) {
       action = running
-          ? OutlinedButton.icon(
-              onPressed: _busy ? null : () => _act('cancel'),
-              icon: const Icon(Icons.close, size: 16),
-              label: Text(context.tr('Cancel')),
-            )
-          : FilledButton.icon(
-              onPressed: _busy ? null : () => _act('download'),
-              icon: const Icon(Icons.download, size: 16),
-              label: Text(job?.status == 'error'
+          ? ScButton(label: context.tr('Cancel'), icon: Icons.close, onPressed: _busy ? null : () => _act('cancel'))
+          : ScButton(label: job?.status == 'error'
                   ? context.tr('Retry')
                   : size == null
                       ? context.tr('Download')
-                      : context.trArgs('Download ({size})', {'size': size})),
-            );
+                      : context.trArgs('Download ({size})', {'size': size}), icon: Icons.download, onPressed: _busy ? null : () => _act('download'), variant: ScButtonVariant.primary);
     } else if (async.hasValue || async.hasError) {
-      action = OutlinedButton.icon(
-        onPressed: () => openDecisionSettings(context, ref),
-        icon: const Icon(Icons.alt_route, size: 16),
-        label: Text(context.tr('Open Decision settings')),
-      );
+      action = ScButton(label: context.tr('Open Decision settings'), icon: Icons.alt_route, onPressed: () => openDecisionSettings(context, ref));
     }
 
     return Column(
@@ -314,8 +295,8 @@ class BrowserApprovalsCardState extends ConsumerState<BrowserApprovalsCard> {
           title: Text(ctx.tr('Approve')),
           content: Text(ctx.tr('SenClaw will do this in the browser now.')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('Cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('Approve'))),
+            ScButton(label: ctx.tr('Cancel'), onPressed: () => Navigator.pop(ctx, false), variant: ScButtonVariant.ghost),
+            ScButton(label: ctx.tr('Approve'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
           ],
         ),
       );
@@ -360,7 +341,7 @@ class BrowserApprovalsCardState extends ConsumerState<BrowserApprovalsCard> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(spacing: AppTokens.s8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(a.action, style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.w700, fontSize: 13)),
-          DecisionChip(_operationLabel(context, a.operation)),
+          ScPill(_operationLabel(context, a.operation)),
         ]),
         const SizedBox(height: AppTokens.s4),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -384,15 +365,9 @@ class BrowserApprovalsCardState extends ConsumerState<BrowserApprovalsCard> {
         ]),
         const SizedBox(height: AppTokens.s8),
         Row(children: [
-          FilledButton(
-            onPressed: busy ? null : () => _decide(a, approve: true),
-            child: Text(context.tr('Approve')),
-          ),
+          ScButton(label: context.tr('Approve'), onPressed: busy ? null : () => _decide(a, approve: true), variant: ScButtonVariant.primary),
           const SizedBox(width: AppTokens.s8),
-          OutlinedButton(
-            onPressed: busy ? null : () => _decide(a, approve: false),
-            child: Text(context.tr('Decline')),
-          ),
+          ScButton(label: context.tr('Decline'), onPressed: busy ? null : () => _decide(a, approve: false)),
           if (busy) ...[
             const SizedBox(width: AppTokens.s12),
             const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -844,13 +819,7 @@ class _SettingsFormCardState extends ConsumerState<_SettingsFormCard> {
       context,
       title: context.tr('Settings'),
       icon: Icons.tune,
-      trailing: FilledButton.icon(
-        onPressed: _dirty && !_saving ? _save : null,
-        icon: _saving
-            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-            : const Icon(Icons.save_outlined, size: 16),
-        label: Text(context.tr('Save')),
-      ),
+      trailing: ScButton(label: context.tr('Save'), icon: _saving ? null : Icons.save_outlined, onPressed: _dirty && !_saving ? _save : null, variant: ScButtonVariant.primary),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _generalGroup(context),
         Divider(color: border, height: AppTokens.s24),
@@ -912,7 +881,7 @@ class _TagsFieldState extends State<_TagsField> {
             ),
           ),
           const SizedBox(width: AppTokens.s8),
-          OutlinedButton(onPressed: _add, child: Text(context.tr('Add site'))),
+          ScButton(label: context.tr('Add site'), onPressed: _add),
         ]),
         if (widget.values.isNotEmpty) ...[
           const SizedBox(height: AppTokens.s8),
@@ -987,11 +956,7 @@ class _DomainDriversFieldState extends State<_DomainDriversField> {
             ),
           ),
           const SizedBox(width: AppTokens.s8),
-          OutlinedButton.icon(
-            onPressed: _add,
-            icon: const Icon(Icons.add, size: 16),
-            label: Text(context.tr('Add site')),
-          ),
+          ScButton(label: context.tr('Add site'), icon: Icons.add, onPressed: _add),
         ]),
       ]),
     );
@@ -1023,11 +988,7 @@ class _DomainDriversFieldState extends State<_DomainDriversField> {
             onChanged: (v) => _setDriver(host, v ?? 'managed'),
           ),
         ),
-        IconButton(
-          tooltip: context.tr('Remove'),
-          onPressed: () => _remove(host),
-          icon: const Icon(Icons.delete_outline, size: 18, color: AppTokens.danger),
-        ),
+        ScButton.icon(icon: Icons.delete_outline, onPressed: () => _remove(host), tooltip: context.tr('Remove'), size: ScButtonSize.sm, variant: ScButtonVariant.danger),
       ]),
     );
   }
@@ -1093,12 +1054,8 @@ class _ExtensionCardState extends ConsumerState<_ExtensionCard> {
         title: Text(ctx.tr('Remove')),
         content: Text('$extId\n${ctx.tr('This browser will need to pair again.')}'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('Cancel'))),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppTokens.danger),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(ctx.tr('Remove')),
-          ),
+          ScButton(label: ctx.tr('Cancel'), onPressed: () => Navigator.pop(ctx, false), variant: ScButtonVariant.ghost),
+          ScButton(label: ctx.tr('Remove'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
         ],
       ),
     );
@@ -1119,10 +1076,10 @@ class _ExtensionCardState extends ConsumerState<_ExtensionCard> {
   Widget _connectedRow(BuildContext context, BrowserExtensionConnected? conn) {
     final c = context.colors;
     if (conn == null) {
-      return DecisionChip(context.tr('Not connected'), color: c.textMuted);
+      return ScPill.colored(context.tr('Not connected'), c.textMuted);
     }
     return Wrap(spacing: AppTokens.s8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      DecisionChip(context.tr('Connected'), color: AppTokens.success, icon: Icons.check_circle_outline),
+      ScPill.colored(context.tr('Connected'), AppTokens.success),
       Text('${conn.extId} · v${conn.version} · Chrome ${conn.chrome}',
           style: TextStyle(color: c.textMuted, fontSize: 12, fontFamily: 'monospace')),
     ]);
@@ -1145,10 +1102,7 @@ class _ExtensionCardState extends ConsumerState<_ExtensionCard> {
             child: Text('${p.extId} · ${p.ageSecs}s',
                 style: TextStyle(color: c.textMuted, fontSize: 11.5, fontFamily: 'monospace'),
                 overflow: TextOverflow.ellipsis)),
-        FilledButton(
-          onPressed: busy ? null : () => _approve(p.code),
-          child: Text(context.tr('Approve')),
-        ),
+        ScButton(label: context.tr('Approve'), onPressed: busy ? null : () => _approve(p.code), variant: ScButtonVariant.primary),
       ]),
     );
   }
@@ -1164,10 +1118,7 @@ class _ExtensionCardState extends ConsumerState<_ExtensionCard> {
         Expanded(
             child: Text('${p.extId}\n${p.pairedAt}',
                 style: TextStyle(color: c.textPrimary, fontSize: 12, fontFamily: 'monospace'))),
-        OutlinedButton(
-          onPressed: busy ? null : () => _remove(p.extId),
-          child: Text(context.tr('Remove')),
-        ),
+        ScButton(label: context.tr('Remove'), onPressed: busy ? null : () => _remove(p.extId)),
       ]),
     );
   }
@@ -1256,7 +1207,7 @@ class _ActivityCardState extends ConsumerState<_ActivityCard> {
             child: Text(t.url,
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 12), overflow: TextOverflow.ellipsis)),
         const SizedBox(width: AppTokens.s8),
-        DecisionChip(context.tr(t.hold)),
+        ScPill(context.tr(t.hold)),
       ]),
     );
   }
@@ -1302,13 +1253,7 @@ class _ActivityCardState extends ConsumerState<_ActivityCard> {
       context,
       title: context.tr('Activity'),
       icon: Icons.list_alt_outlined,
-      trailing: FilledButton.icon(
-        onPressed: _loading ? null : _show,
-        icon: _loading
-            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-            : const Icon(Icons.visibility_outlined, size: 16),
-        label: Text(context.tr('Show open tabs')),
-      ),
+      trailing: ScButton(label: context.tr('Show open tabs'), icon: _loading ? null : Icons.visibility_outlined, onPressed: _loading ? null : _show, variant: ScButtonVariant.primary),
       child: _body(context),
     );
   }

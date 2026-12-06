@@ -7,6 +7,7 @@ import '../../theme/tokens.dart';
 import 'settings_layout.dart';
 import 'settings_providers.dart';
 import 'settings_screen.dart';
+import '../../widgets/ui/ui.dart';
 
 /// Soul Core — who the *human* is.
 ///
@@ -230,10 +231,7 @@ class _UserProfileSectionState extends ConsumerState<UserProfileSection> {
             const SizedBox(height: AppTokens.s16),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton(
-                onPressed: _saving ? null : _saveProfile,
-                child: Text(context.tr('Save profile')),
-              ),
+              child: ScButton(label: context.tr('Save profile'), onPressed: _saving ? null : _saveProfile, variant: ScButtonVariant.primary),
             ),
           ],
         ),
@@ -263,13 +261,10 @@ class _UserProfileSectionState extends ConsumerState<UserProfileSection> {
             const SizedBox(height: AppTokens.s8),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton.tonal(
-                onPressed: _saving
+              child: ScButton(label: context.tr('Save'), onPressed: _saving
                     ? null
                     : () => _saveFlat(
-                        '/api/tools-notes', _tools.text, toolsNotesProvider),
-                child: Text(context.tr('Save')),
-              ),
+                        '/api/tools-notes', _tools.text, toolsNotesProvider), variant: ScButtonVariant.primary),
             ),
           ],
         ),
@@ -285,13 +280,10 @@ class _UserProfileSectionState extends ConsumerState<UserProfileSection> {
             const SizedBox(height: AppTokens.s8),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton.tonal(
-                onPressed: _saving
+              child: ScButton(label: context.tr('Save'), onPressed: _saving
                     ? null
                     : () => _saveFlat('/api/agents-rules', _rules.text,
-                        agentsRulesProvider),
-                child: Text(context.tr('Save')),
-              ),
+                        agentsRulesProvider), variant: ScButtonVariant.primary),
             ),
           ],
         ),

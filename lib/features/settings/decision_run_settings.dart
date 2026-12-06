@@ -14,6 +14,7 @@ import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
 import 'decision_models.dart';
 import 'decision_widgets.dart';
+import '../../widgets/ui/ui.dart';
 
 final decisionSettingsProvider = FutureProvider<DecisionSettingsView>((ref) async {
   final r = await ref.read(apiClientProvider).get('/api/decision/settings');
@@ -332,10 +333,7 @@ class _DecisionRunSettingsCardState extends ConsumerState<DecisionRunSettingsCar
           ),
           if (online.hasApiKey) ...[
             const SizedBox(width: AppTokens.s8),
-            OutlinedButton(
-              onPressed: () => setState(() => _clearKey = !_clearKey),
-              child: Text(_clearKey ? context.tr('Keep key') : context.tr('Delete key')),
-            ),
+            ScButton(label: _clearKey ? context.tr('Keep key') : context.tr('Delete key'), onPressed: () => setState(() => _clearKey = !_clearKey)),
           ],
         ]),
         help: keyHelp,
@@ -372,13 +370,7 @@ class _DecisionRunSettingsCardState extends ConsumerState<DecisionRunSettingsCar
         title: context.tr('Online sends content off this machine'),
       ),
       Wrap(spacing: AppTokens.s8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        OutlinedButton.icon(
-          onPressed: _testing ? null : _testOnline,
-          icon: _testing
-              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.network_check, size: 16),
-          label: Text(context.tr('Test connection')),
-        ),
+        ScButton(label: context.tr('Test connection'), icon: _testing ? null : Icons.network_check, onPressed: _testing ? null : _testOnline),
         Text(context.tr('sends one very short yes/no question, with the settings as edited (no need to Save)'),
             style: TextStyle(color: context.colors.textMuted, fontSize: 12)),
       ]),
@@ -399,7 +391,7 @@ class _DecisionRunSettingsCardState extends ConsumerState<DecisionRunSettingsCar
         Text(text, style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.w700)),
         if (active) ...[
           const SizedBox(width: AppTokens.s8),
-          DecisionChip(context.tr('in use'), color: AppTokens.success),
+          ScPill.colored(context.tr('in use'), AppTokens.success),
         ],
       ]),
     );
@@ -435,27 +427,18 @@ class _DecisionRunSettingsCardState extends ConsumerState<DecisionRunSettingsCar
       context,
       title: context.tr('How it runs'),
       icon: Icons.tune,
-      trailing: FilledButton.icon(
-        onPressed: _dirty && !_saving ? _save : null,
-        icon: _saving
-            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-            : const Icon(Icons.save_outlined, size: 16),
-        label: Text(context.tr('Save')),
-      ),
+      trailing: ScButton(label: context.tr('Save'), icon: _saving ? null : Icons.save_outlined, onPressed: _dirty && !_saving ? _save : null, variant: ScButtonVariant.primary),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _field(
           context,
           context.tr('Answer with, by default'),
-          SegmentedButton<String>(
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          ScSegmented<String>(
             segments: [
-              ButtonSegment(
-                  value: 'local', icon: const Icon(Icons.computer_outlined, size: 16), label: Text(context.tr('On this machine — Laya or jevos'))),
-              ButtonSegment(
-                  value: 'online', icon: const Icon(Icons.cloud_outlined, size: 16), label: Text(context.tr('Online — Jev API'))),
+              ScSegment('local', context.tr('On this machine — Laya or jevos')),
+              ScSegment('online', context.tr('Online — Jev API')),
             ],
-            selected: {_current.backend},
-            onSelectionChanged: (s) => setState(() => _draft = _current.copyWith(backend: s.first)),
+            value: _current.backend,
+            onChanged: (v) => setState(() => _draft = _current.copyWith(backend: v)),
           ),
           help: context.tr('Applies to every request that does not choose; Try it below can still pick either.'),
         ),

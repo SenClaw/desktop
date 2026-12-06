@@ -31,6 +31,7 @@ import '../../core/update/update_provider.dart';
 import '../../core/update/update_service.dart' show bundlePath;
 import '../../theme/theme_mode_provider.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 import 'pairing_section.dart';
 import 'browser_section.dart';
 import 'code_autonomy_field.dart';
@@ -90,50 +91,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Row(
       children: [
         SizedBox(
-          width: 240,
+          width: 264,
           child: Container(
             color: c.sidebar,
             child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: AppTokens.s12),
+              padding: const EdgeInsets.fromLTRB(
+                  AppTokens.s12, AppTokens.s20, AppTokens.s12, AppTokens.s12),
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(AppTokens.s16,
-                      AppTokens.s8, AppTokens.s16, AppTokens.s8),
+                  padding: const EdgeInsets.fromLTRB(
+                      AppTokens.s8, 0, AppTokens.s8, AppTokens.s12),
                   child: Text(context.tr('Settings'),
                       style: TextStyle(
                           color: c.textPrimary,
-                          fontSize: 16,
+                          fontSize: 17,
                           fontWeight: FontWeight.w700)),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                      AppTokens.s12, 0, AppTokens.s12, AppTokens.s4),
-                  child: SizedBox(
-                    height: 32,
-                    child: TextField(
-                      key: const ValueKey('settings-search'),
-                      onChanged: (v) => setState(() => _query = v),
-                      style: TextStyle(fontSize: 12.5, color: c.textPrimary),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        prefixIcon:
-                            Icon(Icons.search, size: 16, color: c.textMuted),
-                        prefixIconConstraints:
-                            const BoxConstraints(minWidth: 30, minHeight: 16),
-                        hintText: context.tr('Search settings…'),
-                        hintStyle:
-                            TextStyle(fontSize: 12.5, color: c.textMuted),
-                        contentPadding: const EdgeInsets.symmetric(
-                            vertical: 8, horizontal: 8),
-                        border: OutlineInputBorder(
-                            borderRadius:
-                                BorderRadius.circular(AppTokens.rMd),
-                            borderSide: BorderSide(color: c.border)),
-                        enabledBorder: OutlineInputBorder(
-                            borderRadius:
-                                BorderRadius.circular(AppTokens.rMd),
-                            borderSide: BorderSide(color: c.border)),
-                      ),
+                SizedBox(
+                  height: 32,
+                  child: TextField(
+                    key: const ValueKey('settings-search'),
+                    onChanged: (v) => setState(() => _query = v),
+                    style: TextStyle(fontSize: 12.5, color: c.textPrimary),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: context.tr('Search settings…'),
+                      hintStyle: TextStyle(fontSize: 12.5, color: c.textMuted),
+                      contentPadding: const EdgeInsets.symmetric(
+                          vertical: 8, horizontal: 10),
+                      filled: true,
+                      fillColor: c.surface,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppTokens.rMd),
+                          borderSide: BorderSide(color: c.border)),
+                      enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppTokens.rMd),
+                          borderSide: BorderSide(color: c.border)),
                     ),
                   ),
                 ),
@@ -145,18 +138,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 for (final (heading, items) in groups) ...[
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(AppTokens.s16,
-                        AppTokens.s12, AppTokens.s16, AppTokens.s4),
-                    child: Text(context.tr(heading).toUpperCase(),
-                        style: TextStyle(
-                            color: c.textMuted,
-                            fontSize: 10.5,
-                            letterSpacing: 0.6,
-                            fontWeight: FontWeight.w600)),
+                    padding: const EdgeInsets.fromLTRB(
+                        AppTokens.s8, AppTokens.s16, AppTokens.s8, AppTokens.s4),
+                    child: ScSectionLabel(context.tr(heading)),
                   ),
                   for (final item in items)
                     _SectionItem(
-                      icon: item.icon,
                       label: context.tr(item.label),
                       active: identical(item, current),
                       onTap: () => ref
@@ -226,7 +213,7 @@ class _MergedSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppTokens.s16),
+          padding: const EdgeInsets.symmetric(horizontal: AppTokens.s24),
           decoration:
               BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
           child: Row(
@@ -268,12 +255,10 @@ class _MergedSection extends ConsumerWidget {
 
 class _SectionItem extends StatelessWidget {
   const _SectionItem({
-    required this.icon,
     required this.label,
     required this.active,
     required this.onTap,
   });
-  final IconData icon;
   final String label;
   final bool active;
   final VoidCallback onTap;
@@ -282,34 +267,25 @@ class _SectionItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s8, vertical: 1),
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppTokens.rMd),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.s12, vertical: AppTokens.s8),
+          height: 31,
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: AppTokens.s12),
           decoration: BoxDecoration(
             color: active ? c.accentSoft : Colors.transparent,
             borderRadius: BorderRadius.circular(AppTokens.rMd),
           ),
-          child: Row(
-            children: [
-              Icon(icon, size: 16, color: active ? c.accent : c.textMuted),
-              const SizedBox(width: AppTokens.s12),
-              Expanded(
-                child: Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: active ? c.accent : c.textPrimary,
-                        fontSize: 13.5,
-                        fontWeight:
-                            active ? FontWeight.w600 : FontWeight.w400)),
-              ),
-            ],
-          ),
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: active ? c.accent : c.textPrimary,
+                  fontSize: 13.5,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w400)),
         ),
       ),
     );
@@ -354,10 +330,9 @@ class _SettingsBodyState extends State<SettingsBody> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return ListView(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s32, vertical: AppTokens.s24),
+          horizontal: AppTokens.s32, vertical: 28),
       children: [
         Align(
           alignment: Alignment.topLeft,
@@ -367,33 +342,20 @@ class _SettingsBodyState extends State<SettingsBody> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(widget.title,
-                              style: TextStyle(
-                                  color: c.textPrimary,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700)),
-                          if (widget.subtitle != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(widget.subtitle!,
-                                  style: TextStyle(
-                                      color: c.textMuted, fontSize: 13)),
-                            ),
-                        ],
-                      ),
+                      child: ScPageHeader(
+                          title: widget.title, subtitle: widget.subtitle),
                     ),
-                    if (widget.onRefresh != null)
-                      IconButton(
+                    if (widget.onRefresh != null) ...[
+                      const SizedBox(width: AppTokens.s12),
+                      ScButton.icon(
+                        icon: Icons.refresh,
                         tooltip: context.tr('Reload'),
-                        icon: Icon(Icons.refresh,
-                            size: 18, color: c.textSecondary),
                         onPressed: widget.onRefresh,
                       ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: AppTokens.s16),
@@ -496,10 +458,7 @@ class _LaunchAtLoginFieldState extends ConsumerState<LaunchAtLoginField> {
                       '→ General → Login Items. Only you can turn it back '
                       'on there.')),
                   const SizedBox(height: AppTokens.s8),
-                  OutlinedButton(
-                    onPressed: () => launchUrl(loginItemsSettingsUri),
-                    child: Text(context.tr('Open System Settings')),
-                  ),
+                  ScButton(label: context.tr('Open System Settings'), onPressed: () => launchUrl(loginItemsSettingsUri)),
                 ],
               ),
             ),
@@ -612,10 +571,7 @@ class UpdatesSection extends ConsumerWidget {
                     Text('${(s.progress * 100).toStringAsFixed(0)}%',
                         style: TextStyle(color: c.textMuted, fontSize: 12)),
                     const Spacer(),
-                    TextButton(
-                      onPressed: n.cancelDownload,
-                      child: Text(context.tr('Cancel')),
-                    ),
+                    ScButton(label: context.tr('Cancel'), onPressed: n.cancelDownload, variant: ScButtonVariant.ghost),
                   ],
                 ),
               ],
@@ -676,10 +632,7 @@ class UpdatesSection extends ConsumerWidget {
                       style: TextStyle(color: c.textMuted, fontSize: 12),
                     ),
                   ),
-                  TextButton(
-                    onPressed: n.resumeAnnouncements,
-                    child: Text(context.tr('Notify me again')),
-                  ),
+                  ScButton(label: context.tr('Notify me again'), onPressed: n.resumeAnnouncements, variant: ScButtonVariant.ghost),
                 ],
               ),
             ),
@@ -767,20 +720,9 @@ class _UpdateActionButton extends ConsumerWidget {
           height: 20,
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
-      UpdatePhase.available => FilledButton.icon(
-          onPressed: n.download,
-          icon: const Icon(Icons.download, size: 16),
-          label: Text(context.tr('Download')),
-        ),
-      UpdatePhase.ready => FilledButton.icon(
-          onPressed: () => _confirmAndApply(context, ref),
-          icon: const Icon(Icons.restart_alt, size: 16),
-          label: Text(context.tr('Install & Restart')),
-        ),
-      _ => OutlinedButton(
-          onPressed: () => n.check(),
-          child: Text(context.tr('Check now')),
-        ),
+      UpdatePhase.available => ScButton(label: context.tr('Download'), icon: Icons.download, onPressed: n.download, variant: ScButtonVariant.primary),
+      UpdatePhase.ready => ScButton(label: context.tr('Install & Restart'), icon: Icons.restart_alt, onPressed: () => _confirmAndApply(context, ref), variant: ScButtonVariant.primary),
+      _ => ScButton(label: context.tr('Check now'), onPressed: () => n.check()),
     };
   }
 
@@ -796,12 +738,8 @@ class _UpdateActionButton extends ConsumerWidget {
               'Running agents and background tasks will be stopped.'),
         ),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(ctx.tr('Not now'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(ctx.tr('Install & Restart'))),
+          ScButton(label: ctx.tr('Not now'), onPressed: () => Navigator.pop(ctx, false), variant: ScButtonVariant.ghost),
+          ScButton(label: ctx.tr('Install & Restart'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
         ],
       ),
     );
@@ -1005,7 +943,7 @@ class _ApiTokenFieldState extends ConsumerState<_ApiTokenField> {
           ),
         ),
         const SizedBox(width: AppTokens.s8),
-        FilledButton(onPressed: _save, child: Text(context.tr('Save'))),
+        ScButton(label: context.tr('Save'), onPressed: _save, variant: ScButtonVariant.primary),
       ]),
     ]);
   }
@@ -1160,16 +1098,7 @@ class _NetworkBindFieldState extends ConsumerState<NetworkBindField> {
             ),
           ),
           const SizedBox(width: AppTokens.s8),
-          FilledButton.icon(
-            onPressed: _restarting ? null : _restartDaemon,
-            icon: _restarting
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.restart_alt, size: 18),
-            label: Text(context.tr('Restart daemon')),
-          ),
+          ScButton(label: context.tr('Restart daemon'), icon: _restarting ? null : Icons.restart_alt, onPressed: _restarting ? null : _restartDaemon, variant: ScButtonVariant.primary),
         ]),
       ],
     ]);
@@ -1840,21 +1769,11 @@ class _CaptureHotkeyRowState extends ConsumerState<_CaptureHotkeyRow> {
                 onHotKeyRecorded: _onRecorded,
               ),
               const SizedBox(width: AppTokens.s4),
-              TextButton(
-                  onPressed: _cancel, child: Text(context.tr('Cancel'))),
+              ScButton(label: context.tr('Cancel'), onPressed: _cancel, variant: ScButtonVariant.ghost),
             ] else ...[
-              OutlinedButton(
-                onPressed: _start,
-                child: Text(hotKeyLabel(st.hotKey),
-                    style: const TextStyle(
-                        fontFeatures: [FontFeature.tabularFigures()])),
-              ),
+              ScButton(label: hotKeyLabel(st.hotKey), onPressed: _start),
               const SizedBox(width: AppTokens.s4),
-              IconButton(
-                tooltip: context.tr('Reset to default (⌃ ⇧ 4)'),
-                icon: const Icon(Icons.restart_alt, size: 18),
-                onPressed: n.resetToDefault,
-              ),
+              ScButton.icon(icon: Icons.restart_alt, onPressed: n.resetToDefault, tooltip: context.tr('Reset to default (⌃ ⇧ 4)'), size: ScButtonSize.sm),
             ],
           ],
         ),
@@ -1889,12 +1808,8 @@ class _ChannelsSection extends ConsumerWidget {
         const PairingCard(),
         SettingsGroupCard(
           title: context.tr('Connected channels'),
-          trailing: FilledButton.icon(
-            onPressed: () => showDialog(
-                context: context, builder: (_) => const _ChannelEditor()),
-            icon: const Icon(Icons.add, size: 16),
-            label: Text(context.tr('Add channel')),
-          ),
+          trailing: ScButton(label: context.tr('Add channel'), icon: Icons.add, onPressed: () => showDialog(
+                context: context, builder: (_) => const _ChannelEditor()), variant: ScButtonVariant.primary),
           children: [
             if (channels.isEmpty)
               Padding(
@@ -1938,21 +1853,11 @@ class _ChannelsSection extends ConsumerWidget {
                           .read(channelsProvider.notifier)
                           .setEnabled(ch.id, v),
                     ),
-                    IconButton(
-                      tooltip: context.tr('Edit'),
-                      icon: Icon(Icons.edit_outlined,
-                          size: 16, color: context.colors.textSecondary),
-                      onPressed: () => showDialog(
+                    ScButton.icon(icon: Icons.edit_outlined, onPressed: () => showDialog(
                           context: context,
-                          builder: (_) => _ChannelEditor(existing: ch)),
-                    ),
-                    IconButton(
-                      tooltip: context.tr('Remove'),
-                      icon: const Icon(Icons.delete_outline,
-                          size: 16, color: AppTokens.danger),
-                      onPressed: () =>
-                          ref.read(channelsProvider.notifier).delete(ch.id),
-                    ),
+                          builder: (_) => _ChannelEditor(existing: ch)), tooltip: context.tr('Edit'), size: ScButtonSize.sm),
+                    ScButton.icon(icon: Icons.delete_outline, onPressed: () =>
+                          ref.read(channelsProvider.notifier).delete(ch.id), tooltip: context.tr('Remove'), size: ScButtonSize.sm, variant: ScButtonVariant.danger),
                   ],
                 ),
               ),
@@ -2319,8 +2224,7 @@ class _ChannelEditorState extends ConsumerState<_ChannelEditor> {
                 if (_editing)
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: () {
+                    child: ScButton(label: context.tr('Show pairing QR'), icon: Icons.qr_code_2, onPressed: () {
                         final cr = widget.existing!.credentials;
                         final hub = '${cr['hubUrl'] ?? _hubUrl.text.trim()}';
                         final payload =
@@ -2332,10 +2236,7 @@ class _ChannelEditorState extends ConsumerState<_ChannelEditor> {
                             context: context,
                             builder: (_) =>
                                 _SenclawQrDialog(payload: payload));
-                      },
-                      icon: const Icon(Icons.qr_code_2, size: 16),
-                      label: Text(context.tr('Show pairing QR')),
-                    ),
+                      }),
                   ),
                 if (_editing) const SizedBox(height: AppTokens.s16),
               ] else ...[
@@ -2372,11 +2273,14 @@ class _ChannelEditorState extends ConsumerState<_ChannelEditor> {
         ),
       ),
       actions: [
-        TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(context.tr('Cancel'))),
-        FilledButton(
-          onPressed: _registering
+        ScButton(label: context.tr('Cancel'), onPressed: () => Navigator.of(context).pop(), variant: ScButtonVariant.ghost),
+        ScButton(label: context.tr(_registering
+              ? 'Registering…'
+              : _editing
+                  ? 'Save'
+                  : _platform == 'senclaw'
+                      ? 'Register & Get QR'
+                      : 'Add channel'), onPressed: _registering
               ? null
               : () async {
                   final name = _name.text.trim().isEmpty
@@ -2407,15 +2311,7 @@ class _ChannelEditorState extends ConsumerState<_ChannelEditor> {
                         credentials: _credentials(),
                       );
                   Navigator.of(context).pop();
-                },
-          child: Text(context.tr(_registering
-              ? 'Registering…'
-              : _editing
-                  ? 'Save'
-                  : _platform == 'senclaw'
-                      ? 'Register & Get QR'
-                      : 'Add channel')),
-        ),
+                }, variant: ScButtonVariant.primary),
       ],
     );
   }
@@ -2509,22 +2405,16 @@ class _SenclawQrDialog extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: c.textMuted, fontSize: 12)),
             const SizedBox(height: AppTokens.s8),
-            OutlinedButton.icon(
-              onPressed: () {
+            ScButton(label: context.tr('Copy pairing link'), icon: Icons.copy, onPressed: () {
                 Clipboard.setData(ClipboardData(text: payload));
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                     content: Text(context.tr('Pairing link copied'))));
-              },
-              icon: const Icon(Icons.copy, size: 14),
-              label: Text(context.tr('Copy pairing link')),
-            ),
+              }),
           ],
         ),
       ),
       actions: [
-        FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(context.tr('Done'))),
+        ScButton(label: context.tr('Done'), onPressed: () => Navigator.of(context).pop(), variant: ScButtonVariant.primary),
       ],
     );
   }
@@ -2550,12 +2440,8 @@ class _AgentsSection extends ConsumerWidget {
       children: [
         SettingsGroupCard(
           title: context.tr('Agent profiles'),
-          trailing: FilledButton.icon(
-            onPressed: () => showDialog(
-                context: context, builder: (_) => const _AgentEditor()),
-            icon: const Icon(Icons.add, size: 16),
-            label: Text(context.tr('New profile')),
-          ),
+          trailing: ScButton(label: context.tr('New profile'), icon: Icons.add, onPressed: () => showDialog(
+                context: context, builder: (_) => const _AgentEditor()), variant: ScButtonVariant.primary),
           children: [
             if (agents.isEmpty)
               Padding(
@@ -2595,13 +2481,9 @@ class _AgentsSection extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    TextButton.icon(
-                      onPressed: () => showDialog(
+                    ScButton(label: context.tr('Edit'), icon: Icons.edit_outlined, onPressed: () => showDialog(
                           context: context,
-                          builder: (_) => _AgentEditor(agent: a)),
-                      icon: const Icon(Icons.edit_outlined, size: 16),
-                      label: Text(context.tr('Edit')),
-                    ),
+                          builder: (_) => _AgentEditor(agent: a)), variant: ScButtonVariant.ghost),
                   ],
                 ),
               ),
@@ -2855,16 +2737,13 @@ class _AgentEditorState extends ConsumerState<_AgentEditor> {
               const SizedBox(height: AppTokens.s16),
               Align(
                 alignment: Alignment.centerLeft,
-                child: SegmentedButton<bool>(
-                  style:
-                      const ButtonStyle(visualDensity: VisualDensity.compact),
+                child: ScSegmented<bool>(
                   segments: const [
-                    ButtonSegment(value: false, label: Text('SOUL.md')),
-                    ButtonSegment(value: true, label: Text('MEMORY.md')),
+                    ScSegment(false, 'SOUL.md'),
+                    ScSegment(true, 'MEMORY.md'),
                   ],
-                  selected: {_editMemory},
-                  onSelectionChanged: (s) =>
-                      setState(() => _editMemory = s.first),
+                  value: _editMemory,
+                  onChanged: (v) => setState(() => _editMemory = v),
                 ),
               ),
               const SizedBox(height: AppTokens.s8),
@@ -2886,22 +2765,11 @@ class _AgentEditorState extends ConsumerState<_AgentEditor> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  TextButton(
-                      onPressed: _saving
+                  ScButton(label: context.tr('Cancel'), onPressed: _saving
                           ? null
-                          : () => Navigator.of(context).pop(),
-                      child: Text(context.tr('Cancel'))),
+                          : () => Navigator.of(context).pop(), variant: ScButtonVariant.ghost),
                   const SizedBox(width: AppTokens.s8),
-                  FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: _saving
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white))
-                        : Text(context.tr(_isCreate ? 'Create' : 'Save')),
-                  ),
+                  ScButton(label: context.tr(_isCreate ? 'Create' : 'Save'), onPressed: _saving ? null : _save, variant: ScButtonVariant.primary),
                 ],
               ),
             ],
@@ -2918,27 +2786,20 @@ class _AgentEditorState extends ConsumerState<_AgentEditor> {
     final takenByOther = boundTo != null && boundTo != widget.agent?.id;
     final selected = _selectedChannels.contains(ch.id);
     final label = ch.name.isEmpty ? ch.platformType : ch.name;
-    return FilterChip(
-      label: Text('$label · ${ch.platformType}',
-          style: TextStyle(
-              fontSize: 12,
-              color: takenByOther
-                  ? c.textMuted
-                  : (selected ? c.accent : c.textSecondary))),
+    final chip = ScFilterChip(
+      label: '$label · ${ch.platformType}',
       selected: selected,
-      showCheckmark: true,
-      checkmarkColor: c.accent,
-      backgroundColor: c.surfaceAlt,
-      selectedColor: c.accentSoft,
-      side: BorderSide(color: selected ? c.accent : c.border),
-      tooltip: takenByOther
-          ? context.tr('Already bound to another profile')
-          : null,
-      onSelected: takenByOther
+      onTap: takenByOther
           ? null
-          : (v) => setState(() =>
-              v ? _selectedChannels.add(ch.id) : _selectedChannels.remove(ch.id)),
+          : () => setState(() => selected
+              ? _selectedChannels.remove(ch.id)
+              : _selectedChannels.add(ch.id)),
     );
+    return takenByOther
+        ? Tooltip(
+            message: context.tr('Already bound to another profile'),
+            child: Opacity(opacity: 0.5, child: chip))
+        : chip;
   }
 }
 
@@ -2972,12 +2833,8 @@ class _ToolRulesSection extends ConsumerWidget {
         ),
         SettingsGroupCard(
           title: context.tr('Auto-accept rules'),
-          trailing: TextButton.icon(
-            onPressed: () => showDialog(
-                context: context, builder: (_) => const _RuleEditor()),
-            icon: const Icon(Icons.add, size: 16),
-            label: Text(context.tr('Add rule')),
-          ),
+          trailing: ScButton(label: context.tr('Add rule'), icon: Icons.add, onPressed: () => showDialog(
+                context: context, builder: (_) => const _RuleEditor()), variant: ScButtonVariant.ghost),
           children: [
             if (rules.isEmpty)
               Padding(
@@ -3018,13 +2875,8 @@ class _ToolRulesSection extends ConsumerWidget {
                           .read(toolRulesProvider.notifier)
                           .setEnabled(r, v),
                     ),
-                    IconButton(
-                      tooltip: context.tr('Delete'),
-                      icon: const Icon(Icons.delete_outline,
-                          size: 16, color: AppTokens.danger),
-                      onPressed: () =>
-                          ref.read(toolRulesProvider.notifier).remove(r.id),
-                    ),
+                    ScButton.icon(icon: Icons.delete_outline, onPressed: () =>
+                          ref.read(toolRulesProvider.notifier).remove(r.id), tooltip: context.tr('Delete'), size: ScButtonSize.sm, variant: ScButtonVariant.danger),
                   ],
                 ),
               ),
@@ -3275,13 +3127,8 @@ class _RuleEditorState extends ConsumerState<_RuleEditor> {
         ),
       ),
       actions: [
-        TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(context.tr('Cancel'))),
-        FilledButton(
-          onPressed: valid ? _submit : null,
-          child: Text(context.tr('Add rule')),
-        ),
+        ScButton(label: context.tr('Cancel'), onPressed: () => Navigator.of(context).pop(), variant: ScButtonVariant.ghost),
+        ScButton(label: context.tr('Add rule'), onPressed: valid ? _submit : null, variant: ScButtonVariant.primary),
       ],
     );
   }
@@ -3432,12 +3279,8 @@ class _LlmSection extends ConsumerWidget {
         const SizedBox(height: AppTokens.s16),
         _LlmCard(
           title: context.tr('Endpoints'),
-          trailing: FilledButton.icon(
-            onPressed: () => showDialog(
-                context: context, builder: (_) => const _LlmEditor()),
-            icon: const Icon(Icons.add, size: 16),
-            label: Text(context.tr('Add endpoint')),
-          ),
+          trailing: ScButton(label: context.tr('Add endpoint'), icon: Icons.add, onPressed: () => showDialog(
+                context: context, builder: (_) => const _LlmEditor()), variant: ScButtonVariant.primary),
           children: llm.when(
             loading: () => const [],
             error: (e, _) => const [],
@@ -3464,12 +3307,12 @@ class _LlmSection extends ConsumerWidget {
                             Text(m.label,
                                 style: TextStyle(color: c.textPrimary)),
                             if (m.id == d.activeId)
-                              _MiniTag(context.tr('Main'), AppTokens.brand),
+                              ScPill.colored(context.tr('Main'), AppTokens.brand),
                             if (m.id == d.activeCognitiveId)
-                              _MiniTag(
+                              ScPill.colored(
                                   context.tr('Cognitive'), AppTokens.success),
                             if (m.id == d.activeQuickId)
-                              _MiniTag(context.tr('Quick'), AppTokens.warning),
+                              ScPill.colored(context.tr('Quick'), AppTokens.warning),
                           ],
                         ),
                       ),
@@ -3501,19 +3344,10 @@ class _LlmSection extends ConsumerWidget {
                           ]),
                         ),
                       ),
-                      IconButton(
-                        tooltip: context.tr('Edit'),
-                        icon: Icon(Icons.edit_outlined,
-                            size: 16, color: c.textSecondary),
-                        onPressed: () => showDialog(
+                      ScButton.icon(icon: Icons.edit_outlined, onPressed: () => showDialog(
                             context: context,
-                            builder: (_) => _LlmEditor(existing: m)),
-                      ),
-                      IconButton(
-                        tooltip: context.tr('Delete'),
-                        icon: const Icon(Icons.delete_outline,
-                            size: 16, color: AppTokens.danger),
-                        onPressed: () async {
+                            builder: (_) => _LlmEditor(existing: m)), tooltip: context.tr('Edit'), size: ScButtonSize.sm),
+                      ScButton.icon(icon: Icons.delete_outline, onPressed: () async {
                           final ok = await showDialog<bool>(
                             context: context,
                             builder: (dctx) => AlertDialog(
@@ -3524,16 +3358,10 @@ class _LlmSection extends ConsumerWidget {
                                   'default model.',
                                   {'label': m.label})),
                               actions: [
-                                TextButton(
-                                    onPressed: () =>
-                                        Navigator.of(dctx).pop(false),
-                                    child: Text(dctx.tr('Cancel'))),
-                                FilledButton(
-                                    style: FilledButton.styleFrom(
-                                        backgroundColor: AppTokens.danger),
-                                    onPressed: () =>
-                                        Navigator.of(dctx).pop(true),
-                                    child: Text(dctx.tr('Delete'))),
+                                ScButton(label: dctx.tr('Cancel'), onPressed: () =>
+                                        Navigator.of(dctx).pop(false), variant: ScButtonVariant.ghost),
+                                ScButton(label: dctx.tr('Delete'), onPressed: () =>
+                                        Navigator.of(dctx).pop(true), variant: ScButtonVariant.primary),
                               ],
                             ),
                           );
@@ -3542,8 +3370,7 @@ class _LlmSection extends ConsumerWidget {
                               .read(apiClientProvider)
                               .delete('/api/llm-config/${m.id}');
                           ref.invalidate(llmConfigsProvider);
-                        },
-                      ),
+                        }, tooltip: context.tr('Delete'), size: ScButtonSize.sm, variant: ScButtonVariant.danger),
                     ],
                   ),
                 ),
@@ -3970,10 +3797,7 @@ class _LlmEditorState extends ConsumerState<_LlmEditor> {
                           labelText: context.tr('Model name'))),
                 ),
                 const SizedBox(width: AppTokens.s8),
-                OutlinedButton(
-                  onPressed: _busy ? null : _fetchModels,
-                  child: Text(context.tr('Fetch')),
-                ),
+                ScButton(label: context.tr('Fetch'), onPressed: _busy ? null : _fetchModels),
               ],
             ),
             if (_availableModels.isNotEmpty) ...[
@@ -4051,13 +3875,9 @@ class _LlmEditorState extends ConsumerState<_LlmEditor> {
         ),
       ),
       actions: [
-        TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(context.tr('Cancel'))),
-        OutlinedButton(
-            onPressed: _busy ? null : _test, child: Text(context.tr('Test'))),
-        FilledButton(
-            onPressed: _busy ? null : _save, child: Text(context.tr('Save'))),
+        ScButton(label: context.tr('Cancel'), onPressed: () => Navigator.of(context).pop(), variant: ScButtonVariant.ghost),
+        ScButton(label: context.tr('Test'), onPressed: _busy ? null : _test),
+        ScButton(label: context.tr('Save'), onPressed: _busy ? null : _save, variant: ScButtonVariant.primary),
       ],
     );
   }
@@ -4173,11 +3993,7 @@ class _MediaModelsSectionState extends ConsumerState<_MediaModelsSection> {
                       ),
                       const SizedBox(width: AppTokens.s8),
                       m.installed
-                          ? IconButton(
-                              tooltip: context.tr('Delete'),
-                              icon: const Icon(Icons.delete_outline,
-                                  size: 16, color: AppTokens.danger),
-                              onPressed: () async {
+                          ? ScButton.icon(icon: Icons.delete_outline, onPressed: () async {
                                 try {
                                   await ref.read(apiClientProvider).delete(
                                       '/api/$domain/models/${Uri.encodeComponent(m.id)}');
@@ -4188,12 +4004,10 @@ class _MediaModelsSectionState extends ConsumerState<_MediaModelsSection> {
                                   }
                                 }
                                 ref.invalidate(mediaModelsProvider(domain));
-                              },
-                            )
+                              }, tooltip: context.tr('Delete'), size: ScButtonSize.sm, variant: ScButtonVariant.danger)
                           : m.downloading
                               ? _downloadingChip(c, m)
-                              : TextButton.icon(
-                                  onPressed: () async {
+                              : ScButton(label: context.tr('Download'), icon: Icons.download, onPressed: () async {
                                     try {
                                       await ref.read(apiClientProvider).post(
                                           '/api/$domain/models/${Uri.encodeComponent(m.id)}/download');
@@ -4206,10 +4020,7 @@ class _MediaModelsSectionState extends ConsumerState<_MediaModelsSection> {
                                     }
                                     ref.invalidate(
                                         mediaModelsProvider(domain));
-                                  },
-                                  icon: const Icon(Icons.download, size: 16),
-                                  label: Text(context.tr('Download')),
-                                ),
+                                  }, variant: ScButtonVariant.ghost),
                     ],
                   ),
                 ),
@@ -4405,16 +4216,7 @@ class _EmbeddingSectionState extends ConsumerState<_EmbeddingSection> {
               ),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                onPressed: _saving ? null : _save,
-                icon: _saving
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.save_outlined, size: 16),
-                label: Text(context.tr('Save')),
-              ),
+              child: ScButton(label: context.tr('Save'), icon: _saving ? null : Icons.save_outlined, onPressed: _saving ? null : _save, variant: ScButtonVariant.primary),
             ),
             if (isLocal) ...[
               const SizedBox(height: AppTokens.s24),
@@ -4445,12 +4247,8 @@ class _EmbeddingLocalModels extends ConsumerWidget {
     final async = ref.watch(localModelsProvider);
     return SettingsGroupCard(
       title: context.tr('Local models'),
-      trailing: TextButton.icon(
-        onPressed: () =>
-            ref.read(settingsSectionProvider.notifier).state = 'local-models',
-        icon: const Icon(Icons.open_in_new, size: 14),
-        label: Text(context.tr('Manage in Local models')),
-      ),
+      trailing: ScButton(label: context.tr('Manage in Local models'), icon: Icons.open_in_new, onPressed: () =>
+            ref.read(settingsSectionProvider.notifier).state = 'local-models', variant: ScButtonVariant.ghost),
       children: [
         async.when(
           loading: () => const LinearProgressIndicator(),
@@ -4490,10 +4288,7 @@ class _EmbeddingLocalModels extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      OutlinedButton(
-                        onPressed: () => onPick(m.key),
-                        child: Text(context.tr('Use')),
-                      ),
+                      ScButton(label: context.tr('Use'), onPressed: () => onPick(m.key)),
                     ],
                   ),
                 ),
@@ -4667,19 +4462,9 @@ class _MemorySectionState extends ConsumerState<_MemorySection> {
             ),
             ]),
             Row(children: [
-              FilledButton.icon(
-                onPressed: _saving ? null : _save,
-                icon: _saving
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.save_outlined, size: 16),
-                label: Text(context.tr('Save')),
-              ),
+              ScButton(label: context.tr('Save'), icon: _saving ? null : Icons.save_outlined, onPressed: _saving ? null : _save, variant: ScButtonVariant.primary),
               const SizedBox(width: AppTokens.s8),
-              OutlinedButton.icon(
-                onPressed: () async {
+              ScButton(label: context.tr('Run maintenance'), icon: Icons.cleaning_services_outlined, onPressed: () async {
                   await ref
                       .read(apiClientProvider)
                       .post('/api/cognitive/maintenance');
@@ -4687,10 +4472,7 @@ class _MemorySectionState extends ConsumerState<_MemorySection> {
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                         content: Text(context.tr('Maintenance started'))));
                   }
-                },
-                icon: const Icon(Icons.cleaning_services_outlined, size: 16),
-                label: Text(context.tr('Run maintenance')),
-              ),
+                }),
             ]),
           ],
         );
@@ -4812,12 +4594,8 @@ class SpaceAppsSection extends ConsumerWidget {
               hintText: 'https://…/senclaw-manifest.json'),
         ),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(dctx, false),
-              child: Text(dctx.tr('Cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(dctx, true),
-              child: Text(dctx.tr('Register'))),
+          ScButton(label: dctx.tr('Cancel'), onPressed: () => Navigator.pop(dctx, false), variant: ScButtonVariant.ghost),
+          ScButton(label: dctx.tr('Register'), onPressed: () => Navigator.pop(dctx, true), variant: ScButtonVariant.primary),
         ],
       ),
     );
@@ -4924,14 +4702,13 @@ class SpaceAppsSection extends ConsumerWidget {
         ref.watch(spaceAppUpdatesProvider).valueOrNull ?? const {};
     return SettingsBody(
       title: 'Space Apps',
+      subtitle:
+          context.tr('Install, register, and remove embedded Space Apps.'),
       onRefresh: () {
         ref.invalidate(spaceAppsProvider);
         ref.invalidate(spaceAppUpdatesProvider);
       },
       children: [
-        Text(context.tr('Install, register, and remove embedded Space Apps.'),
-            style: TextStyle(color: c.textMuted, fontSize: 12)),
-        const SizedBox(height: AppTokens.s16),
         Text(context.tr('App access token'),
             style: TextStyle(
                 color: c.textSecondary, fontWeight: FontWeight.w700)),
@@ -4939,33 +4716,11 @@ class SpaceAppsSection extends ConsumerWidget {
         const AppTokenModeField(),
         const SizedBox(height: AppTokens.s20),
         Row(
+          spacing: AppTokens.s8,
           children: [
-            FilledButton.icon(
-              onPressed: () => _installZip(context, ref),
-              icon: const Icon(Icons.upload_file, size: 16),
-              label: Text(context.tr('Install ZIP')),
-            ),
-            const SizedBox(width: AppTokens.s8),
-            OutlinedButton.icon(
-              onPressed: () => _registerUrl(context, ref),
-              icon: const Icon(Icons.link, size: 16),
-              label: Text(context.tr('Register URL')),
-            ),
-            const SizedBox(width: AppTokens.s8),
-            OutlinedButton.icon(
-              onPressed: () => _checkUpdates(context, ref),
-              icon: const Icon(Icons.cloud_download_outlined, size: 16),
-              label: Text(context.tr('Check updates')),
-            ),
-            const Spacer(),
-            IconButton(
-              tooltip: context.tr('Refresh'),
-              icon: const Icon(Icons.refresh, size: 18),
-              onPressed: () {
-                ref.invalidate(spaceAppsProvider);
-                ref.invalidate(spaceAppUpdatesProvider);
-              },
-            ),
+            ScButton(label: context.tr('Install ZIP'), icon: Icons.upload_file, onPressed: () => _installZip(context, ref), variant: ScButtonVariant.primary),
+            ScButton(label: context.tr('Register URL'), icon: Icons.link, onPressed: () => _registerUrl(context, ref)),
+            ScButton(label: context.tr('Check updates'), icon: Icons.cloud_download_outlined, onPressed: () => _checkUpdates(context, ref)),
           ],
         ),
         const SizedBox(height: AppTokens.s16),
@@ -4980,17 +4735,14 @@ class SpaceAppsSection extends ConsumerWidget {
               : Column(
                   children: [
                     for (final a in list)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: AppTokens.s8),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppTokens.s8),
+                        child: ScCard(
                         padding: const EdgeInsets.all(AppTokens.s12),
-                        decoration: BoxDecoration(
-                          color: c.surface,
-                          border: Border.all(color: c.border),
-                          borderRadius: BorderRadius.circular(AppTokens.rMd),
-                        ),
                         child: Row(
+                          spacing: AppTokens.s4,
                           children: [
-                            Icon(Icons.apps, size: 18, color: c.accent),
+                            ScLetterIcon(a.name),
                             const SizedBox(width: AppTokens.s12),
                             Expanded(
                               child: Column(
@@ -5011,23 +4763,9 @@ class SpaceAppsSection extends ConsumerWidget {
                                             color: c.textMuted, fontSize: 11)),
                                     if (updates[a.id]?.hasUpdate == true) ...[
                                       const SizedBox(width: AppTokens.s8),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: AppTokens.s6,
-                                            vertical: 1),
-                                        decoration: BoxDecoration(
-                                          color: AppTokens.warning
-                                              .withValues(alpha: 0.15),
-                                          borderRadius: BorderRadius.circular(
-                                              AppTokens.rSm),
-                                        ),
-                                        child: Text(
-                                          '${updates[a.id]!.installed ?? '?'} → ${updates[a.id]!.latest}',
-                                          style: const TextStyle(
-                                              color: AppTokens.warning,
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w600),
-                                        ),
+                                      ScPill(
+                                        '${updates[a.id]!.installed ?? '?'} → ${updates[a.id]!.latest}',
+                                        tone: ScTone.warning,
                                       ),
                                     ],
                                   ]),
@@ -5050,10 +4788,7 @@ class SpaceAppsSection extends ConsumerWidget {
                             if ((a.manifest['integration']
                                     as Map?)?['settings'] ==
                                 true)
-                              TextButton.icon(
-                                icon: const Icon(Icons.tune, size: 16),
-                                label: Text(context.tr('Models')),
-                                onPressed: () {
+                              ScButton(label: context.tr('Models'), icon: Icons.tune, onPressed: () {
                                   final base = ref
                                       .read(appConfigProvider)
                                       .httpBase;
@@ -5072,31 +4807,18 @@ class SpaceAppsSection extends ConsumerWidget {
                                       ),
                                     ),
                                   );
-                                },
-                              ),
-                            IconButton(
-                              tooltip: context.tr('Details'),
-                              icon: const Icon(Icons.info_outline, size: 16),
-                              onPressed: () => showDialog(
+                                }, variant: ScButtonVariant.ghost),
+                            ScButton.icon(icon: Icons.info_outline, onPressed: () => showDialog(
                                   context: context,
-                                  builder: (_) => _SpaceAppDetailDialog(app: a)),
-                            ),
-                            IconButton(
-                              tooltip: context.tr('Sandbox settings'),
-                              icon: const Icon(Icons.science_outlined, size: 16),
-                              onPressed: () => showDialog(
+                                  builder: (_) => _SpaceAppDetailDialog(app: a)), tooltip: context.tr('Details'), size: ScButtonSize.sm),
+                            ScButton.icon(icon: Icons.science_outlined, onPressed: () => showDialog(
                                   context: context,
                                   builder: (_) => SpaceAppSandboxDialog(
-                                      appId: a.id, appName: a.name)),
-                            ),
+                                      appId: a.id, appName: a.name)), tooltip: context.tr('Sandbox settings'), size: ScButtonSize.sm),
                             if (updates[a.id]?.hasUpdate == true)
-                              FilledButton(
-                                onPressed: () =>
-                                    _updateApp(context, ref, a.id),
-                                child: Text(context.tr('Update')),
-                              ),
-                            TextButton(
-                              onPressed: () async {
+                              ScButton(label: context.tr('Update'), onPressed: () =>
+                                    _updateApp(context, ref, a.id), variant: ScButtonVariant.primary),
+                            ScButton(label: context.tr('Restart'), onPressed: () async {
                                 final messenger =
                                     ScaffoldMessenger.of(context);
                                 messenger.showSnackBar(SnackBar(
@@ -5119,21 +4841,15 @@ class SpaceAppsSection extends ConsumerWidget {
                                       content: Text(context.trArgs(
                                           'Restart failed: {e}', {'e': e}))));
                                 }
-                              },
-                              child: Text(context.tr('Restart')),
-                            ),
-                            IconButton(
-                              tooltip: context.tr('Uninstall'),
-                              icon: const Icon(Icons.delete_outline,
-                                  size: 16, color: AppTokens.danger),
-                              onPressed: () async {
+                              }, variant: ScButtonVariant.ghost),
+                            ScButton.icon(icon: Icons.delete_outline, onPressed: () async {
                                 await ref
                                     .read(apiClientProvider)
                                     .delete('/api/space/apps/${a.id}');
                                 ref.invalidate(spaceAppsProvider);
-                              },
-                            ),
+                              }, tooltip: context.tr('Uninstall'), size: ScButtonSize.sm, variant: ScButtonVariant.danger),
                           ],
+                        ),
                         ),
                       ),
                   ],
@@ -5196,9 +4912,7 @@ class _SpaceAppDetailDialog extends ConsumerWidget {
                           fontSize: 16,
                           fontWeight: FontWeight.w700)),
                 ),
-                IconButton(
-                    icon: const Icon(Icons.close, size: 18),
-                    onPressed: () => Navigator.pop(context)),
+                ScButton.icon(icon: Icons.close, onPressed: () => Navigator.pop(context), size: ScButtonSize.sm),
               ]),
               const SizedBox(height: AppTokens.s8),
               Expanded(
@@ -5254,7 +4968,7 @@ class _SpaceAppDetailDialog extends ConsumerWidget {
                                 runSpacing: AppTokens.s6,
                                 children: [
                                   for (final s in skills)
-                                    _MiniTag(
+                                    ScPill.colored(
                                         s is Map
                                             ? '${s['name'] ?? s}'
                                             : '$s',
@@ -5287,7 +5001,7 @@ class _SpaceAppDetailDialog extends ConsumerWidget {
                                   for (final w in widgets.whereType<Map>())
                                     Tooltip(
                                       message: '${w['description'] ?? ''}',
-                                      child: _MiniTag(
+                                      child: ScPill.colored(
                                           '${w['name'] ?? w['id']} · '
                                           '${(w['surfaces'] as List?)?.join('/') ?? 'dashboard'}',
                                           AppTokens.cyan),
@@ -5369,8 +5083,7 @@ class _SpaceAppDetailDialog extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  FilledButton.icon(
-                    onPressed: () async {
+                  ScButton(label: context.tr('Restart'), icon: Icons.restart_alt, onPressed: () async {
                       final messenger = ScaffoldMessenger.of(context);
                       messenger.showSnackBar(SnackBar(
                         content: Text(context.tr('Restarting…')),
@@ -5392,10 +5105,7 @@ class _SpaceAppDetailDialog extends ConsumerWidget {
                             content: Text(context.trArgs(
                                 'Restart failed: {e}', {'e': e}))));
                       }
-                    },
-                    icon: const Icon(Icons.restart_alt, size: 16),
-                    label: Text(context.tr('Restart')),
-                  ),
+                    }, variant: ScButtonVariant.primary),
                 ],
               ),
             ],
@@ -5560,22 +5270,19 @@ class _LogsBlockState extends ConsumerState<_LogsBlock> {
                       fontWeight: FontWeight.w600)),
             ),
             const Spacer(),
-            IconButton(
+            ScButton.icon(
               tooltip: context.tr('Copy all logs'),
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              icon: Icon(Icons.copy_all,
-                  size: 15, color: hasLogs ? c.textMuted : c.textMuted.withValues(alpha: 0.4)),
+              icon: Icons.copy_all,
+              size: ScButtonSize.sm,
+              variant: ScButtonVariant.ghost,
               onPressed: hasLogs ? _copy : null,
             ),
             const SizedBox(width: AppTokens.s8),
-            IconButton(
+            ScButton.icon(
               tooltip: context.tr('Refresh logs'),
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              icon: Icon(Icons.refresh, size: 15, color: c.textMuted),
+              icon: Icons.refresh,
+              size: ScButtonSize.sm,
+              variant: ScButtonVariant.ghost,
               onPressed: _fetch,
             ),
           ],
@@ -5613,26 +5320,6 @@ class _LogsBlockState extends ConsumerState<_LogsBlock> {
     );
   }
 }
-
-/// Small role/status pill used in settings lists.
-class _MiniTag extends StatelessWidget {
-  const _MiniTag(this.label, this.color);
-  final String label;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(AppTokens.rSm),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                color: color, fontSize: 11, fontWeight: FontWeight.w600)),
-      );
-}
-
-
 
 /// "Add model from Hugging Face" card with pre-download compatibility check.
 ///
@@ -5749,16 +5436,7 @@ class _HfAddModelCardState extends ConsumerState<_HfAddModelCard> {
               ),
             ),
             const SizedBox(width: AppTokens.s8),
-            OutlinedButton.icon(
-              onPressed: _busy || _input.text.trim().isEmpty ? null : _check,
-              icon: _busy
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.rule, size: 16),
-              label: Text(context.tr('Check')),
-            ),
+            ScButton(label: context.tr('Check'), icon: _busy ? null : Icons.rule, onPressed: _busy || _input.text.trim().isEmpty ? null : _check),
           ]),
           if (_error != null) ...[
             const SizedBox(height: AppTokens.s8),
@@ -5808,12 +5486,7 @@ class _HfAddModelCardState extends ConsumerState<_HfAddModelCard> {
                 ),
                 if (supported || inconclusive) ...[
                   const SizedBox(width: AppTokens.s8),
-                  FilledButton.icon(
-                    onPressed: _busy ? null : _download,
-                    icon: const Icon(Icons.download, size: 16),
-                    label: Text(
-                        context.tr(supported ? 'Download' : 'Try anyway')),
-                  ),
+                  ScButton(label: context.tr(supported ? 'Download' : 'Try anyway'), icon: Icons.download, onPressed: _busy ? null : _download, variant: ScButtonVariant.primary),
                 ],
               ]),
             ),
@@ -5896,9 +5569,7 @@ class _MediaSettingsCardState extends ConsumerState<_MediaSettingsCard> {
                   : text),
             ),
             actions: [
-              TextButton(
-                  onPressed: () => Navigator.of(dctx).pop(),
-                  child: Text(dctx.tr('Close'))),
+              ScButton(label: dctx.tr('Close'), onPressed: () => Navigator.of(dctx).pop(), variant: ScButtonVariant.ghost),
             ],
           ),
         );
@@ -5998,9 +5669,7 @@ class _MediaSettingsCardState extends ConsumerState<_MediaSettingsCard> {
             ),
           ),
           actions: [
-            TextButton(
-                onPressed: () => Navigator.of(dctx).pop(),
-                child: Text(dctx.tr('Close'))),
+            ScButton(label: dctx.tr('Close'), onPressed: () => Navigator.of(dctx).pop(), variant: ScButtonVariant.ghost),
           ],
         ),
       );
@@ -6306,49 +5975,28 @@ class _MediaSettingsCardState extends ConsumerState<_MediaSettingsCard> {
           const SizedBox(height: AppTokens.s8),
           Row(
             children: [
-              FilledButton(
-                  onPressed: _save, child: Text(context.tr('Save'))),
+              ScButton(label: context.tr('Save'), onPressed: _save, variant: ScButtonVariant.primary),
               if (_isTts) ...[
                 const SizedBox(width: AppTokens.s8),
-                OutlinedButton.icon(
-                  onPressed: _testing ? null : _test,
-                  icon: _testing
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.play_arrow_rounded, size: 18),
-                  label: Text(context.tr('Test voice')),
-                ),
+                ScButton(label: context.tr('Test voice'), icon: _testing ? null : Icons.play_arrow_rounded, onPressed: _testing ? null : _test),
               ],
               if (_isOcr) ...[
                 const SizedBox(width: AppTokens.s8),
-                OutlinedButton.icon(
-                  onPressed: _testing ? null : _testOcr,
-                  icon: _testing
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.image_outlined, size: 16),
-                  label: Text(context.tr('Test (pick image)')),
-                ),
+                ScButton(label: context.tr('Test (pick image)'), icon: _testing ? null : Icons.image_outlined, onPressed: _testing ? null : _testOcr),
               ],
               if (_isWhisper) ...[
                 const SizedBox(width: AppTokens.s8),
-                OutlinedButton.icon(
+                ScButton(
                   onPressed: _testing ? null : _testWhisper,
                   icon: _testing
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : Icon(_recording ? Icons.stop : Icons.mic_none,
-                          size: 18,
-                          color: _recording ? AppTokens.danger : null),
-                  label: Text(context.tr(_recording
+                      ? null
+                      : (_recording ? Icons.stop : Icons.mic_none),
+                  variant: _recording
+                      ? ScButtonVariant.danger
+                      : ScButtonVariant.normal,
+                  label: context.tr(_recording
                       ? 'Stop & transcribe'
-                      : 'Record & transcribe')),
+                      : 'Record & transcribe'),
                 ),
               ],
               if (_flash != null) ...[

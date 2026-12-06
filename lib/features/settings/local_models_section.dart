@@ -20,6 +20,7 @@ import 'decision_widgets.dart';
 import 'runtime_models.dart' show RuntimeCandidate, RuntimeProcessInfo;
 import 'settings_layout.dart';
 import 'settings_screen.dart' show SettingsBody;
+import '../../widgets/ui/ui.dart';
 
 /// TurboFieldfareRepack's only source. Must match `SupportedModelSource`.
 const _gturboRepo = 'mlx-community/gemma-4-26b-a4b-it-4bit';
@@ -239,13 +240,8 @@ class _LocalModelsSectionState extends ConsumerState<LocalModelsSection> {
         title: Text(ctx.trArgs('Delete {name}?', {'name': m.name})),
         content: Text(ctx.tr('Its files are deleted from disk.')),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('Cancel'))),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppTokens.danger),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(ctx.tr('Delete')),
-          ),
+          ScButton(label: ctx.tr('Cancel'), onPressed: () => Navigator.pop(ctx, false), variant: ScButtonVariant.ghost),
+          ScButton(label: ctx.tr('Delete'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
         ],
       ),
     );
@@ -271,13 +267,8 @@ class _LocalModelsSectionState extends ConsumerState<LocalModelsSection> {
             title: Text(ctx.tr('Unload and delete?')),
             content: Text(e.message),
             actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('Cancel'))),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: AppTokens.danger),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(ctx.tr('Unload and delete')),
-              ),
+              ScButton(label: ctx.tr('Cancel'), onPressed: () => Navigator.pop(ctx, false), variant: ScButtonVariant.ghost),
+              ScButton(label: ctx.tr('Unload and delete'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
             ],
           ),
         );
@@ -369,11 +360,7 @@ class _LocalModelsSectionState extends ConsumerState<LocalModelsSection> {
                             color: c.textMuted, fontSize: 11.5, fontFamily: 'monospace'),
                       ),
                     ),
-                    FilledButton.icon(
-                      onPressed: _openDownloadDialog,
-                      icon: const Icon(Icons.download, size: 16),
-                      label: Text(context.tr('Download')),
-                    ),
+                    ScButton(label: context.tr('Download'), icon: Icons.download, onPressed: _openDownloadDialog, variant: ScButtonVariant.primary),
                   ],
                 ),
                 const SizedBox(height: AppTokens.s8),
@@ -388,17 +375,9 @@ class _LocalModelsSectionState extends ConsumerState<LocalModelsSection> {
                   spacing: AppTokens.s8,
                   runSpacing: AppTokens.s8,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: () => _downloadGturbo(),
-                      icon: const Icon(Icons.memory, size: 16),
-                      label: Text(context.tr('Download Gemma 4')),
-                    ),
+                    ScButton(label: context.tr('Download Gemma 4'), icon: Icons.memory, onPressed: () => _downloadGturbo()),
                     if (data.models.any((m) => m.format == 'gturbo' && !m.vision))
-                      OutlinedButton.icon(
-                        onPressed: () => _downloadGturbo(vision: true),
-                        icon: const Icon(Icons.image_outlined, size: 16),
-                        label: Text(context.tr('Download image pack')),
-                      ),
+                      ScButton(label: context.tr('Download image pack'), icon: Icons.image_outlined, onPressed: () => _downloadGturbo(vision: true)),
                   ],
                 ),
                 const SizedBox(height: AppTokens.s12),
@@ -459,7 +438,7 @@ class _DownloadProgressRow extends StatelessWidget {
               child: Text(download.repo,
                   style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.w600)),
             ),
-            TextButton(onPressed: onCancel, child: Text(context.tr('Cancel'))),
+            ScButton(label: context.tr('Cancel'), onPressed: onCancel, variant: ScButtonVariant.ghost),
           ]),
           const SizedBox(height: 4),
           LinearProgressIndicator(value: download.percent, minHeight: 4),
@@ -558,11 +537,10 @@ class _LocalModelRow extends ConsumerWidget {
                     Text(model.name,
                         style: TextStyle(
                             color: c.textPrimary, fontWeight: FontWeight.w600)),
-                    DecisionChip(model.format.toUpperCase(),
-                        color: model.format == 'mlx' ? AppTokens.cyan : AppTokens.brand),
-                    if (model.vision) DecisionChip(context.tr('vision')),
-                    if (model.embedding) DecisionChip(context.tr('embedding')),
-                    if (model.quant != null) DecisionChip(model.quant!),
+                    ScPill.colored(model.format.toUpperCase(), model.format == 'mlx' ? AppTokens.cyan : AppTokens.brand),
+                    if (model.vision) ScPill(context.tr('vision')),
+                    if (model.embedding) ScPill(context.tr('embedding')),
+                    if (model.quant != null) ScPill(model.quant!),
                     Text(decisionBytes(context, model.sizeBytes),
                         style: TextStyle(color: c.textMuted, fontSize: 12)),
                   ],
@@ -575,7 +553,7 @@ class _LocalModelRow extends ConsumerWidget {
                 ],
                 const SizedBox(height: AppTokens.s4),
                 if (model.loaded)
-                  DecisionChip(context.tr('Loaded'), color: AppTokens.success, icon: Icons.bolt)
+                  ScPill.colored(context.tr('Loaded'), AppTokens.success)
                 else if (model.loading || pending == 'load')
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     const SizedBox(
@@ -607,28 +585,10 @@ class _LocalModelRow extends ConsumerWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (!model.loaded)
-                FilledButton.icon(
-                  onPressed: busy || noRuntime ? null : onLoad,
-                  icon: pending == 'load'
-                      ? const SizedBox(
-                          width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.play_arrow_rounded, size: 16),
-                  label: Text(context.tr('Load')),
-                )
+                ScButton(label: context.tr('Load'), icon: pending == 'load' ? null : Icons.play_arrow_rounded, onPressed: busy || noRuntime ? null : onLoad, variant: ScButtonVariant.primary)
               else
-                OutlinedButton.icon(
-                  onPressed: busy ? null : onUnload,
-                  icon: const Icon(Icons.power_settings_new, size: 16),
-                  label: Text(context.tr('Unload')),
-                ),
-              IconButton(
-                // Deleting a loaded model is allowed — `_deleteAttempt` offers
-                // to unload-and-delete on the daemon's 409, so pre-disabling
-                // this for a loaded model would make that flow unreachable.
-                tooltip: context.tr('Delete'),
-                onPressed: busy ? null : onDelete,
-                icon: const Icon(Icons.delete_outline, size: 18, color: AppTokens.danger),
-              ),
+                ScButton(label: context.tr('Unload'), icon: Icons.power_settings_new, onPressed: busy ? null : onUnload),
+              ScButton.icon(icon: Icons.delete_outline, onPressed: busy ? null : onDelete, tooltip: context.tr('Delete'), size: ScButtonSize.sm, variant: ScButtonVariant.danger),
             ],
           ),
         ],
@@ -764,10 +724,7 @@ class _DownloadModelDialogState extends ConsumerState<DownloadModelDialog> {
                 ),
               ),
               const SizedBox(width: AppTokens.s8),
-              OutlinedButton(
-                onPressed: _loadingFiles ? null : _fetchFiles,
-                child: Text(context.tr('Look up')),
-              ),
+              ScButton(label: context.tr('Look up'), onPressed: _loadingFiles ? null : _fetchFiles),
             ]),
             if (_loadingFiles) ...[
               const SizedBox(height: AppTokens.s12),
@@ -836,14 +793,8 @@ class _DownloadModelDialogState extends ConsumerState<DownloadModelDialog> {
         ),
       ),
       actions: [
-        TextButton(
-            onPressed: () => Navigator.of(context).pop(false), child: Text(context.tr('Cancel'))),
-        FilledButton(
-          onPressed: _starting || !_lookupDone || _format == 'unknown' ? null : _start,
-          child: _starting
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(context.tr('Download')),
-        ),
+        ScButton(label: context.tr('Cancel'), onPressed: () => Navigator.of(context).pop(false), variant: ScButtonVariant.ghost),
+        ScButton(label: context.tr('Download'), onPressed: _starting || !_lookupDone || _format == 'unknown' ? null : _start, variant: ScButtonVariant.primary),
       ],
     );
   }
@@ -1115,13 +1066,7 @@ class _LocalModelsSettingsCardState extends ConsumerState<LocalModelsSettingsCar
           ),
           const SizedBox(height: AppTokens.s12),
           Row(children: [
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.save_outlined, size: 16),
-              label: Text(context.tr('Save')),
-            ),
+            ScButton(label: context.tr('Save'), icon: _saving ? null : Icons.save_outlined, onPressed: _saving ? null : _save, variant: ScButtonVariant.primary),
             if (_flash != null) ...[
               const SizedBox(width: AppTokens.s12),
               Text(_flash!, style: TextStyle(color: c.textMuted, fontSize: 12)),

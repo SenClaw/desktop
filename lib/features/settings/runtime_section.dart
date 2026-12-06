@@ -13,10 +13,11 @@ import '../../core/i18n/l10n.dart';
 import '../../core/transport/api_client.dart' show ApiException;
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
-import 'decision_widgets.dart' show decisionCard, decisionNotice, DecisionChip;
+import 'decision_widgets.dart' show decisionCard, decisionNotice;
 import 'runtime_catalog.dart';
 import 'runtime_models.dart';
 import 'settings_screen.dart' show SettingsBody;
+import '../../widgets/ui/ui.dart';
 
 class RuntimeSection extends ConsumerStatefulWidget {
   const RuntimeSection({super.key});
@@ -193,16 +194,7 @@ class _RuntimeSectionState extends ConsumerState<RuntimeSection> {
                   ),
                   child: Row(
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: _checkingUpdates ? null : _checkUpdates,
-                        icon: _checkingUpdates
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.refresh, size: 16),
-                        label: Text(context.tr('Check for updates')),
-                      ),
+                      ScButton(label: context.tr('Check for updates'), icon: _checkingUpdates ? null : Icons.refresh, onPressed: _checkingUpdates ? null : _checkUpdates),
                       const SizedBox(width: AppTokens.s12),
                       DropdownButton<String>(
                         value: state.settings.channel,
@@ -302,7 +294,7 @@ class _SlotRow extends StatelessWidget {
                                   child: Text(cand.name,
                                       overflow: TextOverflow.ellipsis)),
                               const SizedBox(width: AppTokens.s8),
-                              DecisionChip(cand.version),
+                              ScPill(cand.version),
                             ],
                           ),
                         ),
@@ -392,7 +384,7 @@ class _ProcessRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          DecisionChip(context.tr(process.state), color: _stateColor()),
+          ScPill.colored(context.tr(process.state), _stateColor()),
           const SizedBox(width: AppTokens.s12),
           Expanded(
             child: Column(
@@ -412,11 +404,7 @@ class _ProcessRow extends StatelessWidget {
               ],
             ),
           ),
-          TextButton.icon(
-            onPressed: onStop,
-            icon: const Icon(Icons.stop_circle_outlined, size: 16),
-            label: Text(context.tr('Stop')),
-          ),
+          ScButton(label: context.tr('Stop'), icon: Icons.stop_circle_outlined, onPressed: onStop, variant: ScButtonVariant.ghost),
         ],
       ),
     );

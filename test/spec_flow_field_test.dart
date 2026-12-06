@@ -15,6 +15,7 @@ import 'package:senclaw_desktop/core/transport/api_client.dart';
 import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/settings/spec_flow_field.dart';
 import 'package:senclaw_desktop/features/settings/settings_screen.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 /// Settings → General → Agent behavior → "Design before code": the three-way
 /// `specFlow` selector. The daemon (`GET|POST /api/agent-behavior`) is faked in
@@ -115,9 +116,12 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
-Set<String> _selected(WidgetTester tester) => tester
-    .widget<SegmentedButton<String>>(find.byKey(const ValueKey('spec-flow')))
-    .selected;
+Set<String> _selected(WidgetTester tester) {
+  final v = tester
+      .widget<ScSegmented<String?>>(find.byKey(const ValueKey('spec-flow')))
+      .value;
+  return {?v};
+}
 
 Finder _segment(String label) => find.descendant(
     of: find.byKey(const ValueKey('spec-flow')), matching: find.text(label));

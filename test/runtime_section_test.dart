@@ -9,6 +9,7 @@ import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/settings/runtime_models.dart' show RuntimeCandidate;
 import 'package:senclaw_desktop/features/settings/runtime_section.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 Map<String, dynamic> _runtimes({bool autoUpdate = false, bool multiVersionGguf = false}) => {
       'platform': 'darwin-arm64',
@@ -420,9 +421,9 @@ void main() {
     await _pump(tester);
 
     expect(find.text('✓ Latest version'), findsOneWidget, reason: 'llama.cpp-metal is up to date');
-    expect(find.widgetWithText(FilledButton, 'Update'), findsOneWidget, reason: 'sen-mlx has an update');
+    expect(find.widgetWithText(ScButton, 'Update'), findsOneWidget, reason: 'sen-mlx has an update');
     expect(find.text('1.1.0'), findsOneWidget, reason: 'the target version of the update is shown');
-    expect(find.widgetWithText(FilledButton, 'Install'), findsOneWidget, reason: 'sen-ocr is not installed');
+    expect(find.widgetWithText(ScButton, 'Install'), findsOneWidget, reason: 'sen-ocr is not installed');
     expect(find.text('Not published yet'), findsOneWidget, reason: 'sen-tts has no package yet');
     expect(find.text('Incompatible'), findsOneWidget, reason: 'sen-whisper-x86 does not run on this platform');
     expect(find.text('Installed'), findsOneWidget, reason: 'sen-browser came from a local package, none published');
@@ -438,7 +439,7 @@ void main() {
   testWidgets('tapping Install sends the install request for that runtime', (tester) async {
     final api = await _pump(tester);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Install'));
+    await tester.tap(find.widgetWithText(ScButton, 'Install'));
     await tester.pump();
 
     final call = api.lastCall('POST /api/runtimes/install');
@@ -455,7 +456,7 @@ void main() {
     expect(find.text('llama.cpp-metal · b11201'), findsOneWidget);
     expect(find.textContaining('port 41234'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Stop'));
+    await tester.tap(find.widgetWithText(ScButton, 'Stop'));
     await tester.pumpAndSettle();
 
     final call = api.lastCall('POST /api/runtimes/processes/');

@@ -9,6 +9,7 @@ import 'package:senclaw_desktop/core/update/update_service.dart';
 import 'package:senclaw_desktop/features/settings/settings_screen.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 const _target = 'aarch64-apple-darwin';
 
@@ -59,7 +60,7 @@ void main() {
 
     expect(find.textContaining('0.2.0'), findsWidgets, reason: 'shows what you run');
     expect(find.text('Version 0.3.0 is available.'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Download'), findsOneWidget);
+    expect(find.widgetWithText(ScButton, 'Download'), findsOneWidget);
     expect(find.textContaining("What's new in 0.3.0"), findsOneWidget);
   });
 
@@ -77,8 +78,8 @@ void main() {
     await pumpSection(tester, currentVersion: '0.3.0');
 
     expect(find.text('You are on the latest version.'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Download'), findsNothing);
-    expect(find.widgetWithText(OutlinedButton, 'Check now'), findsOneWidget);
+    expect(find.widgetWithText(ScButton, 'Download'), findsNothing);
+    expect(find.widgetWithText(ScButton, 'Check now'), findsOneWidget);
   });
 
   // The updater must never offer to overwrite a developer's own build.
@@ -87,8 +88,8 @@ void main() {
     await pumpSection(tester, currentVersion: 'dev', check: false);
 
     expect(find.text('Development build'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Download'), findsNothing);
-    expect(find.widgetWithText(OutlinedButton, 'Check now'), findsNothing);
+    expect(find.widgetWithText(ScButton, 'Download'), findsNothing);
+    expect(find.widgetWithText(ScButton, 'Check now'), findsNothing);
     expect(find.textContaining('senclaw install desktop'), findsOneWidget);
   });
 
@@ -113,7 +114,7 @@ void main() {
 
     expect(find.textContaining('not to be notified about 0.3.0'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Notify me again'));
+    await tester.tap(find.widgetWithText(ScButton, 'Notify me again'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('not to be notified'), findsNothing);
@@ -134,7 +135,7 @@ void main() {
 
   testWidgets('nothing silenced means no undo row', (tester) async {
     await pumpSection(tester, currentVersion: '0.2.0');
-    expect(find.widgetWithText(TextButton, 'Notify me again'), findsNothing);
+    expect(find.widgetWithText(ScButton, 'Notify me again'), findsNothing);
   });
 
   testWidgets('install asks before killing running agents', (tester) async {
@@ -147,8 +148,8 @@ void main() {
         container.read(updateProvider).copyWith(phase: UpdatePhase.ready);
     await tester.pump();
 
-    expect(find.widgetWithText(FilledButton, 'Install & Restart'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Install & Restart'));
+    expect(find.widgetWithText(ScButton, 'Install & Restart'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ScButton, 'Install & Restart'));
     await tester.pumpAndSettle();
 
     expect(find.text('Install update?'), findsOneWidget);

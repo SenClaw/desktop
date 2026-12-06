@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/i18n/l10n.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 
 /// The three modes the daemon accepts, in the order they are offered. Anything
 /// else is a 400 there, so the field never sends a value outside this list.
@@ -82,21 +83,19 @@ class _SpecFlowFieldState extends State<SpecFlowField> {
                 'Whether the agent needs an approved spec before it changes code.'),
             style: TextStyle(color: c.textMuted, fontSize: 12)),
         const SizedBox(height: AppTokens.s12),
-        SegmentedButton<String>(
-          key: const ValueKey('spec-flow'),
-          showSelectedIcon: false,
-          emptySelectionAllowed: true,
-          segments: [
-            for (final m in kSpecFlowModes)
-              ButtonSegment(
-                  value: m,
-                  label: Text(context.tr(_modeLabel[m]!)),
-                  enabled: _pending == null),
-          ],
-          selected: kSpecFlowModes.contains(shown) ? {shown} : {},
-          onSelectionChanged: (s) {
-            if (s.isNotEmpty) _choose(s.first);
-          },
+        IgnorePointer(
+          ignoring: _pending != null,
+          child: ScSegmented<String?>(
+            key: const ValueKey('spec-flow'),
+            segments: [
+              for (final m in kSpecFlowModes)
+                ScSegment<String?>(m, context.tr(_modeLabel[m]!)),
+            ],
+            value: kSpecFlowModes.contains(shown) ? shown : null,
+            onChanged: (v) {
+              if (v != null) _choose(v);
+            },
+          ),
         ),
         const SizedBox(height: AppTokens.s12),
         for (final m in kSpecFlowModes)

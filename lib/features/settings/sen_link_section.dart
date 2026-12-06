@@ -12,6 +12,7 @@ import 'cowork_common.dart';
 import 'sen_link_apps.dart';
 import 'sen_link_knowledge.dart';
 import 'settings_screen.dart' show SettingsBody;
+import '../../widgets/ui/ui.dart';
 
 /// `TASK_STATE_WORKING` → `working`.
 String taskStateLabel(String s) => s.replaceFirst('TASK_STATE_', '').toLowerCase().replaceAll('_', ' ');
@@ -290,14 +291,10 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
         Text(context.tr('Nearby SenClaws'), style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.w600, fontSize: 13)),
         Tooltip(
           message: context.tr('A scan tries to connect to the SLink port on every address of this machine\'s networks. Some company networks flag that.'),
-          child: OutlinedButton(
-            key: const Key('sl-scan'),
-            onPressed: enabled && !running ? _startScan : null,
-            child: Text(context.tr('Scan network')),
-          ),
+          child: ScButton(key: const Key('sl-scan'), label: context.tr('Scan network'), onPressed: enabled && !running ? _startScan : null),
         ),
         if (running)
-          OutlinedButton(key: const Key('sl-scan-cancel'), onPressed: _cancelScan, child: Text(context.tr('Cancel'))),
+          ScButton(key: const Key('sl-scan-cancel'), label: context.tr('Cancel'), onPressed: _cancelScan),
       ]),
       if (running && scan != null) ...[
         const SizedBox(height: AppTokens.s8),
@@ -344,7 +341,7 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
               if (d['pairable'] == true) Text(context.tr('has an invite'), style: const TextStyle(color: AppTokens.success, fontSize: 12)),
               for (final src in (d['sources'] as List?) ?? const [])
                 Text(src == 'mdns' ? context.tr('announced') : context.tr('scan'), style: TextStyle(color: c.textMuted, fontSize: 12)),
-              TextButton(key: Key('sl-use-${d['daemonId']}'), onPressed: () => _use(d), child: Text(context.tr('Use'))),
+              ScButton(key: Key('sl-use-${d['daemonId']}'), label: context.tr('Use'), onPressed: () => _use(d), variant: ScButtonVariant.ghost),
             ]),
           ),
       if (notAnnouncing)
@@ -385,9 +382,10 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
     final c = context.colors;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       SelectableText(text, style: TextStyle(fontFamily: AppTokens.fontMono, fontSize: size, color: c.textPrimary)),
-      IconButton(
-        visualDensity: VisualDensity.compact,
-        icon: const Icon(Icons.copy, size: 14),
+      ScButton.icon(
+        icon: Icons.copy,
+        size: ScButtonSize.sm,
+        variant: ScButtonVariant.ghost,
         onPressed: () => Clipboard.setData(ClipboardData(text: text)),
       ),
     ]);
@@ -411,8 +409,8 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
           title: Text(ctx.tr('Run this peer\'s tasks without review?')),
           content: Text(ctx.tr('With assignee claude-code this gives the peer a shell on this machine.')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('Cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('Confirm'))),
+            ScButton(label: ctx.tr('Cancel'), onPressed: () => Navigator.pop(ctx, false), variant: ScButtonVariant.ghost),
+            ScButton(label: ctx.tr('Confirm'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
           ],
         ),
       );
@@ -478,8 +476,8 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
             ]),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('Cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('Send'))),
+            ScButton(label: ctx.tr('Cancel'), onPressed: () => Navigator.pop(ctx, false), variant: ScButtonVariant.ghost),
+            ScButton(label: ctx.tr('Send'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
           ],
         ),
       ),
@@ -531,12 +529,7 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
                   color: AppTokens.warning,
                 ),
               ),
-              IconButton(
-                key: const Key('sl-migrated-close'),
-                tooltip: context.tr('Close'),
-                icon: const Icon(Icons.close, size: 16),
-                onPressed: () => setState(() => _migratedShown = false),
-              ),
+              ScButton.icon(key: const Key('sl-migrated-close'), icon: Icons.close, onPressed: () => setState(() => _migratedShown = false), tooltip: context.tr('Close'), size: ScButtonSize.sm),
             ]),
           coworkCard(
             context,
@@ -546,10 +539,9 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
                 context.tr('Connect this SenClaw to another one on the same network (A2A protocol) to hand tasks back and forth. Tasks a peer sends land on a kanban board.'),
                 style: TextStyle(color: c.textMuted, fontSize: 12),
               ),
-              SwitchListTile(
+              ScSwitchRow(
                 key: const Key('sl-enabled'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(context.tr('Enabled'), style: const TextStyle(fontSize: 13)),
+                label: context.tr('Enabled'),
                 value: _enabled,
                 onChanged: (v) => setState(() => _enabled = v),
               ),
@@ -583,14 +575,10 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
                             onChanged: (_) => setState(() {}),
                             decoration: const InputDecoration(isDense: true)))),
               ]),
-              SwitchListTile(
+              ScSwitchRow(
                 key: const Key('sl-discoverable'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(context.tr('Visible to others'), style: const TextStyle(fontSize: 13)),
-                subtitle: Text(
-                  context.tr('Off: another SenClaw cannot find this one by checking or scanning its address. Pairing with a typed address and a code still works.'),
-                  style: TextStyle(color: c.textMuted, fontSize: 12),
-                ),
+                label: context.tr('Visible to others'),
+                description: context.tr('Off: another SenClaw cannot find this one by checking or scanning its address. Pairing with a typed address and a code still works.'),
                 value: _discoverable,
                 onChanged: (v) => setState(() => _discoverable = v),
               ),
@@ -610,7 +598,7 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
                         child: TextField(controller: _workspace, decoration: const InputDecoration(isDense: true)))),
                 SizedBox(width: 180, child: coworkField(context, label: context.tr('Default assignee'), child: TextField(controller: _assignee, decoration: const InputDecoration(hintText: 'claude-code', isDense: true)))),
               ]),
-              FilledButton(key: const Key('sl-save'), onPressed: _saving ? null : _save, child: Text(context.tr('Save'))),
+              ScButton(key: const Key('sl-save'), label: context.tr('Save'), onPressed: _saving ? null : _save, variant: ScButtonVariant.primary),
             ]),
           ),
           coworkCard(
@@ -619,11 +607,7 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (_settings?['enabled'] != true) coworkNotice(context, context.tr('Enable SLink and save first.')),
               Wrap(spacing: AppTokens.s12, runSpacing: AppTokens.s8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                OutlinedButton(
-                  key: const Key('sl-invite'),
-                  onPressed: _settings?['enabled'] == true ? _createInvite : null,
-                  child: Text(context.tr('Create invite code')),
-                ),
+                ScButton(key: const Key('sl-invite'), label: context.tr('Create invite code'), onPressed: _settings?['enabled'] == true ? _createInvite : null),
                 if (_invite != null) ...[
                   _copyable(_invite!.code, size: 18),
                   Text(
@@ -661,11 +645,7 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
                         onSubmitted: (v) => v.trim().isEmpty ? null : _check(),
                         decoration: InputDecoration(
                             hintText: context.tr('IP or name of the other SenClaw, e.g. 192.168.1.20 or mac-mini.local'), isDense: true))),
-                OutlinedButton(
-                  key: const Key('sl-check'),
-                  onPressed: _probing || _pairAddr.text.trim().isEmpty ? null : _check,
-                  child: Text(context.tr('Check')),
-                ),
+                ScButton(key: const Key('sl-check'), label: context.tr('Check'), onPressed: _probing || _pairAddr.text.trim().isEmpty ? null : _check),
                 SizedBox(
                     width: 160,
                     child: TextField(
@@ -673,12 +653,7 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
                         controller: _pairCode,
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(hintText: context.tr('Invite code'), isDense: true))),
-                FilledButton.icon(
-                  key: const Key('sl-pair'),
-                  onPressed: _settings?['enabled'] == true && _pairAddr.text.trim().isNotEmpty && _pairCode.text.trim().isNotEmpty ? _pair : null,
-                  icon: const Icon(Icons.link, size: 16),
-                  label: Text(context.tr('Pair')),
-                ),
+                ScButton(key: const Key('sl-pair'), label: context.tr('Pair'), icon: Icons.link, onPressed: _settings?['enabled'] == true && _pairAddr.text.trim().isNotEmpty && _pairCode.text.trim().isNotEmpty ? _pair : null, variant: ScButtonVariant.primary),
               ]),
               if (_probe != null) ...[
                 const SizedBox(height: AppTokens.s8),
@@ -774,37 +749,33 @@ class _SenLinkSectionState extends ConsumerState<SenLinkSection> {
             onFieldSubmitted: (v) => _patch(id, {'assignee': v.trim()}),
           ),
         ),
-        IconButton(
-          tooltip: context.tr('Send task'),
-          icon: const Icon(Icons.send, size: 18),
-          onPressed: canSend ? () => _sendTask(p) : null,
-        ),
-        IconButton(
+        ScButton.icon(icon: Icons.send, onPressed: canSend ? () => _sendTask(p) : null, tooltip: context.tr('Send task'), size: ScButtonSize.sm),
+        ScButton.icon(
           key: ValueKey('sl-expand-$id'),
           tooltip: context.tr('Tasks and knowledge'),
-          icon: Icon(_openPeer == id ? Icons.expand_less : Icons.expand_more, size: 18),
+          icon: _openPeer == id ? Icons.expand_less : Icons.expand_more,
+          size: ScButtonSize.sm,
+          variant: ScButtonVariant.ghost,
           onPressed: () => _togglePeer(id, canSend: canSend),
         ),
-        IconButton(
-          tooltip: context.tr('Remove this peer?'),
-          icon: const Icon(Icons.delete_outline, size: 18, color: AppTokens.danger),
-          onPressed: () => _remove(id),
-        ),
+        ScButton.icon(icon: Icons.delete_outline, onPressed: () => _remove(id), tooltip: context.tr('Remove this peer?'), size: ScButtonSize.sm, variant: ScButtonVariant.danger),
       ]),
       if (_openPeer == id)
         Padding(
           padding: const EdgeInsets.only(left: AppTokens.s12, bottom: AppTokens.s8),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SegmentedButton<String>(
+            ScSegmented<String>(
               key: ValueKey('sl-tabs-$id'),
-              showSelectedIcon: false,
               segments: [
-                ButtonSegment(value: 'tasks', label: Text(context.tr('Tasks')), enabled: canSend),
-                ButtonSegment(value: 'knowledge', label: Text(context.tr('Knowledge'))),
-                ButtonSegment(value: 'apps', label: Text(context.tr('Apps'))),
+                ScSegment('tasks', context.tr('Tasks')),
+                ScSegment('knowledge', context.tr('Knowledge')),
+                ScSegment('apps', context.tr('Apps')),
               ],
-              selected: {_peerTab},
-              onSelectionChanged: (s) => _pickPeerTab(id, s.first),
+              value: _peerTab,
+              onChanged: (v) {
+                if (v == 'tasks' && !canSend) return;
+                _pickPeerTab(id, v);
+              },
             ),
             const SizedBox(height: AppTokens.s8),
             if (_peerTab == 'knowledge')

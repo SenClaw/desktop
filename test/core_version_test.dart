@@ -19,6 +19,7 @@ import 'package:senclaw_desktop/theme/app_theme.dart';
 import 'package:senclaw_desktop/widgets/core_mismatch_banner.dart';
 
 import 'support/i18n_keys.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 /// A supervisor frozen in one phase; nothing is spawned or probed.
 class _Supervisor extends DaemonSupervisor {
@@ -183,7 +184,7 @@ void main() {
             'which it did not start. The core in this app is 0.2.9 (bbbbbbbbbbbb).'),
         findsOneWidget);
     // Banner and card both offer the way back.
-    expect(find.widgetWithText(FilledButton, 'Use bundled core'), findsNWidgets(2));
+    expect(find.text('Use bundled core'), findsNWidgets(2));
     expect(find.text('Running from /Users/me/.local/bin/senclaw'), findsOneWidget);
     expect(find.text('Core in this app: 0.2.9 (bbbbbbbbbbbb)'), findsOneWidget);
     expect(find.text('Standalone install'), findsOneWidget);
@@ -191,7 +192,7 @@ void main() {
     await tester.tap(find.byTooltip('Close'));
     await tester.pump();
     expect(find.textContaining('which it did not start'), findsNothing);
-    expect(find.widgetWithText(FilledButton, 'Use bundled core'), findsOneWidget,
+    expect(find.text('Use bundled core'), findsOneWidget,
         reason: 'the card keeps saying so after the banner is closed');
     expect(tester.takeException(), isNull);
   });
@@ -200,7 +201,7 @@ void main() {
     await _pump(tester,
         phase: DaemonPhase.adopted, running: _adopted, bundled: _bundled);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Use bundled core').first);
+    await tester.tap(find.text('Use bundled core').first);
     await tester.pumpAndSettle();
     expect(find.text('Switch to the core in this app?'), findsOneWidget);
     expect(find.textContaining('on port 18788 is stopped'), findsOneWidget);
@@ -218,7 +219,7 @@ void main() {
         bundled: _bundled);
 
     expect(find.textContaining('which it did not start'), findsNothing);
-    expect(find.widgetWithText(FilledButton, 'Use bundled core'), findsNothing);
+    expect(find.text('Use bundled core'), findsNothing);
     expect(
         find.text(
             'Already running when this app started — this app did not start it.'),

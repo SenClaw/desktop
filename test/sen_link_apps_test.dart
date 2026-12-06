@@ -18,6 +18,7 @@ import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/settings/sen_link_apps.dart';
 import 'package:senclaw_desktop/features/settings/sen_link_section.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 Future<bool> _loadRealFont() async {
   final root = Platform.environment['FLUTTER_ROOT'];
@@ -159,7 +160,7 @@ Widget _app(_Daemon api, Widget home, {String lang = 'en'}) => ProviderScope(
 
 Finder _dir(String collection, String label) => find.descendant(of: find.byKey(ValueKey('sl-a-dir-ssh-manager-$collection')), matching: find.text(label));
 
-bool _enabled(WidgetTester tester, String key) => tester.widget<ButtonStyleButton>(find.byKey(ValueKey(key))).onPressed != null;
+bool _enabled(WidgetTester tester, String key) => tester.widget<ScButton>(find.byKey(ValueKey(key))).onPressed != null;
 
 void main() {
   setUpAll(() async {

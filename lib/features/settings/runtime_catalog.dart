@@ -16,6 +16,7 @@ import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
 import 'decision_widgets.dart';
 import 'runtime_models.dart';
+import '../../widgets/ui/ui.dart';
 
 class RuntimeCatalogCard extends ConsumerStatefulWidget {
   const RuntimeCatalogCard({
@@ -136,12 +137,8 @@ class _RuntimeCatalogCardState extends ConsumerState<RuntimeCatalogCard> {
             title: Text(ctx.tr('Stop it and uninstall?')),
             content: Text(e.message),
             actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(ctx.tr('Cancel'))),
-              FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(ctx.tr('Stop and uninstall'))),
+              ScButton(label: ctx.tr('Cancel'), onPressed: () => Navigator.pop(ctx, false), variant: ScButtonVariant.ghost),
+              ScButton(label: ctx.tr('Stop and uninstall'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
             ],
           ),
         );
@@ -244,8 +241,7 @@ class _RuntimeCatalogCardState extends ConsumerState<RuntimeCatalogCard> {
                 ),
         ),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(), child: Text(ctx.tr('Close'))),
+          ScButton(label: ctx.tr('Close'), onPressed: () => Navigator.of(ctx).pop(), variant: ScButtonVariant.ghost),
         ],
       ),
     );
@@ -421,13 +417,13 @@ class _CatalogRow extends StatelessWidget {
                         style: TextStyle(
                             color: c.textPrimary, fontWeight: FontWeight.w600)),
                     if (installed != null) ...[
-                      DecisionChip(installed!.version),
+                      ScPill(installed!.version),
                       if (entry.updateAvailable) ...[
                         Icon(Icons.arrow_forward, size: 12, color: c.textMuted),
-                        DecisionChip(entry.latestVersion, color: AppTokens.brand),
+                        ScPill.colored(entry.latestVersion, AppTokens.brand),
                       ],
                     ] else if (entry.available)
-                      DecisionChip(entry.latestVersion),
+                      ScPill(entry.latestVersion),
                   ],
                 ),
                 if (entry.description.isNotEmpty) ...[
@@ -475,22 +471,22 @@ class _CatalogRow extends StatelessWidget {
       ]);
     }
     if (!entry.compatible) {
-      return DecisionChip(context.tr('Incompatible'), color: c.textMuted);
+      return ScPill.colored(context.tr('Incompatible'), c.textMuted);
     }
     // Installed from a local package before any release was published.
     if (installed != null && !entry.available) {
-      return DecisionChip(context.tr('Installed'), color: AppTokens.success);
+      return ScPill.colored(context.tr('Installed'), AppTokens.success);
     }
     if (!entry.available) {
-      return DecisionChip(context.tr('Not published yet'), color: c.textMuted);
+      return ScPill.colored(context.tr('Not published yet'), c.textMuted);
     }
     if (installed != null && !entry.updateAvailable) {
-      return DecisionChip(context.tr('✓ Latest version'), color: AppTokens.success);
+      return ScPill.colored(context.tr('✓ Latest version'), AppTokens.success);
     }
     if (installed != null && entry.updateAvailable) {
-      return FilledButton(onPressed: onUpdate, child: Text(context.tr('Update')));
+      return ScButton(label: context.tr('Update'), onPressed: onUpdate, variant: ScButtonVariant.primary);
     }
-    return FilledButton(onPressed: onInstall, child: Text(context.tr('Install')));
+    return ScButton(label: context.tr('Install'), onPressed: onInstall, variant: ScButtonVariant.primary);
   }
 
   Widget _kebab(BuildContext context) {

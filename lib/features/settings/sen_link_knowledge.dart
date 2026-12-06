@@ -6,6 +6,7 @@ import '../../core/transport/api_client.dart' show ApiException;
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
 import 'cowork_common.dart';
+import '../../widgets/ui/ui.dart';
 
 /// What the daemon means by `noteTypes: []` when notes are on.
 const kDefaultNoteTypes = ['project', 'reference'];
@@ -218,13 +219,16 @@ class _SenLinkKnowledgePanelState extends ConsumerState<SenLinkKnowledgePanel> {
               child: SingleChildScrollView(
                 child: Wrap(spacing: AppTokens.s6, runSpacing: AppTokens.s4, children: [
                   for (final p in offered)
-                    FilterChip(
+                    ScFilterChip(
                       key: ValueKey('sl-k-profile-$p'),
-                      label: Text(p),
+                      label: p,
                       selected: draft.profiles.contains(p),
-                      onSelected: (on) => setState(() => _draft = _draft!.copyWith(
-                            profiles: on ? [..._draft!.profiles, p] : [for (final x in _draft!.profiles) if (x != p) x],
-                          )),
+                      onTap: () => setState(() {
+                        final on = !_draft!.profiles.contains(p);
+                        _draft = _draft!.copyWith(
+                          profiles: on ? [..._draft!.profiles, p] : [for (final x in _draft!.profiles) if (x != p) x],
+                        );
+                      }),
                     ),
                 ]),
               ),
@@ -235,30 +239,24 @@ class _SenLinkKnowledgePanelState extends ConsumerState<SenLinkKnowledgePanel> {
             const SizedBox(height: AppTokens.s4),
             Wrap(spacing: AppTokens.s6, children: [
               for (final t in noteTypes)
-                FilterChip(
+                ScFilterChip(
                   key: ValueKey('sl-k-type-$t'),
-                  label: Text(_noteTypeLabel(t)),
+                  label: _noteTypeLabel(t),
                   selected: draft.shownTypes.contains(t),
-                  onSelected: (on) => setState(() => _draft = _draft!.copyWith(
-                        noteTypes: on ? [..._draft!.shownTypes, t] : [for (final x in _draft!.shownTypes) if (x != t) x],
-                      )),
+                  onTap: () => setState(() {
+                    final on = !_draft!.shownTypes.contains(t);
+                    _draft = _draft!.copyWith(
+                      noteTypes: on ? [..._draft!.shownTypes, t] : [for (final x in _draft!.shownTypes) if (x != t) x],
+                    );
+                  }),
                 ),
             ]),
           ],
           const SizedBox(height: AppTokens.s8),
           Row(children: [
-            FilledButton.icon(
-              key: const Key('sl-k-save'),
-              onPressed: dirty && !_saving ? () => _save(draft) : null,
-              icon: const Icon(Icons.save, size: 16),
-              label: Text(context.tr('Save')),
-            ),
+            ScButton(key: const Key('sl-k-save'), label: context.tr('Save'), icon: Icons.save, onPressed: dirty && !_saving ? () => _save(draft) : null, variant: ScButtonVariant.primary),
             const SizedBox(width: AppTokens.s8),
-            OutlinedButton(
-              key: const Key('sl-k-revert'),
-              onPressed: dirty && !_saving ? () => setState(() => _draft = saved) : null,
-              child: Text(context.tr('Revert')),
-            ),
+            ScButton(key: const Key('sl-k-revert'), label: context.tr('Revert'), onPressed: dirty && !_saving ? () => setState(() => _draft = saved) : null),
             if (!saved.open) ...[
               const SizedBox(width: AppTokens.s8),
               Text(context.tr('closed'), key: const Key('sl-k-closed'), style: TextStyle(color: c.textMuted, fontSize: 12)),
@@ -285,11 +283,7 @@ class _SenLinkKnowledgePanelState extends ConsumerState<SenLinkKnowledgePanel> {
               ),
             ),
             const SizedBox(width: AppTokens.s8),
-            FilledButton(
-              key: const Key('sl-k-ask'),
-              onPressed: widget.canSend && !_asking ? _ask : null,
-              child: Text(context.tr('Ask')),
-            ),
+            ScButton(key: const Key('sl-k-ask'), label: context.tr('Ask'), onPressed: widget.canSend && !_asking ? _ask : null, variant: ScButtonVariant.primary),
           ]),
           if (_asking) const Padding(padding: EdgeInsets.only(top: AppTokens.s8), child: LinearProgressIndicator()),
           if (_askError != null)

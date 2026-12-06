@@ -15,6 +15,7 @@ import 'package:senclaw_desktop/features/settings/decision_section.dart';
 import 'package:senclaw_desktop/features/settings/settings_screen.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
 import 'package:senclaw_desktop/widgets/runtime_missing_banner.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 /// The full `SettingsScreen` includes its fixed-width sidebar
 /// (`_SectionItem`'s Row has no overflow handling — see

@@ -8,6 +8,7 @@ import 'package:senclaw_desktop/core/transport/api_client.dart';
 import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/settings/provider_signin_section.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 /// Records mutating calls. The list providers are overridden directly, so GETs
 /// only need to return something well-formed.
@@ -150,7 +151,7 @@ void main() {
     expect(find.text('Claude Code'), findsOneWidget);
     expect(find.text('OpenAI Codex'), findsOneWidget);
     expect(find.text('Grok CLI'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Connect'), findsNWidgets(3));
+    expect(find.widgetWithText(ScButton, 'Connect'), findsNWidgets(3));
   });
 
   testWidgets('labels the grant type per provider', (tester) async {
@@ -186,8 +187,8 @@ void main() {
     expect(find.text('dev@example.com'), findsOneWidget);
     expect(find.text('2h left'), findsOneWidget);
     // With an account attached the button offers a second sign-in.
-    expect(find.widgetWithText(OutlinedButton, 'Add another'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Connect'), findsNothing);
+    expect(find.widgetWithText(ScButton, 'Add another'), findsOneWidget);
+    expect(find.widgetWithText(ScButton, 'Connect'), findsNothing);
   });
 
   testWidgets('an expired token is called out', (tester) async {
@@ -218,9 +219,9 @@ void main() {
 
     // SettingsBody's own reload button also uses Icons.refresh, so scope the
     // finder to the one carrying the account tooltip.
-    final button = tester.widget<IconButton>(
+    final button = tester.widget<ScButton>(
       find.byWidgetPredicate((w) =>
-          w is IconButton && (w.tooltip ?? '').startsWith('No refresh token')),
+          w is ScButton && (w.tooltip ?? '').startsWith('No refresh token')),
     );
     expect(button.onPressed, isNull, reason: 'refresh must be disabled');
   });
@@ -229,7 +230,7 @@ void main() {
     final api = await _pump(tester, accounts: [_account()]);
 
     await tester.tap(find.byWidgetPredicate(
-        (w) => w is IconButton && w.tooltip == 'Refresh token'));
+        (w) => w is ScButton && w.tooltip == 'Refresh token'));
     await tester.pumpAndSettle();
 
     expect(
@@ -265,7 +266,7 @@ void main() {
       (tester) async {
     final api = await _pump(tester);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await tester.tap(find.widgetWithText(ScButton, 'Connect'));
     await tester.pump();
 
     expect(
@@ -360,8 +361,8 @@ void main() {
 
     expect(find.text('NVIDIA NIM'), findsOneWidget);
     expect(find.text('Free developer credits.'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Get key'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Add'), findsOneWidget);
+    expect(find.widgetWithText(ScButton, 'Get key'), findsOneWidget);
+    expect(find.widgetWithText(ScButton, 'Add'), findsOneWidget);
   });
 
   testWidgets('a no-key preset is badged and hides the key link',
@@ -371,7 +372,7 @@ void main() {
     ]);
 
     expect(find.text('No key'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Get key'), findsNothing);
+    expect(find.widgetWithText(ScButton, 'Get key'), findsNothing);
   });
 
   testWidgets('a preset needing a URL value advertises it', (tester) async {
@@ -388,7 +389,7 @@ void main() {
       (tester) async {
     final api = await _pump(tester, catalog: [_preset()]);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Add'));
+    await tester.tap(find.widgetWithText(ScButton, 'Add'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Add model'));
     await tester.pumpAndSettle();
@@ -410,7 +411,7 @@ void main() {
           placeholder: 'accountId'),
     ]);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Add'));
+    await tester.tap(find.widgetWithText(ScButton, 'Add'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Add model'));
     await tester.pumpAndSettle();

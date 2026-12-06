@@ -8,6 +8,7 @@ import 'package:senclaw_desktop/core/transport/api_client.dart';
 import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/settings/browser_section.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 Map<String, dynamic> _settingsView({
   String engine = 'legacy',
@@ -226,10 +227,10 @@ void main() {
     expect(find.text('Engine in use: '), findsOneWidget);
     expect(find.text('Legacy (extension scripts)'), findsOneWidget);
     expect(find.text('The Browser runtime is not installed.'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Open Runtime settings'), findsOneWidget);
+    expect(find.widgetWithText(ScButton, 'Open Runtime settings'), findsOneWidget);
 
     expect(find.text('SETTINGS'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).onPressed, isNull,
+    expect(tester.widget<ScButton>(find.widgetWithText(ScButton, 'Save')).onPressed, isNull,
         reason: 'nothing edited yet: nothing to save');
 
     expect(find.text('CHROME EXTENSION'), findsOneWidget);
@@ -247,7 +248,7 @@ void main() {
 
     expect(find.text('Waiting to pair'), findsOneWidget);
     expect(find.text('ABCD1234'), findsOneWidget);
-    final approve = find.widgetWithText(FilledButton, 'Approve');
+    final approve = find.widgetWithText(ScButton, 'Approve');
     expect(approve, findsOneWidget);
 
     await tester.tap(approve);
@@ -267,15 +268,15 @@ void main() {
 
     expect(find.text('Paired browsers'), findsOneWidget);
     // Two "Remove" buttons exist on screen: the row action and (after tapping)
-    // the confirm dialog's — disambiguate the row one via its OutlinedButton type.
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Remove'));
+    // the confirm dialog's — the dialog one is built last.
+    await tester.tap(find.widgetWithText(ScButton, 'Remove'));
     await tester.pumpAndSettle();
 
     // The dialog joins the ext id and the warning into one Text (same
     // pattern as pairing_section.dart's own confirm dialog), so match the
     // warning as a substring rather than the whole combined string.
     expect(find.textContaining('This browser will need to pair again.'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.tap(find.widgetWithText(ScButton, 'Remove').last);
     await tester.pumpAndSettle();
 
     expect(api.called('DELETE /api/browser-agent/extension/paired/ext-paired-1'), isTrue);
@@ -286,9 +287,9 @@ void main() {
 
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).onPressed, isNotNull);
+    expect(tester.widget<ScButton>(find.widgetWithText(ScButton, 'Save')).onPressed, isNotNull);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.widgetWithText(ScButton, 'Save'));
     await tester.pumpAndSettle();
 
     expect(api.lastBody('PUT /api/browser-agent/settings'), {'headless': false});
@@ -326,7 +327,7 @@ void main() {
     expect(api.called('GET /api/browser-agent/tabs'), isFalse,
         reason: 'GET tabs starts the browser runtime; it must never run on mount or a timer');
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Show open tabs'));
+    await tester.tap(find.widgetWithText(ScButton, 'Show open tabs'));
     await tester.pumpAndSettle();
 
     expect(api.called('GET /api/browser-agent/tabs'), isTrue);
@@ -347,7 +348,7 @@ void main() {
 
     expect(find.text('New (Jev + LLM)'), findsOneWidget);
     expect(find.text('The Browser runtime is not installed.'), findsNothing);
-    expect(find.widgetWithText(OutlinedButton, 'Open Runtime settings'), findsNothing);
+    expect(find.widgetWithText(ScButton, 'Open Runtime settings'), findsNothing);
     expect(find.text('Connected'), findsOneWidget);
     expect(find.textContaining('ext-live'), findsOneWidget);
   });
@@ -363,7 +364,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.textContaining('The decision model is not installed: laya-browser'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Open Decision settings'), findsOneWidget);
+    expect(find.widgetWithText(ScButton, 'Open Decision settings'), findsOneWidget);
   });
 
   testWidgets('a decision model the runtime offers downloads from the warning, which goes once it is installed',
@@ -375,9 +376,9 @@ void main() {
       decisionModels: _models(),
     );
     await _pump(tester, api: api);
-    final download = find.widgetWithText(FilledButton, 'Download (~1.29 GB)');
+    final download = find.widgetWithText(ScButton, 'Download (~1.29 GB)');
     expect(download, findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Open Decision settings'), findsNothing);
+    expect(find.widgetWithText(ScButton, 'Open Decision settings'), findsNothing);
 
     api.decisionModels = _models(job: {
       'kind': 'download',
@@ -391,7 +392,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(api.called('POST /api/decision/models/laya-browser/download'), isTrue);
     expect(find.textContaining('laya.onnx.data'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Cancel'), findsOneWidget);
+    expect(find.widgetWithText(ScButton, 'Cancel'), findsOneWidget);
 
     // Installed: the runtime and the settings both say so, and the warning goes.
     api.decisionModels = _models(job: {'kind': 'download', 'status': 'done', 'total_bytes': 1000, 'done_bytes': 1000},
@@ -414,7 +415,7 @@ void main() {
       ),
     );
     expect(find.text('The decision runtime is not installed.'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Open Runtime settings'), findsOneWidget);
+    expect(find.widgetWithText(ScButton, 'Open Runtime settings'), findsOneWidget);
     expect(find.textContaining('Download'), findsNothing, reason: 'nothing to download from');
   });
 
@@ -472,7 +473,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Approve'));
+    await tester.tap(find.widgetWithText(ScButton, 'Approve'));
     await tester.pumpAndSettle();
     expect(find.text('SenClaw will do this in the browser now.'), findsOneWidget);
     expect(api.called('POST /api/browser-agent/approvals/appr-1'), isFalse,
@@ -481,7 +482,7 @@ void main() {
     // Two "Approve" buttons exist once the dialog is open: the row's and the
     // dialog's — scope the tap to the dialog so it cannot hit the row one.
     await tester.tap(find.descendant(
-        of: find.byType(AlertDialog), matching: find.widgetWithText(FilledButton, 'Approve')));
+        of: find.byType(AlertDialog), matching: find.widgetWithText(ScButton, 'Approve')));
     await tester.pumpAndSettle();
 
     expect(api.called('POST /api/browser-agent/approvals/appr-1'), isTrue);
@@ -494,9 +495,9 @@ void main() {
   testWidgets('Approve cancelled at the confirm dialog sends nothing', (tester) async {
     final api = await _pump(tester, api: _FakeApi(approvals: [_approvalJson()]));
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Approve'));
+    await tester.tap(find.widgetWithText(ScButton, 'Approve'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.tap(find.widgetWithText(ScButton, 'Cancel'));
     await tester.pumpAndSettle();
 
     expect(api.called('POST /api/browser-agent/approvals/appr-1'), isFalse);
@@ -511,7 +512,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Decline'));
+    await tester.tap(find.widgetWithText(ScButton, 'Decline'));
     await tester.pumpAndSettle();
 
     expect(api.lastBody('POST /api/browser-agent/approvals/appr-1'), {'approve': false});
@@ -528,7 +529,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Decline'));
+    await tester.tap(find.widgetWithText(ScButton, 'Decline'));
     await tester.pumpAndSettle();
 
     expect(find.text('Declined'), findsNothing);
@@ -544,7 +545,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Decline'));
+    await tester.tap(find.widgetWithText(ScButton, 'Decline'));
     await tester.pumpAndSettle();
 
     expect(find.text('Declined'), findsNothing);
@@ -560,7 +561,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Decline'));
+    await tester.tap(find.widgetWithText(ScButton, 'Decline'));
     await tester.pumpAndSettle();
 
     expect(find.text('Someone already answered this.'), findsOneWidget);

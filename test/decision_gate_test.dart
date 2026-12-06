@@ -6,6 +6,7 @@ import 'package:senclaw_desktop/core/transport/api_client.dart';
 import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/settings/decision_gate.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 Map<String, dynamic> _view({String mode = 'shadow', int refused = 0}) => {
       'gate': {'mode': mode, 'approveAt': 0.9, 'questions': 'auto'},
@@ -141,7 +142,7 @@ void main() {
     final api = await _pump(tester, _view(mode: 'off'));
     await tester.tap(find.text('On'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.widgetWithText(ScButton, 'Save'));
     await tester.pumpAndSettle();
     expect(api.sent.single.$1, 'PUT /api/decision/gate');
     expect(api.sent.single.$2, {'mode': 'on', 'approveAt': 0.9, 'questions': 'auto'});
@@ -149,11 +150,11 @@ void main() {
 
   testWidgets('trying commands shows each verdict without saving', (tester) async {
     final api = await _pump(tester, _view());
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Check'));
+    await tester.tap(find.widgetWithText(ScButton, 'Check'));
     await tester.pumpAndSettle();
     expect(find.textContaining('reversible = 0.99'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Run the 2 sample commands'));
+    await tester.tap(find.widgetWithText(ScButton, 'Run the 2 sample commands'));
     await tester.pumpAndSettle();
     expect(find.text('1 would run · 1 held by the danger list · 0 errors'), findsOneWidget);
     expect(api.sent.where((c) => c.$1.startsWith('PUT')), isEmpty);

@@ -25,6 +25,7 @@ import 'decision_skills.dart';
 import 'decision_widgets.dart';
 import 'settings_layout.dart';
 import 'settings_screen.dart' show SettingsBody;
+import '../../widgets/ui/ui.dart';
 
 final decisionModelsProvider = FutureProvider<LayaModelList>((ref) async {
   final r = await ref.read(apiClientProvider).get('/api/decision/models');
@@ -133,12 +134,8 @@ class _DecisionSectionState extends ConsumerState<DecisionSection> {
             ? ctx.tr('It is unloaded from RAM first, then its files are deleted.')
             : ctx.tr('Its files are deleted from disk.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('Cancel'))),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppTokens.danger),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(ctx.tr('Delete')),
-          ),
+          ScButton(label: ctx.tr('Cancel'), onPressed: () => Navigator.pop(ctx, false), variant: ScButtonVariant.ghost),
+          ScButton(label: ctx.tr('Delete'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
         ],
       ),
     );
@@ -329,11 +326,11 @@ class _ModelRow extends StatelessWidget {
       final l = m.loaded!;
       final left = idleUnloadMinutes * 60 - l.idleSecs;
       return Wrap(spacing: AppTokens.s8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        DecisionChip(context.tr('Loaded'), color: AppTokens.success, icon: Icons.bolt),
+        ScPill.colored(context.tr('Loaded'), AppTokens.success),
         if (l.onDemand)
           Tooltip(
             message: context.tr('A request loaded it on demand, not the Load button.'),
-            child: DecisionChip(context.tr('on demand'), color: AppTokens.cyan),
+            child: ScPill.colored(context.tr('on demand'), AppTokens.cyan),
           ),
         Text(
           l.engine == 'jev-openvino'
@@ -360,7 +357,7 @@ class _ModelRow extends StatelessWidget {
       ]);
     }
     if (m.installed) {
-      return DecisionChip(context.tr('Installed'), color: AppTokens.brand, icon: Icons.download_done);
+      return ScPill.colored(context.tr('Installed'), AppTokens.brand);
     }
     if (j?.status == 'error') {
       return Text(context.trArgs('Error: {e}', {'e': j!.error ?? ''}),
@@ -378,35 +375,15 @@ class _ModelRow extends StatelessWidget {
     final busy = pending != null;
     return [
       if (!m.installed && !m.jobActive && m.catalog)
-        FilledButton.icon(
-          onPressed: busy ? null : onDownload,
-          icon: const Icon(Icons.download, size: 16),
-          label: Text(context.tr('Download')),
-        ),
+        ScButton(label: context.tr('Download'), icon: Icons.download, onPressed: busy ? null : onDownload, variant: ScButtonVariant.primary),
       if (m.jobActive)
-        OutlinedButton.icon(
-          onPressed: busy ? null : onCancel,
-          icon: const Icon(Icons.stop_circle_outlined, size: 16),
-          label: Text(context.tr('Cancel')),
-        ),
+        ScButton(label: context.tr('Cancel'), icon: Icons.stop_circle_outlined, onPressed: busy ? null : onCancel),
       if (m.installed && m.loaded == null)
-        FilledButton.icon(
-          onPressed: busy || m.loading || (!compiled && !m.isJev) ? null : onLoad,
-          icon: pending == 'load' || m.loading ? _spinner() : const Icon(Icons.play_arrow_rounded, size: 16),
-          label: Text(context.tr('Load')),
-        ),
+        ScButton(label: context.tr('Load'), icon: pending == 'load' || m.loading ? null : Icons.play_arrow_rounded, onPressed: busy || m.loading || (!compiled && !m.isJev) ? null : onLoad, variant: ScButtonVariant.primary),
       if (m.loaded != null)
-        OutlinedButton.icon(
-          onPressed: busy ? null : onUnload,
-          icon: const Icon(Icons.power_settings_new, size: 16),
-          label: Text(context.tr('Unload from RAM')),
-        ),
+        ScButton(label: context.tr('Unload from RAM'), icon: Icons.power_settings_new, onPressed: busy ? null : onUnload),
       if ((m.installed || m.sizeBytes > 0 || m.job != null) && !m.jobActive)
-        IconButton(
-          tooltip: context.tr('Delete'),
-          onPressed: busy || m.loading ? null : onDelete,
-          icon: const Icon(Icons.delete_outline, size: 18, color: AppTokens.danger),
-        ),
+        ScButton.icon(icon: Icons.delete_outline, onPressed: busy || m.loading ? null : onDelete, tooltip: context.tr('Delete'), size: ScButtonSize.sm, variant: ScButtonVariant.danger),
     ];
   }
 
@@ -452,16 +429,16 @@ class _ModelRow extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: AppTokens.s8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text(m.label, style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.w600)),
-              if (m.kind == 'multilingual') DecisionChip(context.tr('Multilingual'), color: AppTokens.cyan),
-              if (m.kind == 'english') const DecisionChip('English'),
+              if (m.kind == 'multilingual') ScPill.colored(context.tr('Multilingual'), AppTokens.cyan),
+              if (m.kind == 'english') ScPill('English'),
               if (m.isJev)
                 Tooltip(
                   message: context.tr(
                       'Runs on its own jev engine (OpenVINO), started as a child process of the decision runtime. It answers only when a request names it or it is the default — never by language.'),
-                  child: const DecisionChip('jev · OpenVINO', color: AppTokens.brandAlt),
+                  child: ScPill.colored('jev · OpenVINO', AppTokens.brandAlt),
                 ),
-              if (!m.catalog) DecisionChip(context.tr('custom')),
-              if (isDefault) DecisionChip(context.tr('default'), color: AppTokens.warning, icon: Icons.star_rounded),
+              if (!m.catalog) ScPill(context.tr('custom')),
+              if (isDefault) ScPill.colored(context.tr('default'), AppTokens.warning),
               if (size != null) Text(size, style: TextStyle(color: c.textMuted, fontSize: 12)),
             ]),
             if (m.description.isNotEmpty) ...[
@@ -566,11 +543,7 @@ class _ImportCardState extends ConsumerState<_ImportCard> {
             ),
           ),
           const SizedBox(width: AppTokens.s8),
-          OutlinedButton.icon(
-            onPressed: _pick,
-            icon: const Icon(Icons.folder_outlined, size: 16),
-            label: Text(context.tr('Choose…')),
-          ),
+          ScButton(label: context.tr('Choose…'), icon: Icons.folder_outlined, onPressed: _pick),
           const SizedBox(width: AppTokens.s8),
           SizedBox(
             width: 200,
@@ -580,10 +553,7 @@ class _ImportCardState extends ConsumerState<_ImportCard> {
             ),
           ),
           const SizedBox(width: AppTokens.s8),
-          FilledButton(
-            onPressed: _busy ? null : _import,
-            child: Text(context.tr('Import')),
-          ),
+          ScButton(label: context.tr('Import'), onPressed: _busy ? null : _import, variant: ScButtonVariant.primary),
         ]),
       ]),
     );
@@ -680,11 +650,7 @@ class _CustomRepoCardState extends ConsumerState<_CustomRepoCard> {
             ),
           ),
           const SizedBox(width: AppTokens.s8),
-          FilledButton.icon(
-            onPressed: _busy ? null : _start,
-            icon: const Icon(Icons.download, size: 16),
-            label: Text(context.tr('Download')),
-          ),
+          ScButton(label: context.tr('Download'), icon: Icons.download, onPressed: _busy ? null : _start, variant: ScButtonVariant.primary),
         ]),
       ]),
     );

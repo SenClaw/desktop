@@ -52,34 +52,6 @@ Widget decisionNotice(BuildContext context, String text, {Color? tone, String? t
   );
 }
 
-/// A small rounded label.
-class DecisionChip extends StatelessWidget {
-  const DecisionChip(this.text, {super.key, this.color, this.icon});
-  final String text;
-  final Color? color;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final fg = color ?? c.textSecondary;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s8, vertical: 2),
-      decoration: BoxDecoration(
-        color: fg.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppTokens.rFull),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[
-          Icon(icon, size: 12, color: fg),
-          const SizedBox(width: 4),
-        ],
-        Text(text, style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w600)),
-      ]),
-    );
-  }
-}
-
 /// A number with the reader's decimal separator (comma in Vietnamese).
 String decisionNum(BuildContext context, num v, [int digits = 2]) {
   var s = v.toStringAsFixed(digits);

@@ -8,6 +8,7 @@ import 'package:senclaw_desktop/core/transport/api_client.dart';
 import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/settings/local_models_section.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 Map<String, dynamic> _localModels({bool failedDownload = false}) => {
       'root': '/Users/x/.senclaw/local-models',
@@ -182,7 +183,7 @@ void main() {
     expect(find.text('vision'), findsOneWidget);
     expect(find.text('Q4_K_M'), findsOneWidget);
     expect(find.text('Loaded'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Unload'), findsOneWidget);
+    expect(find.widgetWithText(ScButton, 'Unload'), findsOneWidget);
   });
 
   testWidgets('a model with no runtime selected for its format shows the hint and disables Load',
@@ -196,14 +197,14 @@ void main() {
         find.textContaining('No runtime selected for MLX'),
         findsOneWidget);
 
-    final loadButton = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Load'));
+    final loadButton = tester.widget<ScButton>(find.widgetWithText(ScButton, 'Load'));
     expect(loadButton.onPressed, isNull, reason: 'Load must be disabled with no runtime for the format');
   });
 
   testWidgets('unloading a loaded model posts to its unload endpoint', (tester) async {
     final api = await _pump(tester);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Unload'));
+    await tester.tap(find.widgetWithText(ScButton, 'Unload'));
     await tester.pumpAndSettle();
 
     final call = api.lastCall('POST /api/local-models/');
@@ -214,17 +215,17 @@ void main() {
   testWidgets('the download dialog looks up HF files and starts a GGUF download', (tester) async {
     final api = await _pump(tester);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Download'));
+    await tester.tap(find.widgetWithText(ScButton, 'Download'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextField, 'Hugging Face repo'), 'org/new-model');
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Look up'));
+    await tester.tap(find.widgetWithText(ScButton, 'Look up'));
     await tester.pumpAndSettle();
 
     expect(find.text('GGUF file'), findsOneWidget);
     expect(find.text('Vision projector (optional)'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Download').last);
+    await tester.tap(find.widgetWithText(ScButton, 'Download').last);
     await tester.pumpAndSettle();
 
     final call = api.lastCall('POST /api/local-models/download');
@@ -236,7 +237,7 @@ void main() {
   testWidgets('default engine settings round-trip an unknown field untouched', (tester) async {
     final api = await _pump(tester);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.tap(find.widgetWithText(ScButton, 'Save').last);
     await tester.pumpAndSettle();
 
     final call = api.lastCall('PUT /api/local-models/settings');
@@ -269,7 +270,7 @@ void main() {
     await tester.tap(find.text('FP16').last);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.tap(find.widgetWithText(ScButton, 'Save').last);
     await tester.pumpAndSettle();
 
     final body = (api.lastCall('PUT /api/local-models/settings').$2 as Map).cast<String, dynamic>();
@@ -285,30 +286,30 @@ void main() {
       (tester) async {
     await _pump(tester);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Download'));
+    await tester.tap(find.widgetWithText(ScButton, 'Download'));
     await tester.pumpAndSettle();
 
     // Before any lookup at all.
-    var downloadButton = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Download').last);
+    var downloadButton = tester.widget<ScButton>(find.widgetWithText(ScButton, 'Download').last);
     expect(downloadButton.onPressed, isNull, reason: 'nothing has been looked up yet');
 
     await tester.enterText(find.widgetWithText(TextField, 'Hugging Face repo'), 'org/unknown-repo');
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Look up'));
+    await tester.tap(find.widgetWithText(ScButton, 'Look up'));
     await tester.pumpAndSettle();
 
-    downloadButton = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Download').last);
+    downloadButton = tester.widget<ScButton>(find.widgetWithText(ScButton, 'Download').last);
     expect(downloadButton.onPressed, isNull, reason: 'an unknown format can never be downloaded');
 
     // Editing the repo after a successful lookup invalidates it again.
     await tester.enterText(find.widgetWithText(TextField, 'Hugging Face repo'), 'org/new-model');
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Look up'));
+    await tester.tap(find.widgetWithText(ScButton, 'Look up'));
     await tester.pumpAndSettle();
-    downloadButton = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Download').last);
+    downloadButton = tester.widget<ScButton>(find.widgetWithText(ScButton, 'Download').last);
     expect(downloadButton.onPressed, isNotNull, reason: 'a successful gguf lookup enables it');
 
     await tester.enterText(find.widgetWithText(TextField, 'Hugging Face repo'), 'org/new-model-2');
     await tester.pump();
-    downloadButton = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Download').last);
+    downloadButton = tester.widget<ScButton>(find.widgetWithText(ScButton, 'Download').last);
     expect(downloadButton.onPressed, isNull,
         reason: 'editing the repo after a lookup must require a fresh lookup');
   });
@@ -320,11 +321,11 @@ void main() {
     // so the unload-and-delete flow below is reachable.
     await tester.tap(find.byTooltip('Delete').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.tap(find.widgetWithText(ScButton, 'Delete'));
     await tester.pumpAndSettle();
 
     expect(find.text('Unload and delete?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Unload and delete'));
+    await tester.tap(find.widgetWithText(ScButton, 'Unload and delete'));
     await tester.pumpAndSettle();
 
     final call = api.lastCall('DELETE /api/local-models/');

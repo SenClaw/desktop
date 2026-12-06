@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/i18n/l10n.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
 
 /// The three levels the daemon accepts, in the order they are offered. Anything
 /// else is a 400 there, so the field never sends a value outside this list.
@@ -76,21 +77,19 @@ class _CodeAutonomyFieldState extends State<CodeAutonomyField> {
         Text(context.tr('How much the agent may do without asking you first.'),
             style: TextStyle(color: c.textMuted, fontSize: 12)),
         const SizedBox(height: AppTokens.s12),
-        SegmentedButton<String>(
-          key: const ValueKey('code-autonomy'),
-          showSelectedIcon: false,
-          emptySelectionAllowed: true,
-          segments: [
-            for (final l in kCodeAutonomyLevels)
-              ButtonSegment(
-                  value: l,
-                  label: Text(context.tr(_levelLabel[l]!)),
-                  enabled: _pending == null),
-          ],
-          selected: kCodeAutonomyLevels.contains(shown) ? {shown} : {},
-          onSelectionChanged: (s) {
-            if (s.isNotEmpty) _choose(s.first);
-          },
+        IgnorePointer(
+          ignoring: _pending != null,
+          child: ScSegmented<String?>(
+            key: const ValueKey('code-autonomy'),
+            segments: [
+              for (final l in kCodeAutonomyLevels)
+                ScSegment<String?>(l, context.tr(_levelLabel[l]!)),
+            ],
+            value: kCodeAutonomyLevels.contains(shown) ? shown : null,
+            onChanged: (v) {
+              if (v != null) _choose(v);
+            },
+          ),
         ),
         const SizedBox(height: AppTokens.s12),
         for (final l in kCodeAutonomyLevels)

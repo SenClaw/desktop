@@ -6,6 +6,7 @@ import 'package:senclaw_desktop/core/transport/api_client.dart';
 import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/settings/decision_skills.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 Map<String, dynamic> _view({String mode = 'shadow', bool preTrigger = true}) => {
       'skills': {'mode': mode},
@@ -106,12 +107,12 @@ void main() {
     final api = await _pump(tester, _view());
     await tester.tap(find.text('On'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.widgetWithText(ScButton, 'Save'));
     await tester.pumpAndSettle();
     expect(api.sent.first.$1, 'PUT /api/decision/skills');
     expect(api.sent.first.$2, {'mode': 'on'});
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Pick a skill'));
+    await tester.tap(find.widgetWithText(ScButton, 'Pick a skill'));
     await tester.pumpAndSettle();
     expect(find.text('load · clock-timer'), findsNWidgets(2));
     expect(find.text('clock-timer 110'), findsOneWidget);

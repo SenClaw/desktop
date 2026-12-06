@@ -15,6 +15,7 @@ import '../../core/transport/api_client.dart' show ApiException;
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
 import 'decision_widgets.dart';
+import '../../widgets/ui/ui.dart';
 
 double? _num(Object? v) => v is num ? v.toDouble() : null;
 int _int(Object? v) => v is num ? v.toInt() : 0;
@@ -117,11 +118,11 @@ class GateVerdictChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (stage) {
-      'risky' => DecisionChip(context.tr('danger list'), color: AppTokens.danger),
-      'error' => DecisionChip(context.tr('error → ask'), color: AppTokens.warning),
+      'risky' => ScPill.colored(context.tr('danger list'), AppTokens.danger),
+      'error' => ScPill.colored(context.tr('error → ask'), AppTokens.warning),
       _ => outcome == 'allow'
-          ? DecisionChip(applied ? context.tr('ran without asking') : context.tr('would run'), color: AppTokens.success)
-          : DecisionChip(context.tr('asks you')),
+          ? ScPill.colored(applied ? context.tr('ran without asking') : context.tr('would run'), AppTokens.success)
+          : ScPill(context.tr('asks you')),
     };
   }
 }
@@ -228,10 +229,10 @@ class _DecisionGateCardState extends ConsumerState<DecisionGateCard> {
   Widget _logRow(BuildContext context, GateLogRow r) {
     final c = context.colors;
     final human = switch (r.human) {
-      'agree' || 'allow' => DecisionChip(context.tr('you approved'), color: AppTokens.success),
-      'refuse' => DecisionChip(context.tr('you refused'), color: AppTokens.danger),
+      'agree' || 'allow' => ScPill.colored(context.tr('you approved'), AppTokens.success),
+      'refuse' => ScPill.colored(context.tr('you refused'), AppTokens.danger),
       null => const SizedBox.shrink(),
-      _ => DecisionChip(context.tr('other answer')),
+      _ => ScPill(context.tr('other answer')),
     };
     final t = r.at;
     final when = '${t.day}/${t.month} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -273,7 +274,7 @@ class _DecisionGateCardState extends ConsumerState<DecisionGateCard> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(spacing: AppTokens.s8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           GateVerdictChip(outcome: v.outcome, stage: v.stage),
-          if (v.choice != null) DecisionChip(v.choice!, color: AppTokens.brand),
+          if (v.choice != null) ScPill.colored(v.choice!, AppTokens.brand),
           if (v.p != null) Text('reversible = ${decisionNum(context, v.p!)}', style: TextStyle(color: c.textPrimary)),
           if (v.latencyMs != null)
             Text('${decisionNum(context, v.latencyMs!, 1)} ms', style: TextStyle(color: c.textMuted, fontSize: 12)),
@@ -326,11 +327,7 @@ class _DecisionGateCardState extends ConsumerState<DecisionGateCard> {
       context,
       title: context.tr('Tool-call gate — agent shell commands'),
       icon: Icons.shield_outlined,
-      trailing: FilledButton.icon(
-        onPressed: dirty && !_saving ? _save : null,
-        icon: const Icon(Icons.save_outlined, size: 16),
-        label: Text(context.tr('Save')),
-      ),
+      trailing: ScButton(label: context.tr('Save'), icon: Icons.save_outlined, onPressed: dirty && !_saving ? _save : null, variant: ScButtonVariant.primary),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
           context.trArgs(
@@ -340,15 +337,14 @@ class _DecisionGateCardState extends ConsumerState<DecisionGateCard> {
         ),
         const SizedBox(height: AppTokens.s12),
         Wrap(spacing: AppTokens.s24, runSpacing: AppTokens.s12, crossAxisAlignment: WrapCrossAlignment.end, children: [
-          SegmentedButton<String>(
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          ScSegmented<String>(
             segments: [
-              ButtonSegment(value: 'off', label: Text(context.tr('Off'))),
-              ButtonSegment(value: 'shadow', label: Text(context.tr('Shadow'))),
-              ButtonSegment(value: 'on', label: Text(context.tr('On'))),
+              ScSegment('off', context.tr('Off')),
+              ScSegment('shadow', context.tr('Shadow')),
+              ScSegment('on', context.tr('On')),
             ],
-            selected: {draft.mode},
-            onSelectionChanged: (s) => setState(() => _draft = draft.copyWith(mode: s.first)),
+            value: draft.mode,
+            onChanged: (v) => setState(() => _draft = draft.copyWith(mode: v)),
           ),
           SizedBox(
             width: 140,
@@ -423,25 +419,19 @@ class _DecisionGateCardState extends ConsumerState<DecisionGateCard> {
             ),
           ),
           const SizedBox(width: AppTokens.s8),
-          OutlinedButton(
-            onPressed: _checking
+          ScButton(label: context.tr('Check'), onPressed: _checking
                 ? null
                 : () async {
                     final v = await _check([_command.text]);
                     if (v != null && v.isNotEmpty && mounted) setState(() => _verdict = v.first);
-                  },
-            child: Text(context.tr('Check')),
-          ),
+                  }),
           const SizedBox(width: AppTokens.s8),
-          OutlinedButton(
-            onPressed: _checking
+          ScButton(label: context.trArgs('Run the {n} sample commands', {'n': view.samples.length}), onPressed: _checking
                 ? null
                 : () async {
                     final v = await _check(view.samples);
                     if (v != null && mounted) setState(() => _samples = v);
-                  },
-            child: Text(context.trArgs('Run the {n} sample commands', {'n': view.samples.length})),
-          ),
+                  }),
         ]),
         const SizedBox(height: AppTokens.s4),
         Text(context.tr('Uses the threshold and questions as edited (no need to Save); nothing is logged and nobody is asked.'),
@@ -468,7 +458,7 @@ class _DecisionGateCardState extends ConsumerState<DecisionGateCard> {
                 GateVerdictChip(outcome: v.outcome, stage: v.stage),
                 if (v.choice != null) ...[
                   const SizedBox(width: AppTokens.s6),
-                  DecisionChip(v.choice!, color: AppTokens.brand),
+                  ScPill.colored(v.choice!, AppTokens.brand),
                 ],
                 if (v.p != null) ...[
                   const SizedBox(width: AppTokens.s6),

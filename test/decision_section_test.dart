@@ -11,6 +11,7 @@ import 'package:senclaw_desktop/core/transport/connection.dart';
 import 'package:senclaw_desktop/features/settings/decision_models.dart';
 import 'package:senclaw_desktop/features/settings/decision_section.dart';
 import 'package:senclaw_desktop/theme/app_theme.dart';
+import 'package:senclaw_desktop/widgets/ui/ui.dart';
 
 /// What the runtime sends for jevos: installed and loaded in its own `jev`
 /// process, and a second version whose archive is being unpacked.
@@ -266,7 +267,7 @@ void main() {
     // 15 min limit, idle for 5 → about 10 left.
     expect(find.text('unloads in ~10 min if unused'), findsOneWidget);
     // Nothing edited yet: nothing to save.
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save').first).onPressed, isNull);
+    expect(tester.widget<ScButton>(find.widgetWithText(ScButton, 'Save').first).onPressed, isNull);
   });
 
   testWidgets('a jevos row names its engine, has its own load line and shows the unpacking', (tester) async {
@@ -280,7 +281,7 @@ void main() {
     expect(find.textContaining('dynamic batch · 4 asks'), findsNothing);
     // An archive being unpacked is a running job: the row shows it and offers Cancel.
     expect(find.textContaining('unpacking jevos-v4-openvino-int8.zip'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Cancel'), findsOneWidget);
+    expect(find.widgetWithText(ScButton, 'Cancel'), findsOneWidget);
     // The Laya rows still read as before.
     expect(find.textContaining('2 threads'), findsOneWidget);
   });
@@ -310,7 +311,7 @@ void main() {
 
     await tester.tap(find.text('Online — Jev API').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Save').first);
+    await tester.tap(find.widgetWithText(ScButton, 'Save').first);
     await tester.pumpAndSettle();
 
     final body = api.lastBody('PUT /api/decision/settings');
@@ -325,10 +326,10 @@ void main() {
     final api = await _pump(tester, hasKey: true);
 
     expect(find.text('A key is saved (it is never shown again). Leave empty to keep it.'), findsOneWidget);
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Delete key'));
+    await tester.tap(find.widgetWithText(ScButton, 'Delete key'));
     await tester.pumpAndSettle();
     expect(find.text('The saved key is deleted when you press Save.'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Save').first);
+    await tester.tap(find.widgetWithText(ScButton, 'Save').first);
     await tester.pumpAndSettle();
 
     expect(api.lastBody('PUT /api/decision/settings')['clearApiKey'], isTrue);
@@ -356,7 +357,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Online — Jev API').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Ask'));
+    await tester.tap(find.widgetWithText(ScButton, 'Ask'));
     await tester.pumpAndSettle();
 
     final body = api.lastBody('POST /api/decision/ask');

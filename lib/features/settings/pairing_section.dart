@@ -8,6 +8,7 @@ import '../../core/transport/api_client.dart' show ApiException;
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
 import 'settings_layout.dart';
+import '../../widgets/ui/ui.dart';
 
 /// One chat asking to be let in, as `/api/pairings` reports it.
 class PairingInfo {
@@ -185,11 +186,7 @@ class _PairingCardState extends ConsumerState<PairingCard> {
                   child: Text('${pending.length}',
                       style: const TextStyle(fontSize: 11)),
                 ),
-              IconButton(
-                icon: const Icon(Icons.refresh, size: 16),
-                onPressed: _load,
-                tooltip: context.tr('Refresh'),
-              ),
+              ScButton.icon(icon: Icons.refresh, onPressed: _load, tooltip: context.tr('Refresh'), size: ScButtonSize.sm),
             ],
           ),
           Padding(
@@ -214,10 +211,7 @@ class _PairingCardState extends ConsumerState<PairingCard> {
                 ),
               ),
               const SizedBox(width: AppTokens.s8),
-              FilledButton(
-                onPressed: _approvingCode ? null : _approveByCode,
-                child: Text(context.tr('Approve code')),
-              ),
+              ScButton(label: context.tr('Approve code'), onPressed: _approvingCode ? null : _approveByCode, variant: ScButtonVariant.primary),
             ],
           ),
           const SizedBox(height: AppTokens.s12),
@@ -288,15 +282,8 @@ class _PairingCardState extends ConsumerState<PairingCard> {
                 ),
                 child: const Text('GROUP', style: TextStyle(fontSize: 10)),
               ),
-            FilledButton(
-              onPressed: _busy == p.id ? null : () => _confirm(p),
-              child: Text(context.tr('Approve')),
-            ),
-            IconButton(
-              icon: const Icon(Icons.close, size: 16),
-              onPressed: _busy == p.id ? null : () => _act(p, 'reject'),
-              tooltip: context.tr('Reject'),
-            ),
+            ScButton(label: context.tr('Approve'), onPressed: _busy == p.id ? null : () => _confirm(p), variant: ScButtonVariant.primary),
+            ScButton.icon(icon: Icons.close, onPressed: _busy == p.id ? null : () => _act(p, 'reject'), tooltip: context.tr('Reject'), size: ScButtonSize.sm),
           ],
         ),
       );
@@ -311,12 +298,8 @@ class _PairingCardState extends ConsumerState<PairingCard> {
                 'This is a group. Approving lets every member of that group use the agent.')
             : '${p.senderName.isEmpty ? p.chatJid : p.senderName}\n${p.chatJid}'),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(context.tr('Cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(context.tr('Approve'))),
+          ScButton(label: context.tr('Cancel'), onPressed: () => Navigator.pop(ctx, false), variant: ScButtonVariant.ghost),
+          ScButton(label: context.tr('Approve'), onPressed: () => Navigator.pop(ctx, true), variant: ScButtonVariant.primary),
         ],
       ),
     );

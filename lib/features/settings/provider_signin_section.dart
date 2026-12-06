@@ -17,6 +17,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/i18n/l10n.dart';
 import '../../core/transport/connection.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/ui/ui.dart';
+import 'settings_screen.dart' show SettingsBody;
 
 // ---------------------------------------------------------------- models
 
@@ -191,38 +193,18 @@ class ProviderLogo extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill(this.text, {this.color});
-  final String text;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final tint = color ?? c.textMuted;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppTokens.rSm),
-      ),
-      child: Text(text, style: TextStyle(color: tint, fontSize: 11)),
-    );
-  }
-}
-
 /// Remaining-life pill for a token.
 Widget _expiryPill(BuildContext context, OauthAccount a) {
-  if (a.expired) return _Pill(context.tr('Expired'), color: Colors.redAccent);
+  if (a.expired) return ScPill(context.tr('Expired'), tone: ScTone.danger);
   final secs = a.expiresIn;
-  if (secs == null) return _Pill(context.tr('No expiry'));
+  if (secs == null) return ScPill(context.tr('No expiry'));
   final label = secs > 86400
       ? '${secs ~/ 86400}d'
       : secs > 3600
           ? '${secs ~/ 3600}h'
           : '${(secs ~/ 60).clamp(1, 59)}m';
-  return _Pill(context.trArgs('{t} left', {'t': label}),
-      color: secs < 600 ? Colors.orangeAccent : Colors.greenAccent);
+  return ScPill(context.trArgs('{t} left', {'t': label}),
+      tone: secs < 600 ? ScTone.warning : ScTone.ok);
 }
 
 // ------------------------------------------------------------ the section
@@ -238,15 +220,6 @@ class ProviderSignInSection extends ConsumerStatefulWidget {
 class _ProviderSignInSectionState extends ConsumerState<ProviderSignInSection> {
   String? _connecting;
   Timer? _poll;
-
-  @override
-  void initState() {
-    super.initState();
-    // Re-fetch whenever the section opens, as SettingsBody does elsewhere.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _reload();
-    });
-  }
 
   @override
   void dispose() {
@@ -753,32 +726,13 @@ class _ProviderSignInSectionState extends ConsumerState<ProviderSignInSection> {
     final accounts = ref.watch(oauthAccountsProvider).valueOrNull ?? const [];
     final catalog = ref.watch(providerCatalogProvider);
 
-    return ListView(
-      padding: const EdgeInsets.all(AppTokens.s24),
+    return SettingsBody(
+      title: context.tr('Providers'),
+      subtitle: context.tr('Sign in to accounts, paste API keys, and pick the '
+          'default model for each job.'),
+      onRefresh: _reload,
       children: [
-        Row(children: [
-          Expanded(
-            child: Text(context.tr('Providers'),
-                style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700)),
-          ),
-          IconButton(
-            tooltip: context.tr('Reload'),
-            icon: Icon(Icons.refresh, size: 18, color: c.textSecondary),
-            onPressed: _reload,
-          ),
-        ]),
-        const SizedBox(height: AppTokens.s4),
-        Text(
-          context.tr('Sign in to accounts, paste API keys, and pick the '
-              'default model for each job.'),
-          style: TextStyle(color: c.textMuted, fontSize: 13),
-        ),
-        const SizedBox(height: AppTokens.s20),
-
-        _SignInCard(
+        ScGroupCard(
           title: context.tr('Connected accounts'),
           trailing: _addProviderButton(catalog.valueOrNull ?? const []),
           children: providers.when(
@@ -807,10 +761,9 @@ class _ProviderSignInSectionState extends ConsumerState<ProviderSignInSection> {
           ),
         ),
 
-        const SizedBox(height: AppTokens.s16),
-        _SignInCard(
+        ScGroupCard(
           title: context.tr('Free-tier providers'),
-          subtitle: context.tr('Ready-made endpoints with a free allowance. '
+          description: context.tr('Ready-made endpoints with a free allowance. '
               'Each needs its own API key unless marked otherwise.'),
           children: catalog.when(
             loading: () => const [],
@@ -826,7 +779,6 @@ class _ProviderSignInSectionState extends ConsumerState<ProviderSignInSection> {
           ),
         ),
 
-        const SizedBox(height: AppTokens.s16),
         _riskBanner(c),
       ],
     );
@@ -844,10 +796,10 @@ class _ProviderSignInSectionState extends ConsumerState<ProviderSignInSection> {
           PopupMenuItem(value: p, child: Text(p.displayName)),
       ],
       child: IgnorePointer(
-        child: OutlinedButton.icon(
-          icon: const Icon(Icons.add, size: 14),
-          label: Text(context.tr('Add provider'),
-              style: const TextStyle(fontSize: 12)),
+        child: ScButton(
+          icon: Icons.add,
+          label: context.tr('Add provider'),
+          size: ScButtonSize.sm,
           onPressed: presets.isEmpty ? null : () {},
         ),
       ),
@@ -902,27 +854,15 @@ class _ProviderSignInSectionState extends ConsumerState<ProviderSignInSection> {
   List<Widget> _providerRows(
       dynamic c, OauthProviderDef p, List<OauthAccount> mine) {
     final busy = _connecting == p.id;
-    final connect = busy
-        ? const SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(strokeWidth: 2))
-        : null;
 
-    Widget connectButton() {
-      final label = Text(context.tr(mine.isEmpty ? 'Connect' : 'Add another'),
-          style: const TextStyle(fontSize: 12));
-      final icon = connect ?? const Icon(Icons.link, size: 15);
-      return mine.isEmpty
-          ? FilledButton.icon(
-              icon: icon,
-              label: label,
-              onPressed: busy ? null : () => _connect(p))
-          : OutlinedButton.icon(
-              icon: icon,
-              label: label,
-              onPressed: busy ? null : () => _connect(p));
-    }
+    Widget connectButton() => ScButton(
+          label: context.tr(mine.isEmpty ? 'Connect' : 'Add another'),
+          icon: busy ? null : Icons.link,
+          size: ScButtonSize.sm,
+          variant:
+              mine.isEmpty ? ScButtonVariant.primary : ScButtonVariant.normal,
+          onPressed: busy ? null : () => _connect(p),
+        );
 
     final kind = context.tr(p.isDeviceFlow ? 'Device code' : 'Browser redirect');
     final port = p.requiresFixedPort
@@ -938,13 +878,14 @@ class _ProviderSignInSectionState extends ConsumerState<ProviderSignInSection> {
           detail: Text(kind,
               style: TextStyle(color: c.textMuted, fontSize: 12)),
           extra: port,
-          status: _Pill(context.tr('Needs sign-in'), color: AppTokens.warning),
+          status: ScPill(context.tr('Needs sign-in'), tone: ScTone.warning),
           actions: [
             Tooltip(
               message: p.riskNotice,
               child: const Icon(Icons.warning_amber_rounded,
                   size: 14, color: Colors.orange),
             ),
+            const SizedBox(width: AppTokens.s8),
             connectButton(),
           ],
         ),
@@ -962,43 +903,34 @@ class _ProviderSignInSectionState extends ConsumerState<ProviderSignInSection> {
           extra: i == 0 ? port : null,
           error: mine[i].lastError,
           status: Row(mainAxisSize: MainAxisSize.min, children: [
-            _Pill(context.tr('Connected'), color: AppTokens.success),
+            ScPill(context.tr('Connected'), tone: ScTone.ok),
             const SizedBox(width: 4),
             _expiryPill(context, mine[i]),
           ]),
           actions: [
-            IconButton(
+            ScButton.icon(
               tooltip: context.tr('Use as model'),
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(),
-              padding: const EdgeInsets.only(left: 8),
-              icon: Icon(Icons.add_circle_outline,
-                  size: 15, color: c.textSecondary),
+              size: ScButtonSize.sm,
+              icon: Icons.add_circle_outline,
               onPressed: () => _useAsModel(p, mine[i]),
             ),
-            IconButton(
+            const SizedBox(width: AppTokens.s4),
+            ScButton.icon(
               tooltip: context.tr(mine[i].hasRefreshToken
                   ? 'Refresh token'
                   : 'No refresh token — reconnect by hand'),
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(),
-              padding: const EdgeInsets.only(left: 8),
-              icon: Icon(Icons.refresh,
-                  size: 15,
-                  color: mine[i].hasRefreshToken
-                      ? c.textSecondary
-                      : c.textMuted),
+              size: ScButtonSize.sm,
+              icon: Icons.refresh,
               onPressed: mine[i].hasRefreshToken
                   ? () => _refreshAccount(mine[i])
                   : null,
             ),
-            IconButton(
+            const SizedBox(width: AppTokens.s4),
+            ScButton.icon(
               tooltip: context.tr('Disconnect'),
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(),
-              padding: const EdgeInsets.only(left: 8),
-              icon: const Icon(Icons.link_off,
-                  size: 15, color: Colors.redAccent),
+              size: ScButtonSize.sm,
+              variant: ScButtonVariant.danger,
+              icon: Icons.link_off,
               onPressed: () => _disconnect(mine[i]),
             ),
             if (i == mine.length - 1) ...[
@@ -1019,90 +951,32 @@ class _ProviderSignInSectionState extends ConsumerState<ProviderSignInSection> {
           style: TextStyle(color: c.textMuted, fontSize: 12)),
       status: Row(mainAxisSize: MainAxisSize.min, children: [
         if (!p.needsKey)
-          _Pill(context.tr('No key'), color: AppTokens.success),
+          ScPill(context.tr('No key'), tone: ScTone.ok),
         if (p.urlPlaceholder != null) ...[
           if (!p.needsKey) const SizedBox(width: 4),
-          _Pill(
+          ScPill(
               context.trArgs('needs {field}', {'field': p.urlPlaceholder}),
-              color: Colors.lightBlueAccent),
+              tone: ScTone.cyan),
         ],
       ]),
       actions: [
         if (p.signupUrl != null)
-          TextButton.icon(
-            icon: const Icon(Icons.open_in_new, size: 14),
-            label: Text(context.tr('Get key'),
-                style: const TextStyle(fontSize: 12)),
+          ScButton(
+            icon: Icons.open_in_new,
+            label: context.tr('Get key'),
+            size: ScButtonSize.sm,
+            variant: ScButtonVariant.ghost,
             onPressed: () => launchUrl(Uri.parse(p.signupUrl!),
                 mode: LaunchMode.externalApplication),
           ),
         const SizedBox(width: AppTokens.s8),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.add, size: 14),
-          label: Text(context.tr('Add'), style: const TextStyle(fontSize: 12)),
+        ScButton(
+          icon: Icons.add,
+          label: context.tr('Add'),
+          size: ScButtonSize.sm,
           onPressed: () => _addPreset(p),
         ),
       ],
-    );
-  }
-}
-
-/// Titled card whose children are rows separated by hairlines.
-class _SignInCard extends StatelessWidget {
-  const _SignInCard({
-    required this.title,
-    required this.children,
-    this.subtitle,
-    this.trailing,
-  });
-  final String title;
-  final String? subtitle;
-  final Widget? trailing;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(AppTokens.rLg),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(AppTokens.s16),
-            child: Row(children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: TextStyle(
-                            color: c.textPrimary,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700)),
-                    if (subtitle != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(subtitle!,
-                            style:
-                                TextStyle(color: c.textMuted, fontSize: 12)),
-                      ),
-                  ],
-                ),
-              ),
-              ?trailing,
-            ]),
-          ),
-          for (final w in children) ...[
-            Divider(height: 1, color: c.border),
-            w,
-          ],
-        ],
-      ),
     );
   }
 }
@@ -1130,8 +1004,7 @@ class _SignInRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s16, vertical: AppTokens.s12),
+      padding: const EdgeInsets.symmetric(vertical: AppTokens.s12),
       child: Row(children: [
         logo,
         const SizedBox(width: AppTokens.s12),

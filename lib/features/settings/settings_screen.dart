@@ -32,6 +32,7 @@ import '../../core/update/update_service.dart' show bundlePath;
 import '../../theme/theme_mode_provider.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/ui/ui.dart';
+import 'channel_permissions.dart';
 import 'pairing_section.dart';
 import 'browser_section.dart';
 import 'code_autonomy_field.dart';
@@ -1806,6 +1807,7 @@ class _ChannelsSection extends ConsumerWidget {
         // Above the channel list on purpose: a chat waiting to be let in is a
         // to-do, and it is invisible everywhere else in the app.
         const PairingCard(),
+        const LegacyChannelsNotice(),
         SettingsGroupCard(
           title: context.tr('Connected channels'),
           trailing: ScButton(label: context.tr('Add channel'), icon: Icons.add, onPressed: () => showDialog(
@@ -1847,6 +1849,10 @@ class _ChannelsSection extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    if (ch.platformType == 'senclaw' || ch.platformType == 'app')
+                      ChannelLevelBadge(
+                          channelId: ch.id,
+                          name: ch.name.isEmpty ? ch.platformType : ch.name),
                     Switch(
                       value: ch.enabled,
                       onChanged: (v) => ref
@@ -1888,6 +1894,8 @@ class _ChannelEditorState extends ConsumerState<_ChannelEditor> {
   final _appSecret = TextEditingController();
   final _hubUrl = TextEditingController(text: _defaultHubUrl);
   bool _registering = false;
+  /// Access level of a new Connect pairing.
+  String _preset = 'standard';
   String _chatType = 'group';
   bool _requiresTrigger = false;
 
@@ -2219,6 +2227,18 @@ class _ChannelEditorState extends ConsumerState<_ChannelEditor> {
                       'Senclaw mobile app to scan.'),
                 ),
                 const SizedBox(height: AppTokens.s12),
+                if (!_editing) ...[
+                  _labeled(
+                    context,
+                    context.tr('ACCESS LEVEL'),
+                    PresetPicker(
+                        value: _preset,
+                        onChanged: (p) => setState(() => _preset = p)),
+                    hint: context.tr(
+                        'What the paired phone may do. You can change it later in Permissions.'),
+                  ),
+                  const SizedBox(height: AppTokens.s12),
+                ],
                 // Already-registered connector → re-show its pairing QR (built
                 // from the stored credentials) so the mobile app can connect.
                 if (_editing)
@@ -2345,6 +2365,7 @@ class _ChannelEditorState extends ConsumerState<_ChannelEditor> {
           'encryptionKey': encryptionKey,
           'accessToken': accessToken,
         },
+        preset: _preset,
       );
 
       if (!mounted) return;

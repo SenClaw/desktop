@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import 'vi/background.dart';
 import 'vi/browser.dart';
+import 'vi/channel_permissions.dart';
 import 'vi/chat_main.dart';
 import 'vi/chat_misc.dart';
 import 'vi/chat_widgets.dart';
@@ -50,6 +51,7 @@ class L10n {
     ...viShellMisc,
     ...viSettingsScreen,
     ...viSettingsMisc,
+    ...viChannelPermissions,
     ...viDecision,
     ...viBrowser,
     ...viCowork,

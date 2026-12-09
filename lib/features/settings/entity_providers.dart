@@ -75,12 +75,15 @@ class ChannelsNotifier extends StateNotifier<List<ChannelInfo>> {
     required String platformType,
     required String name,
     required Map<String, dynamic> credentials,
+    String? preset,
   }) {
     _ref.read(wsClientProvider).send({
       'type': 'register:channel',
       'platformType': platformType,
       'name': name,
       'credentials': credentials,
+      // A Connect pairing's access level; the daemon defaults to standard.
+      'preset': ?preset,
     });
   }
 
